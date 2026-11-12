@@ -44,7 +44,7 @@ graph TD
 **Gate**: `npm run check`
 **Done When**: Arquivos `.json`, `.html`, `.ts`, `.js`, `.css` abrem no `CodeViewer`, enquanto `.md` e `.markdown` permanecem 100% no `Editor.svelte` (ProseMirror WYSIWYG) com suporte a Split View.
 
-### T03: [ ] Indicador de Linguagem, Cópia e Integração com `codeFormatter`
+### T03: [x] Indicador de Linguagem, Cópia e Integração com `codeFormatter`
 **Where**: `src/lib/components/CodeViewer.svelte`
 **Depends on**: T02
 **Tests**: `npm run check`

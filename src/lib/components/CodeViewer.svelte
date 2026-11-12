@@ -170,6 +170,13 @@
     }
   }
 
+  function handleContainerKeyDown(e: KeyboardEvent) {
+    if (e.shiftKey && e.altKey && (e.key === 'F' || e.key === 'f')) {
+      e.preventDefault();
+      handleAutoFormat();
+    }
+  }
+
   $: if (containerEl && (content !== undefined || fileName)) {
     if (!view) {
       initEditor();
@@ -198,6 +205,8 @@
   $: lineCount = content ? content.split('\n').length : 0;
   $: charCount = content ? content.length : 0;
 </script>
+
+<svelte:window on:keydown={handleContainerKeyDown} />
 
 <div class="code-viewer-container">
   <!-- Barra superior de metadados e ações -->
