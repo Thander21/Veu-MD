@@ -51,7 +51,7 @@ graph TD
 **Gate**: `npm run check`
 **Done When**: O visualizador exibe barra de informações ("Leitura Formatada • JSON"), botão para copiar conteúdo e ação de formatar com indentação padrão de 2 espaços.
 
-### T04: [ ] Suíte Automatizada de Testes de Regressão Integrada ao Runner
+### T04: [x] Suíte Automatizada de Testes de Regressão Integrada ao Runner
 **Where**: `scripts/test_code_viewer.mjs`
 **Depends on**: T03
 **Tests**: `npm test`

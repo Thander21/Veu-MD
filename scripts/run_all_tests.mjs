@@ -22,7 +22,8 @@ const testSuites = [
   { name: 'Split View Editor', script: 'scripts/test_split_view.mjs' },
   { name: 'Document Templates & Snippets', script: 'scripts/test_templates.mjs' },
   { name: 'Wiki-Links & Backlinks', script: 'scripts/test_wiki_links.mjs' },
-  { name: 'Zen Mode / Distraction-Free', script: 'scripts/test_zen_mode.mjs' }
+  { name: 'Zen Mode / Distraction-Free', script: 'scripts/test_zen_mode.mjs' },
+  { name: 'Code Files Formatted Viewer', script: 'scripts/test_code_viewer.mjs' }
 ];
 
 console.log('🚀 Executando Suíte Completa de Testes Automatizados (Modo Fail-Fast)\n');
