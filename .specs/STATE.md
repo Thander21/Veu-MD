@@ -274,24 +274,26 @@
 - **Date**: 2026-11-11
 - **Status**: active
 
+### AD-035
+- **Decision**: Adotar CodeMirror 6 (`@codemirror/view`, `@codemirror/state`, etc.) dedicado à leitura formatada e com realce sintático de arquivos estruturados (JSON, HTML, TS/JS, CSS) sem regredir ou alterar o motor ProseMirror para Markdown.
+- **Reason**: Atende à necessidade de leitura de arquivos de código gerados no workspace com virtualização nativa (+20.000 linhas a 60 FPS), numeração de linhas e cores padrão sem impactar a leveza do app (~150 KB modulares) e mantendo a prioridade do Markdown.
+- **Trade-off**: Adiciona pacotes modulares `@codemirror/*` ao package.json (~150 KB tree-shakable).
+- **Scope**: package.json, src/lib/components/CodeViewer.svelte, src/App.svelte, scripts/test_code_viewer.mjs.
+- **Date**: 2026-11-12
+- **Status**: active
+
 ---
 
 ## Handoff
 
-- **Feature**: zen-mode-distraction-free / .specs/features/zen-mode-distraction-free/
-- **Phase / Task**: Phase 4: Verification / Complete & Verified (PASS)
+- **Feature**: code-files-viewer / .specs/features/code-files-viewer/
+- **Phase / Task**: Phase 4: Execute / In progress (T01)
 - **Completed**:
-  - AD-034
-  - spec.md com critérios EARS validados (ZEN-01..ZEN-04)
-  - tasks.md validado com portões determinísticos (T01..T04 concluídos)
-  - T01: Estado reativo `zenMode` e classes CSS imersivas de ocultação total sem destruição DOM (`App.svelte`)
-  - T02: Botão com ícone Maximize2 na TopBar e atalhos globais `F11` e `Ctrl + Shift + Enter` (`TopBar.svelte`, `App.svelte`)
-  - T03: Pílula translúcida flutuante com contagem dinâmica de palavras e saída rápida via `Escape` (`App.svelte`)
-  - T04: Suíte automatizada de testes `scripts/test_zen_mode.mjs` integrada ao executor central `npm test` (16/16 suítes verdes)
-  - proofs.md gerado com todos os critérios comprovados
-  - verification.md verificado e aprovado
-- **In-progress**: none
-- **Next step**: Todas as 5 features recomendadas na ordem do usuário foram concluídas com sucesso.
+  - AD-035
+  - spec.md com critérios EARS validados (CODE-01..CODE-04)
+  - tasks.md validado com portões determinísticos (T01..T04 prontos e pré-execução aprovada)
+- **In-progress**: T01: Dependências CodeMirror 6 e Componente CodeViewer.svelte
+- **Next step**: Instalar pacotes @codemirror e criar CodeViewer.svelte
 - **Blockers**: none
 - **Uncommitted files**: none
 - **Branch**: master
