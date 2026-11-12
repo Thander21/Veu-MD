@@ -1,7 +1,7 @@
 # Feature Specification: Code Files Formatted Viewer (CodeMirror 6)
 
 **Feature Name**: `code-files-viewer`
-**Status**: in design
+**Status**: complete
 **Approved**: 2026-11-12 - user: "ok implemente sem perder o que ja funciona para md nos outros teremos apenas leitura formatada usando cores padroes do pacote sem edição ou como no md o sistema da prioridade para md outros tipos iremos ler mas de forma simples e formatado valide e inicie a spec"
 
 ## Problem Statement
@@ -45,7 +45,7 @@ Atualmente, qualquer arquivo de texto que não seja imagem é roteado para o `Ed
 
 | ID | Requirement | Priority | Status |
 | :--- | :--- | :--- | :--- |
-| CODE-01 | Roteamento de arquivos de código conhecidos para CodeMirror 6 | High | pending |
-| CODE-02 | Preservação integral do motor WYSIWYG para arquivos Markdown | High | pending |
-| CODE-03 | Realce sintático padrão e numeração de linhas no CodeMirror 6 | High | pending |
-| CODE-04 | Modo de leitura formatada (read-only) com seleção e cópia livres | High | pending |
+| CODE-01 | Roteamento de arquivos de código conhecidos para CodeMirror 6 | High | verified |
+| CODE-02 | Preservação integral do motor WYSIWYG para arquivos Markdown | High | verified |
+| CODE-03 | Realce sintático padrão e numeração de linhas no CodeMirror 6 | High | verified |
+| CODE-04 | Modo de leitura formatada (read-only) com seleção e cópia livres | High | verified |

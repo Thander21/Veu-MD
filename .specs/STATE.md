@@ -287,13 +287,19 @@
 ## Handoff
 
 - **Feature**: code-files-viewer / .specs/features/code-files-viewer/
-- **Phase / Task**: Phase 4: Execute / In progress (T01)
+- **Phase / Task**: Phase 4: Verification / Complete & Verified (PASS)
 - **Completed**:
   - AD-035
   - spec.md com critérios EARS validados (CODE-01..CODE-04)
-  - tasks.md validado com portões determinísticos (T01..T04 prontos e pré-execução aprovada)
-- **In-progress**: T01: Dependências CodeMirror 6 e Componente CodeViewer.svelte
-- **Next step**: Instalar pacotes @codemirror e criar CodeViewer.svelte
+  - tasks.md validado com portões determinísticos (T01..T04 concluídos)
+  - T01: Dependências CodeMirror 6 instaladas e componente CodeViewer.svelte criado
+  - T02: Roteamento de abas e isolamento de arquivos Markdown no App.svelte (primário e Split View)
+  - T03: Indicador de linguagem, cópia com feedback e formatação integrada com codeFormatter.ts
+  - T04: Suíte automatizada test_code_viewer.mjs integrada ao runner npm test (17/17 suítes verdes)
+  - proofs.md gerado e aprovado
+  - verification.md verificado e aprovado
+- **In-progress**: none
+- **Next step**: Todos os arquivos de código conhecidos abrem com leitura formatada no CodeMirror 6, mantendo prioridade e integridade total do Markdown.
 - **Blockers**: none
 - **Uncommitted files**: none
 - **Branch**: master
