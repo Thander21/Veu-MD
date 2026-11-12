@@ -9,6 +9,7 @@
   import TabBar from './lib/components/TabBar.svelte';
   import Editor from './lib/components/Editor.svelte';
   import ImageViewer from './lib/components/ImageViewer.svelte';
+  import CodeViewer from './lib/components/CodeViewer.svelte';
   import FrontmatterBanner from './lib/components/FrontmatterBanner.svelte';
   import ThemeSettings from './lib/components/ThemeSettings.svelte';
   import AiAssistantPanel from './lib/components/AiAssistantPanel.svelte';
@@ -220,14 +221,17 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
                 frontmatter = parsed.frontmatter;
                 content = parsed.body;
               }
+              const isMd = item.isMarkdown ?? (item.title.endsWith('.md') || item.title.endsWith('.markdown') || item.title.endsWith('.txt'));
+              const isCode = !isMd && !isImg;
               loadedTabs.push({
                 id: item.id || `tab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
                 title: item.title,
                 path: item.path,
                 content,
                 isDirty: false,
-                isMarkdown: item.isMarkdown,
+                isMarkdown: isMd,
                 isImage: isImg,
+                isCode,
                 frontmatter
               });
             } catch {
@@ -640,7 +644,8 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         await saveTab(activeTab);
       }
 
-      const isMarkdown = fileName.endsWith('.md') || fileName.endsWith('.markdown');
+      const isMarkdown = fileName.endsWith('.md') || fileName.endsWith('.markdown') || fileName.endsWith('.txt');
+      const isCode = !isMarkdown && !isImg;
       let frontmatter: string | null = null;
       if (isMarkdown && !isImg) {
         const parsed = extractFrontmatter(content);
@@ -656,6 +661,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         isDirty: false,
         isMarkdown,
         isImage: isImg,
+        isCode,
         frontmatter
       };
 
@@ -1358,6 +1364,13 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
                   title={activeTab.title}
                   path={activeTab.path}
                 />
+              {:else if activeTab.isCode || (!activeTab.isMarkdown && !activeTab.isImage)}
+                <CodeViewer
+                  content={activeTab.content}
+                  fileName={activeTab.title}
+                  filePath={activeTab.path}
+                  onContentChange={handleEditorContentChange}
+                />
               {:else}
                 {#if activeTab.isMarkdown && activeTab.frontmatter}
                   <FrontmatterBanner frontmatter={activeTab.frontmatter} />
@@ -1447,6 +1460,13 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
                     src={secondaryTab.content}
                     title={secondaryTab.title}
                     path={secondaryTab.path}
+                  />
+                {:else if secondaryTab.isCode || (!secondaryTab.isMarkdown && !secondaryTab.isImage)}
+                  <CodeViewer
+                    content={secondaryTab.content}
+                    fileName={secondaryTab.title}
+                    filePath={secondaryTab.path}
+                    onContentChange={handleSecondaryEditorContentChange}
                   />
                 {:else}
                   {#if secondaryTab.isMarkdown && secondaryTab.frontmatter}

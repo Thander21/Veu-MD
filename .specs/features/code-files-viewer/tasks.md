@@ -37,7 +37,7 @@ graph TD
 **Gate**: `npm run check`
 **Done When**: Os pacotes modulares `@codemirror/*` estão instalados e o componente `CodeViewer.svelte` monta a visualização com line numbers, temas CSS e modo read-only formatado.
 
-### T02: [ ] Roteamento de Abas e Isolamento do ProseMirror no `App.svelte`
+### T02: [x] Roteamento de Abas e Isolamento do ProseMirror no `App.svelte`
 **Where**: `src/App.svelte`
 **Depends on**: T01
 **Tests**: `npm run check`

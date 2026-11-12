@@ -14,6 +14,7 @@ export interface TabItem {
   isDirty: boolean;
   isMarkdown: boolean;
   isImage?: boolean;
+  isCode?: boolean;
   frontmatter?: string | null;
 }
 
