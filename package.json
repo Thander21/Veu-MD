@@ -46,6 +46,7 @@
     "@xterm/xterm": "^5.5.0",
     "katex": "^0.19.1",
     "lucide-svelte": "^0.477.0",
+    "mermaid": "^12.3.0",
     "prosemirror-commands": "^1.6.2",
     "prosemirror-history": "^1.4.1",
     "prosemirror-inputrules": "^1.4.0",

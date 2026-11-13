@@ -57,6 +57,22 @@ const mathNodes: Record<string, NodeSpec> = {
       { class: 'veu-math-node veu-math-block', 'data-latex': node.attrs.latex },
       node.attrs.latex
     ]
+  },
+  mermaid_block: {
+    group: 'block',
+    atom: true,
+    attrs: { code: { default: '' } },
+    parseDOM: [
+      {
+        tag: 'div[data-mermaid]',
+        getAttrs: (dom: HTMLElement) => ({ code: dom.getAttribute('data-mermaid') || '' })
+      }
+    ],
+    toDOM: (node: ProseMirrorNode): DOMOutputSpec => [
+      'div',
+      { class: 'veu-mermaid-container', 'data-mermaid': node.attrs.code },
+      node.attrs.code
+    ]
   }
 };
 
@@ -188,6 +204,10 @@ export const veuMarkdownSerializer = new MarkdownSerializer(
     },
     math_block(state, node) {
       state.write(`$$\n${node.attrs.latex}\n$$\n\n`);
+      state.closeBlock(node);
+    },
+    mermaid_block(state, node) {
+      state.write("```mermaid\n" + (node.attrs.code || '') + "\n```\n\n");
       state.closeBlock(node);
     }
   },
@@ -517,6 +537,41 @@ export function convertMathInDoc(initialDoc: ProseMirrorNode, schema: Schema): P
   return tr.doc;
 }
 
+// Converte blocos de código com linguagem mermaid em nós mermaid_block no documento inicial
+export function convertMermaidInDoc(initialDoc: ProseMirrorNode, schema: Schema): ProseMirrorNode {
+  const mermaidType = schema.nodes.mermaid_block;
+  if (!mermaidType) return initialDoc;
+
+  let tr = new Transform(initialDoc);
+  let replaced = true;
+
+  while (replaced) {
+    replaced = false;
+    let found: { pos: number; end: number; code: string } | null = null;
+
+    tr.doc.descendants((node, pos) => {
+      if (found) return false;
+      if (node.type.name === 'code_block') {
+        const params = (node.attrs.params || '').trim().toLowerCase();
+        const text = node.textContent;
+        if (params === 'mermaid' || text.startsWith('flowchart ') || text.startsWith('graph ') || text.startsWith('sequenceDiagram')) {
+          found = { pos, end: pos + node.nodeSize, code: text };
+          return false;
+        }
+      }
+    });
+
+    if (found) {
+      replaced = true;
+      const { pos, end, code } = found;
+      const mermaidNode = mermaidType.create({ code });
+      tr.replaceWith(pos, end, mermaidNode);
+    }
+  }
+
+  return tr.doc;
+}
+
 // 7. Plugin de Foco em Parágrafo Ativo (Focus Mode)
 export const focusPluginKey = new PluginKey('focusPlugin');
 
@@ -552,6 +607,7 @@ export function createEditorState(
     doc = veuMarkdownParser.parse(initialMarkdown) || veuSchema.node('doc', null, [veuSchema.node('paragraph')]);
     doc = convertWikiLinksInDoc(doc, veuSchema);
     doc = convertMathInDoc(doc, veuSchema);
+    doc = convertMermaidInDoc(doc, veuSchema);
   } catch (e) {
     console.error('Erro ao converter markdown:', e);
     doc = veuSchema.node('doc', null, [veuSchema.node('paragraph')]);
