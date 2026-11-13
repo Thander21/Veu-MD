@@ -300,17 +300,29 @@
 
 ---
 
+### AD-038
+- **Decision**: Renderização vetorial SVG de diagramas Mermaid (`mermaid`) com nó atom dedicado `mermaid_block`, alternância instantânea entre visualização gráfica e editor de código com `Ctrl+Enter`, e serialização fiel em disco como ```` ```mermaid ````.
+- **Reason**: Permite aos usuários visualizar diagramas de arquitetura, fluxo, sequência e estado diretamente integrados ao documento WYSIWYG, preservando a portabilidade absoluta do Markdown canônico no disco.
+- **Trade-off**: Adiciona a biblioteca `mermaid` com renderização assíncrona desacoplada na thread do navegador.
+- **Scope**: src/lib/editor/proseMirrorSetup.ts, src/lib/editor/mermaidNodeView.ts, src/lib/components/Editor.svelte, src/lib/components/SlashMenu.svelte, src/app.css, scripts/test_mermaid_diagrams.mjs.
+- **Date**: 2026-11-13
+- **Status**: active
+
+---
+
 ## Handoff
 
 - **Feature**: mermaid-diagrams-inline / .specs/features/mermaid-diagrams-inline/
-- **Phase / Task**: Phase 1: Specify / Ready to specify
+- **Phase / Task**: Phase 4: Verification / Complete
 - **Completed**:
-  - AD-035 (CodeMirror 6 Formatted Viewer)
-  - AD-036 (Typewriter Scrolling & Focus Mode)
-  - AD-037 (LaTeX Math Formulas with KaTeX)
-  - math-latex-katex 100% concluída e verificada com 19/19 testes verdes
-- **In-progress**: Iniciação da spec 23: `mermaid-diagrams-inline`
-- **Next step**: Criar `.specs/features/mermaid-diagrams-inline/spec.md` com critérios EARS e matriz de testes
+  - AD-035 (CodeMirror 6 Formatted Viewer para JSON, HTML, TS/JS, CSS)
+  - AD-036 (Typewriter Scrolling & Focus Mode por Parágrafo)
+  - AD-037 (Fórmulas Matemáticas LaTeX / KaTeX $math$ e $$math$$)
+  - AD-038 (Diagramas Mermaid Inline com renderização SVG e alternância código/gráfico)
+  - 20 suítes de testes de regressão 100% verdes (5.12s)
+  - Todas as 23 specs do repositório concluídas e verificadas com portões determinísticos
+- **In-progress**: Todos os 3 recursos solicitados pelo usuário (Itens 2, 3 e 5) concluídos com sucesso
+- **Next step**: Apresentar relatório executivo ao usuário
 - **Blockers**: none
 - **Uncommitted files**: none
 - **Branch**: master

@@ -1,7 +1,7 @@
 # Feature Specification: Inline Mermaid Diagrams Rendering
 
 **Feature Name**: `mermaid-diagrams-inline`
-**Status**: in design
+**Status**: complete
 **Approved**: 2026-11-13 - user: "faça o 2, 3e 5"
 
 ## Problem Statement
@@ -41,7 +41,7 @@ Engenheiros de software, arquitetos e documentadores usam diagramas Mermaid (`fl
 
 | ID | Requirement | Priority | Status |
 | :--- | :--- | :--- | :--- |
-| MERMAID-01 | Renderização vetorial SVG inline de blocos de código com linguagem mermaid | High | pending |
-| MERMAID-02 | Harmonização visual e redimensionamento responsivo com o tema ativo | High | pending |
-| MERMAID-03 | Alternância entre visualização gráfica e edição do código-fonte com tratamento de erros | High | pending |
-| MERMAID-04 | Serialização canônica em disco no formato padrão GFM ```mermaid | High | pending |
+| MERMAID-01 | Renderização vetorial SVG inline de blocos de código com linguagem mermaid | High | satisfied |
+| MERMAID-02 | Harmonização visual e redimensionamento responsivo com o tema ativo | High | satisfied |
+| MERMAID-03 | Alternância entre visualização gráfica e edição do código-fonte com tratamento de erros | High | satisfied |
+| MERMAID-04 | Serialização canônica em disco no formato padrão GFM ```mermaid | High | satisfied |
