@@ -1,0 +1,219 @@
+import katex from 'katex';
+import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import type { EditorView } from 'prosemirror-view';
+
+/**
+ * Cria um NodeView para fórmulas matemáticas inline ($latex$)
+ */
+export function createMathInlineNodeView(
+  node: ProseMirrorNode,
+  view: EditorView,
+  getPos: () => number | undefined
+) {
+  const dom = document.createElement('span');
+  dom.className = 'veu-math-node veu-math-inline';
+  dom.setAttribute('data-latex', node.attrs.latex || '');
+  dom.title = 'Fórmula Matemática (Clique para editar LaTeX)';
+
+  const renderContainer = document.createElement('span');
+  renderContainer.className = 'veu-math-render';
+
+  const inputEl = document.createElement('input');
+  inputEl.type = 'text';
+  inputEl.className = 'veu-math-input';
+  inputEl.value = node.attrs.latex || '';
+  inputEl.style.display = 'none';
+
+  dom.appendChild(renderContainer);
+  dom.appendChild(inputEl);
+
+  let isEditing = false;
+
+  function renderMath(latex: string) {
+    try {
+      katex.render(latex || '\\dots', renderContainer, {
+        throwOnError: false,
+        displayMode: false
+      });
+    } catch (e: any) {
+      renderContainer.textContent = latex || 'Erro na fórmula';
+      renderContainer.className = 'veu-math-render veu-math-error';
+    }
+  }
+
+  renderMath(node.attrs.latex);
+
+  function enterEdit() {
+    isEditing = true;
+    renderContainer.style.display = 'none';
+    inputEl.style.display = 'inline-block';
+    inputEl.value = node.attrs.latex || '';
+    inputEl.focus();
+    inputEl.select();
+  }
+
+  function commitEdit() {
+    if (!isEditing) return;
+    isEditing = false;
+    inputEl.style.display = 'none';
+    renderContainer.style.display = 'inline-block';
+
+    const newLatex = inputEl.value.trim();
+    if (newLatex !== node.attrs.latex && typeof getPos === 'function') {
+      const pos = getPos();
+      if (typeof pos === 'number') {
+        const tr = view.state.tr.setNodeMarkup(pos, undefined, { latex: newLatex });
+        view.dispatch(tr);
+      }
+    } else {
+      renderMath(newLatex);
+    }
+  }
+
+  dom.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!isEditing) enterEdit();
+  });
+
+  inputEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      commitEdit();
+      view.focus();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      isEditing = false;
+      inputEl.style.display = 'none';
+      renderContainer.style.display = 'inline-block';
+      renderMath(node.attrs.latex);
+      view.focus();
+    }
+  });
+
+  inputEl.addEventListener('blur', () => {
+    commitEdit();
+  });
+
+  return {
+    dom,
+    update(updatedNode: ProseMirrorNode) {
+      if (updatedNode.type.name !== 'math_inline') return false;
+      node = updatedNode;
+      dom.setAttribute('data-latex', node.attrs.latex || '');
+      inputEl.value = node.attrs.latex || '';
+      renderMath(node.attrs.latex);
+      return true;
+    },
+    destroy() {
+      // Limpeza de referências
+    }
+  };
+}
+
+/**
+ * Cria um NodeView para blocos de fórmulas matemáticas ($$latex$$)
+ */
+export function createMathBlockNodeView(
+  node: ProseMirrorNode,
+  view: EditorView,
+  getPos: () => number | undefined
+) {
+  const dom = document.createElement('div');
+  dom.className = 'veu-math-node veu-math-block';
+  dom.setAttribute('data-latex', node.attrs.latex || '');
+  dom.title = 'Bloco Matemático (Clique para editar LaTeX)';
+
+  const renderContainer = document.createElement('div');
+  renderContainer.className = 'veu-math-render';
+
+  const textareaEl = document.createElement('textarea');
+  textareaEl.className = 'veu-math-textarea';
+  textareaEl.value = node.attrs.latex || '';
+  textareaEl.rows = 3;
+  textareaEl.style.display = 'none';
+
+  dom.appendChild(renderContainer);
+  dom.appendChild(textareaEl);
+
+  let isEditing = false;
+
+  function renderMath(latex: string) {
+    try {
+      katex.render(latex || '\\dots', renderContainer, {
+        throwOnError: false,
+        displayMode: true
+      });
+    } catch (e: any) {
+      renderContainer.textContent = latex || 'Erro no bloco matemático';
+      renderContainer.className = 'veu-math-render veu-math-error';
+    }
+  }
+
+  renderMath(node.attrs.latex);
+
+  function enterEdit() {
+    isEditing = true;
+    renderContainer.style.display = 'none';
+    textareaEl.style.display = 'block';
+    textareaEl.value = node.attrs.latex || '';
+    textareaEl.focus();
+    textareaEl.select();
+  }
+
+  function commitEdit() {
+    if (!isEditing) return;
+    isEditing = false;
+    textareaEl.style.display = 'none';
+    renderContainer.style.display = 'block';
+
+    const newLatex = textareaEl.value.trim();
+    if (newLatex !== node.attrs.latex && typeof getPos === 'function') {
+      const pos = getPos();
+      if (typeof pos === 'number') {
+        const tr = view.state.tr.setNodeMarkup(pos, undefined, { latex: newLatex });
+        view.dispatch(tr);
+      }
+    } else {
+      renderMath(newLatex);
+    }
+  }
+
+  dom.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!isEditing) enterEdit();
+  });
+
+  textareaEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      commitEdit();
+      view.focus();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      isEditing = false;
+      textareaEl.style.display = 'none';
+      renderContainer.style.display = 'block';
+      renderMath(node.attrs.latex);
+      view.focus();
+    }
+  });
+
+  textareaEl.addEventListener('blur', () => {
+    commitEdit();
+  });
+
+  return {
+    dom,
+    update(updatedNode: ProseMirrorNode) {
+      if (updatedNode.type.name !== 'math_block') return false;
+      node = updatedNode;
+      dom.setAttribute('data-latex', node.attrs.latex || '');
+      textareaEl.value = node.attrs.latex || '';
+      renderMath(node.attrs.latex);
+      return true;
+    },
+    destroy() {
+      // Limpeza de referências
+    }
+  };
+}

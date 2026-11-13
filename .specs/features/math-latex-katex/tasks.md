@@ -37,7 +37,7 @@ graph TD
 **Gate**: `npm run check`
 **Done When**: O schema ProseMirror suporta nós `math_inline` e `math_block`, com conversão bidirecional fiel de/para Markdown `$latex$` e `$$\nlatex\n$$`.
 
-### T02: [ ] NodeViews Interativos com KaTeX e Edição ao Clique
+### T02: [x] NodeViews Interativos com KaTeX e Edição ao Clique
 **Where**: `src/lib/editor/mathNodeView.ts`
 **Depends on**: T01
 **Tests**: `npm run check`

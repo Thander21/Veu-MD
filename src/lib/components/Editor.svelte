@@ -7,6 +7,7 @@
     handleSmartPaste,
     createImageNodeView
   } from '../editor/proseMirrorSetup';
+  import { createMathInlineNodeView, createMathBlockNodeView } from '../editor/mathNodeView';
   import FloatingMenu from './FloatingMenu.svelte';
   import SlashMenu from './SlashMenu.svelte';
   import { estimateTokens } from '../utils/aiContext';
@@ -127,7 +128,9 @@
     editorView = new EditorView(editorContainer, {
       state,
       nodeViews: {
-        image: (node) => createImageNodeView(node)
+        image: (node) => createImageNodeView(node),
+        math_inline: (node, v, getPos) => createMathInlineNodeView(node, v, getPos as any),
+        math_block: (node, v, getPos) => createMathBlockNodeView(node, v, getPos as any)
       },
       dispatchTransaction(transaction) {
         const newState = editorView!.state.apply(transaction);
