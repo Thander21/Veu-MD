@@ -28,7 +28,8 @@
     Code2,
     Compass,
     Settings,
-    ArrowLeft
+    ArrowLeft,
+    Paperclip
   } from 'lucide-svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
@@ -44,6 +45,9 @@
 
   export let visible: boolean = false;
   export let currentFolderPath: string = '';
+  export let activeDocTitle: string = '';
+  export let activeDocStats: { words: number; chars: number; tokens: number } | undefined = undefined;
+  export let getActiveDocContent: (() => string) | undefined = undefined;
   export let onClose: () => void;
   export let onInsertText: ((text: string) => void) | undefined = undefined;
   export let getEditorSelection: (() => string) | undefined = undefined;
@@ -234,6 +238,22 @@
         currentInput = currentInput
           ? `${currentInput}\n\nTrecho selecionado:\n\`\`\`\n${sel}\n\`\`\``
           : `Sobre este trecho do texto:\n\`\`\`\n${sel}\n\`\`\``;
+        tick().then(() => {
+          resizeInput();
+          inputEl?.focus();
+        });
+      }
+    }
+  }
+
+  function attachFullDocument() {
+    if (getActiveDocContent) {
+      const content = getActiveDocContent();
+      if (content) {
+        const title = activeDocTitle || 'documento';
+        currentInput = currentInput
+          ? `${currentInput}\n\nConteúdo completo de "${title}":\n\`\`\`markdown\n${content}\n\`\`\``
+          : `Analise o conteúdo completo de "${title}":\n\`\`\`markdown\n${content}\n\`\`\``;
         tick().then(() => {
           resizeInput();
           inputEl?.focus();
@@ -481,6 +501,58 @@
             <p class="empty-desc">
               Comunique-se diretamente com o <strong>{AI_PROVIDERS[activeCliTool]?.name || 'Agente de IA'}</strong> ({activeCliTool}) para refinar, expandir e gerar conteúdo em Markdown puro.
             </p>
+
+            <!-- Hero Card com Metadados do Chat Ativo -->
+            <div class="ai-hero-card">
+              <div class="hero-header-row">
+                <div class="hero-provider-info">
+                  <span class="status-indicator-dot" class:online={providers.find((p) => p.id === activeCliTool)?.isInstalled}></span>
+                  <span class="hero-provider-name">{AI_PROVIDERS[activeCliTool]?.name || 'Agente Local'}</span>
+                  <span class="hero-cli-tag">{activeCliTool}</span>
+                </div>
+                <span class="hero-status-pill" class:ready={providers.find((p) => p.id === activeCliTool)?.isInstalled}>
+                  {providers.find((p) => p.id === activeCliTool)?.isInstalled ? '● Pronto' : '○ CLI não detectado'}
+                </span>
+              </div>
+
+              <div class="hero-meta-grid">
+                <div class="meta-item">
+                  <span class="meta-label">Pasta:</span>
+                  <span class="meta-val folder" title={currentFolderPath || 'Nenhuma pasta aberta'}>
+                    {currentFolderPath ? currentFolderPath.split(/[/\\]/).filter(Boolean).pop() || currentFolderPath : 'Nenhuma'}
+                  </span>
+                </div>
+                <div class="meta-item">
+                  <span class="meta-label">Arquivo:</span>
+                  <span class="meta-val doc" title={activeDocTitle || 'Sem arquivo aberto'}>
+                    {activeDocTitle || 'Nenhum'}
+                  </span>
+                </div>
+                {#if activeDocStats}
+                  <div class="meta-item">
+                    <span class="meta-label">Métricas:</span>
+                    <span class="meta-val stats">
+                      {activeDocStats.words.toLocaleString()} palavras · ~{activeDocStats.tokens.toLocaleString()} tokens
+                    </span>
+                  </div>
+                {/if}
+              </div>
+
+              {#if activeDocTitle && getActiveDocContent}
+                <div class="hero-actions-bar">
+                  <button class="hero-attach-btn" on:click={attachFullDocument} title="Anexar documento ativo ao prompt">
+                    <FileText size={12} />
+                    <span>Anexar Documento</span>
+                  </button>
+                  {#if getEditorSelection}
+                    <button class="hero-attach-btn secondary" on:click={attachSelection} title="Anexar seleção atual">
+                      <Paperclip size={12} />
+                      <span>Anexar Seleção</span>
+                    </button>
+                  {/if}
+                </div>
+              {/if}
+            </div>
 
             <div class="chips-grid">
               <button
@@ -829,8 +901,160 @@
     line-height: 1.5;
     color: var(--veu-text-color);
     opacity: 0.7;
-    margin: 0 0 20px 0;
+    margin: 0 0 14px 0;
     max-width: 280px;
+  }
+
+  /* Hero Card de Metadados do Chat Ativo */
+  .ai-hero-card {
+    width: 100%;
+    box-sizing: border-box;
+    background: var(--veu-active-item-bg);
+    border: 1px solid var(--veu-border-color);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .hero-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .hero-provider-info {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .status-indicator-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background-color: #94a3b8;
+  }
+
+  .status-indicator-dot.online {
+    background-color: #22c55e;
+    box-shadow: 0 0 6px rgba(34, 197, 94, 0.4);
+  }
+
+  .hero-provider-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--veu-text-color);
+  }
+
+  .hero-cli-tag {
+    font-size: 10px;
+    font-family: monospace;
+    background: rgba(255, 255, 255, 0.06);
+    padding: 1px 4px;
+    border-radius: 3px;
+    color: var(--veu-h2-color);
+  }
+
+  .hero-status-pill {
+    font-size: 10.5px;
+    font-weight: 500;
+    padding: 2px 7px;
+    border-radius: 12px;
+    background: rgba(148, 163, 184, 0.12);
+    color: #94a3b8;
+  }
+
+  .hero-status-pill.ready {
+    background: rgba(34, 197, 94, 0.12);
+    color: #22c55e;
+  }
+
+  .hero-meta-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 11px;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    padding-top: 6px;
+  }
+
+  .meta-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    overflow: hidden;
+  }
+
+  .meta-label {
+    opacity: 0.65;
+    flex-shrink: 0;
+  }
+
+  .meta-val {
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: right;
+  }
+
+  .meta-val.folder {
+    color: var(--veu-h3-color);
+  }
+
+  .meta-val.doc {
+    color: var(--veu-h1-color);
+  }
+
+  .meta-val.stats {
+    font-family: monospace;
+    font-size: 10.5px;
+    opacity: 0.85;
+  }
+
+  .hero-actions-bar {
+    display: flex;
+    gap: 6px;
+    padding-top: 4px;
+  }
+
+  .hero-attach-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(203, 166, 247, 0.12);
+    border: 1px solid rgba(203, 166, 247, 0.25);
+    color: var(--veu-h1-color);
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 10.5px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    flex: 1;
+    justify-content: center;
+  }
+
+  .hero-attach-btn:hover {
+    background: rgba(203, 166, 247, 0.22);
+    border-color: rgba(203, 166, 247, 0.4);
+  }
+
+  .hero-attach-btn.secondary {
+    background: transparent;
+    border-color: var(--veu-border-color);
+    color: var(--veu-text-color);
+    opacity: 0.8;
+  }
+
+  .hero-attach-btn.secondary:hover {
+    opacity: 1;
+    background: var(--veu-active-item-bg);
   }
 
   .chips-grid {

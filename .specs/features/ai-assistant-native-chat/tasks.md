@@ -37,7 +37,7 @@ graph TD
 **Gate**: `npm run check`
 **Done When**: O backend Rust resolve executáveis locais (`agy`, `claude`, `muse`) de forma infalível e o frontend higieniza sequências ANSI e quebras `\r` do stream em tempo real.
 
-### T02: [ ] Hero Card da Tela Inicial com Metadados e Contexto Ativo
+### T02: [x] Hero Card da Tela Inicial com Metadados e Contexto Ativo
 **Where**: `src/lib/components/AiAssistantPanel.svelte`
 **Depends on**: T01
 **Tests**: `npm run check`

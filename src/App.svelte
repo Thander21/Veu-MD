@@ -1589,6 +1589,9 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         bind:this={aiPanelRef}
         visible={aiAssistantOpen}
         {currentFolderPath}
+        activeDocTitle={activeTab?.title || ''}
+        activeDocStats={stats}
+        getActiveDocContent={() => activeTab?.content || ''}
         onInsertText={handleInsertTerminalText}
         onRunTerminalCommand={handleRunTerminalCommand}
         getEditorSelection={getEditorSelectedText}
