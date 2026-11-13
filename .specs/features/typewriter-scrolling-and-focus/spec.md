@@ -1,7 +1,7 @@
 # Feature Specification: Typewriter Scrolling and Paragraph Focus Mode
 
 **Feature Name**: `typewriter-scrolling-and-focus`
-**Status**: in design
+**Status**: complete
 **Approved**: 2026-11-13 - user: "sim"
 
 ## Problem Statement
@@ -41,7 +41,7 @@ Escritores de textos longos, artigos e documentação frequentemente enfrentam f
 
 | ID | Requirement | Priority | Status |
 | :--- | :--- | :--- | :--- |
-| TYPE-01 | Centralização vertical contínua da linha do cursor em tempo real | High | pending |
-| TYPE-02 | Alternância do Typewriter Scrolling via atalho Alt+T e botão na TopBar | High | pending |
-| TYPE-03 | Atenuação de blocos inativos para destaque do parágrafo atual | High | pending |
-| TYPE-04 | Alternância do Focus Mode via atalho Alt+F e botão na TopBar | High | pending |
+| TYPE-01 | Centralização vertical contínua da linha do cursor em tempo real | High | verified |
+| TYPE-02 | Alternância do Typewriter Scrolling via atalho Alt+T e botão na TopBar | High | verified |
+| TYPE-03 | Atenuação de blocos inativos para destaque do parágrafo atual | High | verified |
+| TYPE-04 | Alternância do Focus Mode via atalho Alt+F e botão na TopBar | High | verified |

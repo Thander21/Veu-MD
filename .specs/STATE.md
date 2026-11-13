@@ -295,13 +295,19 @@
 ## Handoff
 
 - **Feature**: typewriter-scrolling-and-focus / .specs/features/typewriter-scrolling-and-focus/
-- **Phase / Task**: Phase 4: Execute / In progress (T01)
+- **Phase / Task**: Phase 4: Verification / Complete & Verified (PASS)
 - **Completed**:
   - AD-036
   - spec.md com critérios EARS validados (TYPE-01..TYPE-04)
-  - tasks.md validado com portões determinísticos (T01..T04 prontos e pré-execução aprovada)
-- **In-progress**: T01: Plugin de Typewriter Scrolling e Decoração de Focus no Editor.svelte
-- **Next step**: Implementar centralização contínua e decoração de foco no Editor.svelte
+  - tasks.md validado com portões determinísticos (T01..T04 concluídos)
+  - T01: Plugin de centralização contínua e decoração de foco no Editor.svelte
+  - T02: Botões na TopBar, atalhos Alt+T/Alt+F e persistência em localStorage no App.svelte
+  - T03: Estilização CSS de foco, transições suaves e padding de 50vh no app.css
+  - T04: Suíte automatizada test_typewriter_and_focus.mjs integrada ao runner npm test (18/18 suítes verdes)
+  - proofs.md gerado e aprovado
+  - verification.md verificado e aprovado
+- **In-progress**: none
+- **Next step**: Avançar para a Etapa 2 (Fórmulas Matemáticas LaTeX / KaTeX) ou Etapa 3 (Diagramas Mermaid)
 - **Blockers**: none
 - **Uncommitted files**: none
 - **Branch**: master
