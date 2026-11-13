@@ -322,18 +322,19 @@
 
 ## Handoff
 
-- **Feature**: xterm-cold-start-resilience
-- **Phase / Task**: Complete
+- **Feature**: xterm-modern-resilience / .specs/features/xterm-modern-resilience/
+- **Phase / Task**: Phase 4: Verification / Complete
 - **Completed**:
   - AD-035 (CodeMirror 6 Formatted Viewer para JSON, HTML, TS/JS, CSS)
   - AD-036 (Typewriter Scrolling & Focus Mode por Parágrafo)
   - AD-037 (Fórmulas Matemáticas LaTeX / KaTeX $math$ e $$math$$)
   - AD-038 (Diagramas Mermaid Inline com renderização SVG e alternância código/gráfico)
   - AD-039 (Resiliência de Cold Start no xterm com WebGL, Canvas, WebLinks e medição segura de layout)
+  - xterm-modern-resilience 100% formalizada, testada e verificada
   - 20 suítes de testes automatizados 100% verdes (5.29s)
-  - Build Vite de produção validado com 0 erros
-- **In-progress**: Correção e otimização total do xterm concluídas
-- **Next step**: Responder ao usuário com detalhes da solução
+  - Todas as 25 especificações do repositório concluídas com portões determinísticos
+- **In-progress**: Todos os pedidos e a spec nova do xterm concluídos com sucesso
+- **Next step**: Apresentar resumo final ao usuário
 - **Blockers**: none
 - **Uncommitted files**: none
 - **Branch**: master
