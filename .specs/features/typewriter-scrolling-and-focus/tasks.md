@@ -51,7 +51,7 @@ graph TD
 **Gate**: `npm run check`
 **Done When**: Parágrafos inativos recebem atenuação suave de opacidade e o editor possui respiro vertical no rodapé para rolagem contínua.
 
-### T04: [ ] Suíte Automatizada de Testes de Regressão Integrada ao Runner
+### T04: [x] Suíte Automatizada de Testes de Regressão Integrada ao Runner
 **Where**: `scripts/test_typewriter_and_focus.mjs`
 **Depends on**: T03
 **Tests**: `npm test`
