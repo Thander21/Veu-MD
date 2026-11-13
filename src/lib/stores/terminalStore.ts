@@ -61,12 +61,16 @@ export function appendBlockWithRingBuffer(
 export async function spawnTerminalIpc(
   termId: string,
   cwd?: string,
-  shell?: string
+  shell?: string,
+  cols?: number,
+  rows?: number
 ): Promise<void> {
   const args: IpcCommandMap['spawn_terminal']['args'] = {
     termId,
     cwd,
-    shell
+    shell,
+    cols,
+    rows
   };
   return invoke('spawn_terminal', args);
 }

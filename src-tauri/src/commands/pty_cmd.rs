@@ -12,11 +12,13 @@ pub fn spawn_terminal(
     term_id: String,
     cwd: Option<String>,
     shell: Option<String>,
+    cols: Option<u16>,
+    rows: Option<u16>,
 ) -> Result<(), String> {
     let pty_system = native_pty_system();
     let size = PtySize {
-        rows: 24,
-        cols: 80,
+        rows: rows.unwrap_or(24),
+        cols: cols.unwrap_or(80),
         pixel_width: 0,
         pixel_height: 0,
     };

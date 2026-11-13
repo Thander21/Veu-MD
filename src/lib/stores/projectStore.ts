@@ -55,7 +55,8 @@ export function saveProjectsToStorage(projects?: ProjectWorkspace[], activeId?: 
         title: t.title,
         path: t.path,
         isMarkdown: t.isMarkdown,
-        isImage: t.isImage
+        isImage: t.isImage,
+        isCode: t.isCode
       })),
       lastOpenedAt: p.lastOpenedAt
     }));

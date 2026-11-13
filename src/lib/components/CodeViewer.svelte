@@ -121,7 +121,7 @@
     const langExt = getLanguageExtension(fileName);
 
     const state = EditorState.create({
-      doc: content,
+      doc: content || '',
       extensions: [
         lineNumbers(),
         highlightActiveLineGutter(),

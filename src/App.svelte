@@ -259,7 +259,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
                 content = parsed.body;
               }
               const isMd = item.isMarkdown ?? (item.title.endsWith('.md') || item.title.endsWith('.markdown') || item.title.endsWith('.txt'));
-              const isCode = !isMd && !isImg;
+              const isCode = item.isCode ?? (!isMd && !isImg);
               loadedTabs.push({
                 id: item.id || `tab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
                 title: item.title,
@@ -392,6 +392,11 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
 
   function handleSelectRecent(recent: RecentProject) {
     openProjectByPath(recent.folderPath);
+  }
+
+  function handleReorderProjects(reordered: ProjectWorkspace[]) {
+    openProjects = reordered;
+    saveProjectsToStorage();
   }
 
   onMount(async () => {
@@ -1316,6 +1321,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       onSelectRecent={handleSelectRecent}
       onRemoveRecent={removeRecent}
       onClearRecent={clearRecent}
+      onReorderProjects={handleReorderProjects}
       onToggleSidebar={() => (sidebarOpen = !sidebarOpen)}
     />
 
@@ -1417,12 +1423,14 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
                   path={activeTab.path}
                 />
               {:else if activeTab.isCode || (!activeTab.isMarkdown && !activeTab.isImage)}
-                <CodeViewer
-                  content={activeTab.content}
-                  fileName={activeTab.title}
-                  filePath={activeTab.path}
-                  onContentChange={handleEditorContentChange}
-                />
+                {#key activeTab.id}
+                  <CodeViewer
+                    content={activeTab.content}
+                    fileName={activeTab.title}
+                    filePath={activeTab.path}
+                    onContentChange={handleEditorContentChange}
+                  />
+                {/key}
               {:else}
                 {#if activeTab.isMarkdown && activeTab.frontmatter}
                   <FrontmatterBanner frontmatter={activeTab.frontmatter} />
@@ -1516,12 +1524,14 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
                     path={secondaryTab.path}
                   />
                 {:else if secondaryTab.isCode || (!secondaryTab.isMarkdown && !secondaryTab.isImage)}
-                  <CodeViewer
-                    content={secondaryTab.content}
-                    fileName={secondaryTab.title}
-                    filePath={secondaryTab.path}
-                    onContentChange={handleSecondaryEditorContentChange}
-                  />
+                  {#key secondaryTab.id}
+                    <CodeViewer
+                      content={secondaryTab.content}
+                      fileName={secondaryTab.title}
+                      filePath={secondaryTab.path}
+                      onContentChange={handleSecondaryEditorContentChange}
+                    />
+                  {/key}
                 {:else}
                   {#if secondaryTab.isMarkdown && secondaryTab.frontmatter}
                     <FrontmatterBanner frontmatter={secondaryTab.frontmatter} />
@@ -1572,6 +1582,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       <AiAssistantPanel
         bind:this={aiPanelRef}
         visible={aiAssistantOpen}
+        projectId={activeProjectId || 'default'}
         {currentFolderPath}
         activeDocTitle={activeTab?.title || ''}
         activeDocStats={stats}

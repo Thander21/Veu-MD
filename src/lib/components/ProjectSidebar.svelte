@@ -26,8 +26,52 @@
   export let onToggleSidebar: () => void = () => {};
   export let aiAssistantOpen: boolean = false;
   export let onToggleAiAssistant: () => void = () => {};
+  export let onReorderProjects: ((reordered: ProjectWorkspace[]) => void) | undefined = undefined;
 
   let recentMenuOpen = false;
+  let draggedProjectIndex: number | null = null;
+  let dragOverProjectIndex: number | null = null;
+
+  function handleDragStart(e: DragEvent, index: number) {
+    draggedProjectIndex = index;
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', String(index));
+    }
+  }
+
+  function handleDragOver(e: DragEvent, index: number) {
+    e.preventDefault();
+    if (e.dataTransfer) {
+      e.dataTransfer.dropEffect = 'move';
+    }
+    dragOverProjectIndex = index;
+  }
+
+  function handleDragLeave(index: number) {
+    if (dragOverProjectIndex === index) {
+      dragOverProjectIndex = null;
+    }
+  }
+
+  function handleDrop(e: DragEvent, targetIndex: number) {
+    e.preventDefault();
+    if (draggedProjectIndex !== null && draggedProjectIndex !== targetIndex) {
+      const updated = [...projects];
+      const [moved] = updated.splice(draggedProjectIndex, 1);
+      updated.splice(targetIndex, 0, moved);
+      if (onReorderProjects) {
+        onReorderProjects(updated);
+      }
+    }
+    draggedProjectIndex = null;
+    dragOverProjectIndex = null;
+  }
+
+  function handleDragEnd() {
+    draggedProjectIndex = null;
+    dragOverProjectIndex = null;
+  }
 
   function getProjectInitials(name: string): string {
     if (!name) return "PROJ";
@@ -89,13 +133,22 @@
 
   <!-- Lista de abas de projetos abertos -->
   <div class="projects-list">
-    {#each projects as project (project.id)}
+    {#each projects as project, idx (project.id)}
       {@const isActive = project.id === activeProjectId}
       {@const initials = getProjectInitials(project.name)}
       <div
         class="project-tab-item"
         class:active={isActive}
-        title="{project.name}&#10;{project.folderPath}&#10;(Botão direito para fechar)"
+        class:is-dragging={draggedProjectIndex === idx}
+        class:drag-target={dragOverProjectIndex === idx && draggedProjectIndex !== idx}
+        draggable="true"
+        role="listitem"
+        on:dragstart={(e) => handleDragStart(e, idx)}
+        on:dragover={(e) => handleDragOver(e, idx)}
+        on:dragleave={() => handleDragLeave(idx)}
+        on:drop={(e) => handleDrop(e, idx)}
+        on:dragend={handleDragEnd}
+        title="{project.name}&#10;{project.folderPath}&#10;(Arraste para reordenar • Botão direito para fechar)"
       >
         <button
           class="project-avatar-btn"
@@ -319,6 +372,26 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    transition: transform 0.15s ease, opacity 0.15s ease;
+  }
+
+  .project-tab-item.is-dragging {
+    opacity: 0.35;
+    transform: scale(0.9);
+    cursor: grabbing;
+  }
+
+  .project-tab-item.drag-target::before {
+    content: '';
+    position: absolute;
+    top: -2px;
+    left: 4px;
+    right: 4px;
+    height: 3px;
+    background-color: var(--veu-h1-color, #cba6f7);
+    border-radius: 2px;
+    box-shadow: 0 0 8px var(--veu-h1-color, #cba6f7);
+    z-index: 10;
   }
 
   .project-avatar-btn {

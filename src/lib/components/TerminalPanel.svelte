@@ -5,6 +5,7 @@
   import { WebglAddon } from '@xterm/addon-webgl';
   import { CanvasAddon } from '@xterm/addon-canvas';
   import { WebLinksAddon } from '@xterm/addon-web-links';
+  import { Unicode11Addon } from '@xterm/addon-unicode11';
   import '@xterm/xterm/css/xterm.css';
   import {
     Plus,
@@ -54,6 +55,7 @@
     webglAddon?: WebglAddon;
     canvasAddon?: CanvasAddon;
     webLinksAddon?: WebLinksAddon;
+    unicode11Addon?: Unicode11Addon;
     unlisten?: UnlistenFn;
   }
 
@@ -254,8 +256,10 @@
       currentTabs.forEach((t) => {
         if (t.fitAddon && t.termInstance) {
           const container = terminalContainers[t.id];
+          const isTabActive = t.id === activeTermId;
           if (
             container &&
+            isTabActive &&
             container.clientWidth > 0 &&
             container.clientHeight > 0
           ) {
@@ -268,8 +272,14 @@
                   t.termInstance.rows,
                 ).catch(() => {});
               }
-              // Força o redesenho imediato do buffer para evitar tela congelada ou em branco
+              if (t.webglAddon) {
+                try {
+                  t.webglAddon.clearTextureAtlas();
+                } catch {}
+              }
+              // Força o redesenho imediato do buffer e reposiciona scroll para evitar tela congelada ou em branco
               t.termInstance.refresh(0, t.termInstance.rows - 1);
+              t.termInstance.scrollToBottom();
             } catch {
               // container em transição
             }
@@ -280,6 +290,16 @@
       if (activeInstance && visible) {
         activeInstance.focus();
       }
+    });
+  }
+
+  async function selectTab(termId: string) {
+    projectActiveTermId[effectiveProjectId] = termId;
+    projectActiveTermId = { ...projectActiveTermId };
+    await tick();
+    requestAnimationFrame(() => {
+      fitAll();
+      getActiveTab()?.termInstance?.focus();
     });
   }
 
@@ -334,11 +354,21 @@
       allowProposedApi: true,
       rightClickSelectsWord: true,
       convertEol: false,
+      rescaleOverlappingGlyphs: true,
+      overviewRulerWidth: 0,
       windowsPty: {
         backend: 'conpty',
         buildNumber: 22000
       }
     });
+
+    // Módulo oficial Unicode 11 para cálculo preciso de largura de caracteres, emojis e símbolos em CLIs (muse, agy)
+    let unicode11: Unicode11Addon | undefined;
+    try {
+      unicode11 = new Unicode11Addon();
+      term.loadAddon(unicode11);
+      term.unicode.activeVersion = '11';
+    } catch {}
 
     // Manipulador de atalhos de teclado (Ctrl+V para colar, Ctrl+C para copiar com seleção)
     term.attachCustomKeyEventHandler((event: KeyboardEvent) => {
@@ -469,6 +499,7 @@
     newTab.webglAddon = webgl;
     newTab.canvasAddon = canvas;
     newTab.webLinksAddon = webLinks;
+    newTab.unicode11Addon = unicode11;
 
     term.focus();
     container.addEventListener("click", () => {
@@ -514,8 +545,10 @@
         resizeTerminalIpc(id, cols, rows);
       });
 
-      // 2. Dispara o spawn do processo PTY no Rust
-      await spawnTerminalIpc(id, cwd || undefined, shell || undefined);
+      // 2. Dispara o spawn do processo PTY no Rust com dimensões reais já computadas
+      const initialCols = term.cols > 0 ? term.cols : 80;
+      const initialRows = term.rows > 0 ? term.rows : 24;
+      await spawnTerminalIpc(id, cwd || undefined, shell || undefined, initialCols, initialRows);
 
       // 3. Sincroniza imediatamente as dimensões reais com o ConPTY no backend
       if (term.cols > 0 && term.rows > 0) {
@@ -544,6 +577,7 @@
       if (tab.webglAddon) tab.webglAddon.dispose();
       if (tab.canvasAddon) tab.canvasAddon.dispose();
       if (tab.webLinksAddon) tab.webLinksAddon.dispose();
+      if (tab.unicode11Addon) tab.unicode11Addon.dispose();
       if (tab.termInstance) tab.termInstance.dispose();
       killTerminalIpc(id).catch(() => {});
       delete terminalContainers[id];
@@ -580,6 +614,7 @@
       if (t.webglAddon) t.webglAddon.dispose();
       if (t.canvasAddon) t.canvasAddon.dispose();
       if (t.webLinksAddon) t.webLinksAddon.dispose();
+      if (t.unicode11Addon) t.unicode11Addon.dispose();
       if (t.termInstance) t.termInstance.dispose();
       killTerminalIpc(t.id).catch(() => {});
       delete terminalContainers[t.id];
@@ -663,13 +698,14 @@
   $: if (visible && !prevVisible) {
     prevVisible = true;
     if (terminalEngine === "xterm") {
-      // Dispara re-ajustes adaptativos no cold start / transições de layout
-      setTimeout(() => fitAll(), 60);
+      // Dispara re-ajustes adaptativos no retorno de visibilidade / cold start
+      setTimeout(() => fitAll(), 30);
+      setTimeout(() => fitAll(), 120);
       setTimeout(() => fitAll(), 250);
       setTimeout(() => {
         fitAll();
         getActiveTab()?.termInstance?.focus();
-      }, 600);
+      }, 500);
     }
   } else if (!visible && prevVisible) {
     prevVisible = false;
@@ -683,9 +719,13 @@
   $: if (effectiveProjectId !== previousEffectiveProjectId) {
     previousEffectiveProjectId = effectiveProjectId;
     if (visible && terminalEngine === "xterm") {
+      setTimeout(() => fitAll(), 30);
+      setTimeout(() => fitAll(), 120);
+      setTimeout(() => fitAll(), 250);
       setTimeout(() => {
         fitAll();
-      }, 60);
+        getActiveTab()?.termInstance?.focus();
+      }, 500);
     }
   }
 
@@ -727,8 +767,12 @@
 
     if (visible && terminalEngine === "xterm") {
       setTimeout(() => fitAll(), 60);
-      setTimeout(() => fitAll(), 250);
-      setTimeout(() => fitAll(), 600);
+      setTimeout(() => fitAll(), 150);
+      setTimeout(() => fitAll(), 300);
+      setTimeout(() => {
+        fitAll();
+        getActiveTab()?.termInstance?.focus();
+      }, 600);
     }
   });
 
@@ -740,6 +784,7 @@
       if (t.webglAddon) t.webglAddon.dispose();
       if (t.canvasAddon) t.canvasAddon.dispose();
       if (t.webLinksAddon) t.webLinksAddon.dispose();
+      if (t.unicode11Addon) t.unicode11Addon.dispose();
       if (t.termInstance) t.termInstance.dispose();
       killTerminalIpc(t.id).catch(() => {});
     });
@@ -797,18 +842,10 @@
               class:active={t.id === activeTermId}
               role="button"
               tabindex="0"
-              on:click={() => {
-                projectActiveTermId[effectiveProjectId] = t.id;
-                projectActiveTermId = { ...projectActiveTermId };
-                fitAll();
-                t.termInstance?.focus();
-              }}
+              on:click={() => selectTab(t.id)}
               on:keydown={(e) => {
                 if (e.key === "Enter") {
-                  projectActiveTermId[effectiveProjectId] = t.id;
-                  projectActiveTermId = { ...projectActiveTermId };
-                  fitAll();
-                  t.termInstance?.focus();
+                  selectTab(t.id);
                 }
               }}
             >

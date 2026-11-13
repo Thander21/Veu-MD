@@ -68,7 +68,7 @@ export interface IpcCommandMap {
 
   // --- Terminal PTY Commands (pty_cmd.rs) ---
   spawn_terminal: {
-    args: { termId: string; cwd?: string; shell?: string };
+    args: { termId: string; cwd?: string; shell?: string; cols?: number; rows?: number };
     return: void;
   };
   write_terminal: {

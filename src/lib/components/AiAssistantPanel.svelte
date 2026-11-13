@@ -8,6 +8,15 @@
     copied?: boolean;
     inserted?: boolean;
   }
+
+  export interface ChatSession {
+    id: string;
+    title: string;
+    createdAt: number;
+    updatedAt: number;
+    cliTool: string;
+    messages: ChatMessage[];
+  }
 </script>
 
 <script lang="ts">
@@ -30,7 +39,10 @@
     Settings,
     ArrowLeft,
     Paperclip,
-    TerminalSquare
+    TerminalSquare,
+    Plus,
+    History,
+    MessageSquare
   } from 'lucide-svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
@@ -46,6 +58,7 @@
   import { stripAnsi, stripAnsiStream } from '../utils/ansiParser';
 
   export let visible: boolean = false;
+  export let projectId: string = 'default';
   export let currentFolderPath: string = '';
   export let activeDocTitle: string = '';
   export let activeDocStats: { words: number; chars: number; tokens: number } | undefined = undefined;
@@ -55,7 +68,158 @@
   export let getEditorSelection: (() => string) | undefined = undefined;
   export let onRunTerminalCommand: ((command: string, customTitle?: string) => void) | undefined = undefined;
 
+  function getStorageKey(id: string): string {
+    return `veu_ai_messages_${id || 'default'}`;
+  }
+
+  function getSessionsKey(id: string): string {
+    return `veu_ai_sessions_${id || 'default'}`;
+  }
+
+  function loadSessionsForProject(id: string): ChatSession[] {
+    try {
+      const raw = localStorage.getItem(getSessionsKey(id));
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      }
+      // Migração automática se houver histórico anterior no formato direto
+      const legacyRaw = localStorage.getItem(getStorageKey(id));
+      if (legacyRaw) {
+        const legacyMsgs = JSON.parse(legacyRaw);
+        if (Array.isArray(legacyMsgs) && legacyMsgs.length > 0) {
+          const firstUser = legacyMsgs.find((m: any) => m.role === 'user');
+          const title = firstUser
+            ? (firstUser.content.slice(0, 48).replace(/[\r\n]+/g, ' ') + (firstUser.content.length > 48 ? '...' : ''))
+            : 'Conversa anterior';
+          const initialSession: ChatSession = {
+            id: `session-${Date.now()}`,
+            title,
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+            cliTool: 'agy',
+            messages: legacyMsgs
+          };
+          saveSessionsForProject(id, [initialSession]);
+          return [initialSession];
+        }
+      }
+    } catch (e) {
+      console.warn('Erro ao carregar sessões de IA:', e);
+    }
+    return [];
+  }
+
+  function saveSessionsForProject(id: string, sessions: ChatSession[]) {
+    try {
+      localStorage.setItem(getSessionsKey(id), JSON.stringify(sessions));
+    } catch (e) {
+      console.warn('Erro ao salvar sessões de IA:', e);
+    }
+  }
+
+  function formatRelativeTime(timestamp: number): string {
+    if (!timestamp) return '';
+    const diffMs = Date.now() - timestamp;
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMins / 60);
+    const diffDays = Math.floor(diffHours / 24);
+
+    if (diffMins < 1) return 'agora';
+    if (diffMins < 60) return `há ${diffMins} min`;
+    if (diffHours < 24) return `há ${diffHours}h`;
+    if (diffDays === 1) return 'ontem';
+    return `há ${diffDays} dias`;
+  }
+
+  let currentProjectId = projectId || 'default';
+  let projectSessions: ChatSession[] = loadSessionsForProject(currentProjectId);
+  let currentSessionId: string = `session-${Date.now()}`;
   let messages: ChatMessage[] = [];
+
+  function persistCurrentSession() {
+    if (!currentProjectId) return;
+    const cleanMsgs = messages.map((m) => ({ ...m, isStreaming: false }));
+    localStorage.setItem(getStorageKey(currentProjectId), JSON.stringify(cleanMsgs));
+
+    if (cleanMsgs.length === 0) return;
+
+    let sessions = loadSessionsForProject(currentProjectId);
+    let session = sessions.find((s) => s.id === currentSessionId);
+
+    const firstUserMsg = cleanMsgs.find((m) => m.role === 'user');
+    const title = firstUserMsg
+      ? (firstUserMsg.content.slice(0, 48).replace(/[\r\n]+/g, ' ') + (firstUserMsg.content.length > 48 ? '...' : ''))
+      : 'Conversa sem título';
+
+    if (session) {
+      session.messages = cleanMsgs;
+      session.updatedAt = Date.now();
+      session.title = title;
+      session.cliTool = activeCliTool;
+    } else {
+      session = {
+        id: currentSessionId,
+        title,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        cliTool: activeCliTool,
+        messages: cleanMsgs
+      };
+      sessions.unshift(session);
+    }
+
+    sessions.sort((a, b) => b.updatedAt - a.updatedAt);
+    saveSessionsForProject(currentProjectId, sessions);
+    projectSessions = sessions;
+  }
+
+  function handleStartNewChat() {
+    if (isGenerating) handleStop();
+    if (messages.length > 0) {
+      persistCurrentSession();
+    }
+    currentSessionId = `session-${Date.now()}`;
+    messages = [];
+    currentInput = '';
+    tick().then(() => {
+      inputEl?.focus();
+    });
+  }
+
+  function loadSession(session: ChatSession) {
+    if (isGenerating) handleStop();
+    if (messages.length > 0 && currentSessionId !== session.id) {
+      persistCurrentSession();
+    }
+    currentSessionId = session.id;
+    messages = [...session.messages];
+    scrollToBottom();
+    tick().then(() => {
+      inputEl?.focus();
+    });
+  }
+
+  function deleteSession(sessionId: string) {
+    projectSessions = projectSessions.filter((s) => s.id !== sessionId);
+    saveSessionsForProject(currentProjectId, projectSessions);
+    if (currentSessionId === sessionId) {
+      messages = [];
+      currentSessionId = `session-${Date.now()}`;
+    }
+  }
+
+  $: if (projectId && projectId !== currentProjectId) {
+    if (messages.length > 0) {
+      persistCurrentSession();
+    }
+    currentProjectId = projectId;
+    projectSessions = loadSessionsForProject(currentProjectId);
+    currentSessionId = `session-${Date.now()}`;
+    messages = [];
+  }
   let currentInput: string = '';
   let isGenerating: boolean = false;
   let providers: AiProvider[] = getSupportedAiProviders();
@@ -106,6 +270,7 @@
     };
 
     messages = [...messages, userMsg, assistantMsg];
+    persistCurrentSession();
     currentInput = '';
     isGenerating = true;
     resizeInput();
@@ -144,6 +309,7 @@
             }
           }
           messages = [...messages];
+          persistCurrentSession();
         }
         isGenerating = false;
         cleanupListeners();
@@ -167,6 +333,7 @@
           target.content = `Erro ao invocar ${activeCliTool}: ${err}`;
           target.isStreaming = false;
           messages = [...messages];
+          persistCurrentSession();
         }
         isGenerating = false;
         cleanupListeners();
@@ -196,12 +363,14 @@
       target.isStreaming = false;
       target.content += '\n\n*(Interrompido pelo usuário)*';
       messages = [...messages];
+      persistCurrentSession();
     }
     cleanupListeners();
   }
 
   function clearHistory() {
     if (isGenerating) handleStop();
+    deleteSession(currentSessionId);
     messages = [];
   }
 
@@ -437,6 +606,9 @@
     if (isGenerating && activeReqId) {
       invoke('cancel_ai_prompt', { reqId: activeReqId }).catch(() => {});
     }
+    if (messages.length > 0) {
+      persistCurrentSession();
+    }
     cleanupListeners();
   });
 </script>
@@ -485,6 +657,22 @@
         </div>
 
         <div class="header-actions">
+          <button
+            class="action-btn new-chat-btn"
+            title="Iniciar Novo Chat (+)"
+            on:click={handleStartNewChat}
+          >
+            <Plus size={14} />
+          </button>
+          {#if projectSessions.length > 0}
+            <button
+              class="action-btn history-toggle-btn"
+              title="Últimas Conversas deste Projeto"
+              on:click={handleStartNewChat}
+            >
+              <History size={13} />
+            </button>
+          {/if}
           <button
             class="action-btn"
             title="Acompanhar Chat IA no Terminal ao vivo"
@@ -557,6 +745,56 @@
       <div class="drawer-body" bind:this={messagesContainerEl}>
         {#if messages.length === 0}
           <div class="empty-state">
+            <!-- Botão de Ação Primária: Iniciar Novo Chat -->
+            <button class="new-chat-hero-btn" on:click={() => inputEl?.focus()}>
+              <Plus size={15} />
+              <span>Iniciar Novo Chat</span>
+            </button>
+
+            <!-- Seção de Últimas Conversas Salvas do Projeto -->
+            {#if projectSessions.length > 0}
+              <div class="recent-sessions-box">
+                <div class="recent-sessions-header">
+                  <div class="header-title">
+                    <History size={13} />
+                    <span>Últimas Conversas deste Projeto</span>
+                  </div>
+                  <span class="sessions-count">{projectSessions.length} {projectSessions.length === 1 ? 'conversa' : 'conversas'}</span>
+                </div>
+
+                <div class="recent-sessions-list">
+                  {#each projectSessions as session (session.id)}
+                    <div
+                      class="session-card"
+                      class:active={session.id === currentSessionId}
+                      role="button"
+                      tabindex="0"
+                      on:click={() => loadSession(session)}
+                      on:keydown={(e) => e.key === 'Enter' && loadSession(session)}
+                    >
+                      <div class="session-card-left">
+                        <MessageSquare size={14} class="session-icon" />
+                        <div class="session-text-info">
+                          <span class="session-title" title={session.title}>{session.title}</span>
+                          <span class="session-meta">
+                            {session.messages.length} {session.messages.length === 1 ? 'msg' : 'msgs'} · {formatRelativeTime(session.updatedAt)} · {session.cliTool}
+                          </span>
+                        </div>
+                      </div>
+
+                      <button
+                        class="session-delete-btn"
+                        title="Excluir conversa do histórico"
+                        on:click|stopPropagation={() => deleteSession(session.id)}
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  {/each}
+                </div>
+              </div>
+            {/if}
+
             <!-- Hero Card com Metadados e Status do Chat Ativo -->
             <div class="ai-hero-card">
               <div class="hero-header-row">
@@ -971,6 +1209,157 @@
     margin: auto 0;
     padding: 16px 8px;
     user-select: text;
+  }
+
+  .new-chat-hero-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, var(--veu-h1-color, #cba6f7), var(--veu-h2-color, #f5c2e7));
+    color: #11111b;
+    font-size: 13px;
+    font-weight: 600;
+    border: none;
+    cursor: pointer;
+    margin-bottom: 14px;
+    box-shadow: 0 2px 8px rgba(203, 166, 247, 0.25);
+    transition: all 0.15s ease;
+  }
+
+  .new-chat-hero-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(203, 166, 247, 0.35);
+    filter: brightness(1.05);
+  }
+
+  .new-chat-hero-btn:active {
+    transform: translateY(0);
+  }
+
+  .recent-sessions-box {
+    width: 100%;
+    box-sizing: border-box;
+    background: var(--veu-active-item-bg);
+    border: 1px solid var(--veu-border-color);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .recent-sessions-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: var(--veu-text-color);
+    font-weight: 600;
+    padding-bottom: 4px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .recent-sessions-header .header-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--veu-h1-color, #cba6f7);
+  }
+
+  .recent-sessions-header .sessions-count {
+    font-size: 10.5px;
+    color: var(--veu-text-muted, #a6adc8);
+    font-weight: normal;
+  }
+
+  .recent-sessions-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    max-height: 180px;
+    overflow-y: auto;
+  }
+
+  .session-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 9px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .session-card:hover {
+    background: rgba(255, 255, 255, 0.07);
+    border-color: rgba(203, 166, 247, 0.25);
+  }
+
+  .session-card.active {
+    background: rgba(203, 166, 247, 0.12);
+    border-color: var(--veu-h1-color, #cba6f7);
+  }
+
+  .session-card-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  :global(.session-icon) {
+    color: var(--veu-h1-color, #cba6f7);
+    flex-shrink: 0;
+  }
+
+  .session-text-info {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .session-title {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--veu-text-color);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .session-meta {
+    font-size: 10.5px;
+    color: var(--veu-text-muted, #a6adc8);
+  }
+
+  .session-delete-btn {
+    background: transparent;
+    border: none;
+    color: var(--veu-text-muted, #a6adc8);
+    cursor: pointer;
+    padding: 3px;
+    border-radius: 4px;
+    opacity: 0.5;
+    transition: all 0.15s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .session-delete-btn:hover {
+    opacity: 1;
+    color: #ef4444;
+    background: rgba(239, 68, 68, 0.12);
   }
 
   .terminal-monitor-box {

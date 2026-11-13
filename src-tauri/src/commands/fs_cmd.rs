@@ -76,7 +76,8 @@ fn scan_directory(dir: &Path) -> Result<Vec<FileNode>, String> {
 
 #[tauri::command]
 pub fn read_text_file(path: String) -> Result<String, String> {
-    fs::read_to_string(&path).map_err(|e| format!("Erro ao ler arquivo: {}", e))
+    let bytes = fs::read(&path).map_err(|e| format!("Erro ao ler arquivo: {}", e))?;
+    Ok(String::from_utf8_lossy(&bytes).to_string())
 }
 
 #[tauri::command]

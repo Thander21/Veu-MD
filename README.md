@@ -42,7 +42,7 @@
 
 ## 🏗️ Arquitetura e Tecnologias
 
-```
+```mermaid
 flowchart TD
     subgraph Frontend["Frontend (Svelte 5 + TypeScript + Vite) — Zero Virtual DOM"]
         UI["Abas, Sidebar, Menus e Painel de Temas"]
@@ -63,6 +63,7 @@ flowchart TD
         PTY["Terminal Real PTY (crate 'portable-pty')"]
     end
 ```
+
 
 ---
 
@@ -89,9 +90,11 @@ flowchart TD
 * Targets Rust Android adicionados via rustup:
 
   ```
-  $env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
-  rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+  
   ```
+
+  $env:Path = "$env:USERPROFILE\\.cargo\\bin;$env:Path"
+  rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
 
 ---
 
@@ -125,8 +128,9 @@ Inicia o aplicativo com a janela nativa Tauri v2, terminal PTY real e acesso loc
 
 ```
 # No PowerShell (garantindo o caminho do Cargo):
-$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"; npm run tauri dev
 ```
+
+$env:Path = "$env:USERPROFILE\\.cargo\\bin;$env:Path"; npm run tauri dev
 
 *Caso seu ambiente já possua o Cargo no PATH global:*
 
@@ -142,14 +146,16 @@ Para executar em dispositivo físico conectado (com Depuração USB habilitada) 
 
 ```
 # 1. Configurar variáveis de ambiente essenciais na sessão do PowerShell:
-$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
-$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
-$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
-$env:NDK_HOME = "$env:ANDROID_HOME\ndk\27.0.12077973"
+
+```
+
+$env:Path = "$env:USERPROFILE\\.cargo\\bin;$env:Path"
+$env:JAVA_HOME = "C:\\Program Files\\Android\\Android Studio\\jbr"
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\\Android\\Sdk"
+$env:NDK_HOME = "$env:ANDROID_HOME\\ndk\\27.0.12077973"
 
 # 2. Executar no emulador ou aparelho (valide se está visível com 'adb devices'):
 npx tauri android dev
-```
 
 *Para direcionar uma arquitetura específica:*
 
@@ -178,8 +184,10 @@ npm run build
 Compila o backend Rust em modo release e empacota o executável com instalador:
 
 ```
-$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"; npm run tauri build
+
 ```
+
+$env:Path = "$env:USERPROFILE\\.cargo\\bin;$env:Path"; npm run tauri build
 
 * **Saída:**
 
@@ -193,10 +201,13 @@ Gera os pacotes para validação e testes em dispositivos Android:
 
 ```
 # 1. Configurar variáveis na sessão do PowerShell:
-$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
-$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
-$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
-$env:NDK_HOME = "$env:ANDROID_HOME\ndk\27.0.12077973"
+
+```
+
+$env:Path = "$env:USERPROFILE\\.cargo\\bin;$env:Path"
+$env:JAVA_HOME = "C:\\Program Files\\Android\\Android Studio\\jbr"
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\\Android\\Sdk"
+$env:NDK_HOME = "$env:ANDROID_HOME\\ndk\\27.0.12077973"
 
 # 2. Gerar APK Debug (recomendado para testes locais e validação inicial):
 npx tauri android build --apk --debug
@@ -206,7 +217,6 @@ npx tauri android build --apk
 
 # 4. Gerar AAB (Android App Bundle para Google Play Store):
 npx tauri android build --aab
-```
 
 * **Saída dos pacotes:**
 
