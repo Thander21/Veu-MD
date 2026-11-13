@@ -1,7 +1,7 @@
 # Feature Specification: Native-Feel AI Chat with Active Context & Clean Streaming
 
 **Feature Name**: `ai-assistant-native-chat`
-**Status**: in design
+**Status**: complete
 **Approved**: 2026-11-13 - user: "sim inicie"
 
 ## Problem Statement

@@ -320,9 +320,19 @@
 
 ---
 
+### AD-040
+- **Decision**: Experiência nativa de Chat IA com Hero Card de metadados, streaming higienizado em tempo real via `stripAnsi`, renderização Markdown com blocos de código estilo IDE (cópia e inserção no documento) e gavetas retráteis de raciocínio (`<thinking>`).
+- **Reason**: Proporciona uma experiência moderna e fluida equivalente aos SDKs oficiais de LLMs locais (`agy`, `claude`, `muse`), aproveitando o PTY existente sem sequestrar comandos de terminal e enriquecendo a leitura editorial no Markdown.
+- **Trade-off**: Requer segmentação em blocos de texto e código durante o streaming para atualizar a interface reativamente.
+- **Scope**: src-tauri/src/utils/tool_path.rs, src/lib/components/AiAssistantPanel.svelte, src/lib/components/AiMessageRenderer.svelte, src/App.svelte, scripts/test_ai_native_chat.mjs.
+- **Date**: 2026-11-13
+- **Status**: active
+
+---
+
 ## Handoff
 
-- **Feature**: xterm-modern-resilience / .specs/features/xterm-modern-resilience/
+- **Feature**: ai-assistant-native-chat / .specs/features/ai-assistant-native-chat/
 - **Phase / Task**: Phase 4: Verification / Complete
 - **Completed**:
   - AD-035 (CodeMirror 6 Formatted Viewer para JSON, HTML, TS/JS, CSS)
@@ -330,11 +340,12 @@
   - AD-037 (Fórmulas Matemáticas LaTeX / KaTeX $math$ e $$math$$)
   - AD-038 (Diagramas Mermaid Inline com renderização SVG e alternância código/gráfico)
   - AD-039 (Resiliência de Cold Start no xterm com WebGL, Canvas, WebLinks e medição segura de layout)
-  - xterm-modern-resilience 100% formalizada, testada e verificada
-  - 20 suítes de testes automatizados 100% verdes (5.29s)
-  - Todas as 25 especificações do repositório concluídas com portões determinísticos
-- **In-progress**: Todos os pedidos e a spec nova do xterm concluídos com sucesso
-- **Next step**: Apresentar resumo final ao usuário
+  - AD-040 (Experiência Nativa de Chat IA com Hero Card, Sanitização ANSI, Blocos de Código e Thinking)
+  - ai-assistant-native-chat 100% formalizada, testada e verificada
+  - 21 suítes de testes automatizados 100% verdes (7.24s)
+  - Todas as 26 especificações do repositório concluídas com portões determinísticos
+- **In-progress**: Concluído com sucesso
+- **Next step**: Apresentar resumo final e melhorias ao usuário
 - **Blockers**: none
 - **Uncommitted files**: none
 - **Branch**: master
