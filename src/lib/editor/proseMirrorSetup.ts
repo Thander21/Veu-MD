@@ -1,4 +1,4 @@
-import { Schema, Slice, DOMSerializer, Node as ProseMirrorNode } from 'prosemirror-model';
+import { Schema, Slice, DOMSerializer, Node as ProseMirrorNode, type DOMOutputSpec, type NodeSpec } from 'prosemirror-model';
 import { defaultMarkdownParser, defaultMarkdownSerializer, MarkdownParser, MarkdownSerializer } from 'prosemirror-markdown';
 import { schema as baseSchema } from 'prosemirror-schema-basic';
 import { convertFileSrc } from '@tauri-apps/api/core';
@@ -23,15 +23,53 @@ import { keymap } from 'prosemirror-keymap';
 import { baseKeymap, toggleMark } from 'prosemirror-commands';
 import { inputRules, wrappingInputRule, textblockTypeInputRule, InputRule } from 'prosemirror-inputrules';
 
-// 1. Estendendo o Schema com Tabelas, Listas e Marcas (Highlight, Strikethrough, Underline)
+// 1. Estendendo o Schema com Tabelas, Listas, Fórmulas Matemáticas e Marcas
+const mathNodes: Record<string, NodeSpec> = {
+  math_inline: {
+    group: 'inline',
+    inline: true,
+    atom: true,
+    attrs: { latex: { default: '' } },
+    parseDOM: [
+      {
+        tag: 'span[data-latex]',
+        getAttrs: (dom: HTMLElement) => ({ latex: dom.getAttribute('data-latex') || '' })
+      }
+    ],
+    toDOM: (node: ProseMirrorNode): DOMOutputSpec => [
+      'span',
+      { class: 'veu-math-node veu-math-inline', 'data-latex': node.attrs.latex },
+      node.attrs.latex
+    ]
+  },
+  math_block: {
+    group: 'block',
+    atom: true,
+    attrs: { latex: { default: '' } },
+    parseDOM: [
+      {
+        tag: 'div[data-latex]',
+        getAttrs: (dom: HTMLElement) => ({ latex: dom.getAttribute('data-latex') || '' })
+      }
+    ],
+    toDOM: (node: ProseMirrorNode): DOMOutputSpec => [
+      'div',
+      { class: 'veu-math-node veu-math-block', 'data-latex': node.attrs.latex },
+      node.attrs.latex
+    ]
+  }
+};
+
 const baseNodes = addListNodes(baseSchema.spec.nodes, 'paragraph block*', 'block');
-const allNodes = baseNodes.append(
-  tableNodes({
-    tableGroup: 'block',
-    cellContent: 'inline*',
-    cellAttributes: {}
-  })
-);
+const allNodes = baseNodes
+  .append(
+    tableNodes({
+      tableGroup: 'block',
+      cellContent: 'inline*',
+      cellAttributes: {}
+    })
+  )
+  .append(mathNodes);
 
 export const veuSchema = new Schema({
   nodes: allNodes,
@@ -144,6 +182,13 @@ export const veuMarkdownSerializer = new MarkdownSerializer(
           state.esc(src) +
           ")"
       );
+    },
+    math_inline(state, node) {
+      state.write(`$${node.attrs.latex}$`);
+    },
+    math_block(state, node) {
+      state.write(`$$\n${node.attrs.latex}\n$$\n\n`);
+      state.closeBlock(node);
     }
   },
   {
@@ -280,6 +325,16 @@ export function buildInputRules(schema: Schema) {
     rules.push(wikiRule);
   }
 
+  // Fórmula matemática inline ao digitar $latex$ (MATH-01)
+  if (schema.nodes.math_inline) {
+    const mathRule = new InputRule(/(?<!\$)\$(?!\$)([^\n$]+?)(?<!\$)\$$/, (state, match, start, end) => {
+      const latex = match[1]?.trim();
+      if (!latex) return null;
+      return state.tr.replaceWith(start, end, schema.nodes.math_inline.create({ latex }));
+    });
+    rules.push(mathRule);
+  }
+
   return inputRules({ rules });
 }
 
@@ -393,6 +448,75 @@ export function convertWikiLinksInDoc(initialDoc: ProseMirrorNode, schema: Schem
   return tr.doc;
 }
 
+// Converte strings $latex$ e $$latex$$ em nós math_inline e math_block no documento inicial
+export function convertMathInDoc(initialDoc: ProseMirrorNode, schema: Schema): ProseMirrorNode {
+  const inlineType = schema.nodes.math_inline;
+  const blockType = schema.nodes.math_block;
+  if (!inlineType && !blockType) return initialDoc;
+
+  let tr = new Transform(initialDoc);
+
+  // 1. Converte blocos matemáticos: $$ ... $$
+  if (blockType) {
+    let replacedBlock = true;
+    while (replacedBlock) {
+      replacedBlock = false;
+      let foundBlock: { pos: number; end: number; latex: string } | null = null;
+
+      tr.doc.descendants((node, pos) => {
+        if (foundBlock) return false;
+        if (node.isTextblock && node.type.name === 'paragraph') {
+          const text = node.textContent.trim();
+          if (text.startsWith('$$') && text.endsWith('$$') && text.length >= 4) {
+            const latex = text.slice(2, -2).trim();
+            foundBlock = { pos, end: pos + node.nodeSize, latex };
+            return false;
+          }
+        }
+      });
+
+      if (foundBlock) {
+        replacedBlock = true;
+        const { pos, end, latex } = foundBlock;
+        const blockNode = blockType.create({ latex });
+        tr.replaceWith(pos, end, blockNode);
+      }
+    }
+  }
+
+  // 2. Converte fórmulas matemáticas inline: $ ... $
+  if (inlineType) {
+    let replacedInline = true;
+    while (replacedInline) {
+      replacedInline = false;
+      let foundInline: { pos: number; end: number; latex: string } | null = null;
+
+      tr.doc.descendants((node, pos) => {
+        if (foundInline) return false;
+        if (node.isText && node.text) {
+          const match = /(?<!\$)\$(?!\$)([^\n$]+?)(?<!\$)\$(?!\$)/.exec(node.text);
+          if (match) {
+            const latex = match[1].trim();
+            const start = pos + match.index;
+            const end = start + match[0].length;
+            foundInline = { pos: start, end, latex };
+            return false;
+          }
+        }
+      });
+
+      if (foundInline) {
+        replacedInline = true;
+        const { pos, end, latex } = foundInline;
+        const mathNode = inlineType.create({ latex });
+        tr.replaceWith(pos, end, mathNode);
+      }
+    }
+  }
+
+  return tr.doc;
+}
+
 // 7. Plugin de Foco em Parágrafo Ativo (Focus Mode)
 export const focusPluginKey = new PluginKey('focusPlugin');
 
@@ -427,6 +551,7 @@ export function createEditorState(
   try {
     doc = veuMarkdownParser.parse(initialMarkdown) || veuSchema.node('doc', null, [veuSchema.node('paragraph')]);
     doc = convertWikiLinksInDoc(doc, veuSchema);
+    doc = convertMathInDoc(doc, veuSchema);
   } catch (e) {
     console.error('Erro ao converter markdown:', e);
     doc = veuSchema.node('doc', null, [veuSchema.node('paragraph')]);
