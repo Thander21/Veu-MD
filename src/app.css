@@ -270,6 +270,56 @@ body {
   opacity: 0.85;
 }
 
+/* Fórmulas Matemáticas LaTeX / KaTeX (MATH-01..MATH-04) */
+.veu-math-node {
+  cursor: pointer;
+  border-radius: 4px;
+  transition: all 0.15s ease;
+}
+
+.veu-math-node:hover {
+  background-color: rgba(203, 166, 247, 0.12);
+  outline: 1px dashed rgba(203, 166, 247, 0.4);
+}
+
+.veu-math-inline {
+  display: inline-block;
+  vertical-align: middle;
+  padding: 0 4px;
+  margin: 0 2px;
+}
+
+.veu-math-block {
+  display: block;
+  text-align: center;
+  padding: 12px 16px;
+  margin: 1em 0;
+  overflow-x: auto;
+}
+
+.veu-math-input,
+.veu-math-textarea {
+  font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace;
+  font-size: 13px;
+  background-color: var(--veu-bg-secondary, #181825);
+  color: var(--veu-h1-color, #cba6f7);
+  border: 1px solid var(--veu-border-color, rgba(255, 255, 255, 0.2));
+  border-radius: 4px;
+  padding: 3px 6px;
+  outline: none;
+}
+
+.veu-math-input:focus,
+.veu-math-textarea:focus {
+  border-color: var(--veu-h1-color, #cba6f7);
+}
+
+.veu-math-error {
+  color: #f38ba8 !important;
+  font-style: italic;
+  font-size: 0.9em;
+}
+
 /* Estilos para Exportação PDF e Impressão (Ctrl + P) */
 @media print {
   body,

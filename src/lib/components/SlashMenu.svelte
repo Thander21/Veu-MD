@@ -11,7 +11,8 @@
     Quote,
     List,
     ListOrdered,
-    Minus
+    Minus,
+    Sigma
   } from 'lucide-svelte';
   import type { EditorView } from 'prosemirror-view';
   import { setBlockType } from 'prosemirror-commands';
@@ -76,6 +77,14 @@
     const hr = veuSchema.nodes.horizontal_rule.create();
     editorView.dispatch(editorView.state.tr.replaceSelectionWith(hr));
   }
+
+  function insertMathBlock() {
+    if (!editorView) return;
+    const mathBlockType = veuSchema.nodes.math_block;
+    if (!mathBlockType) return;
+    const node = mathBlockType.create({ latex: '\\sum_{i=1}^{n} x_i' });
+    editorView.dispatch(editorView.state.tr.replaceSelectionWith(node));
+  }
 </script>
 
 {#if visible}
@@ -139,6 +148,10 @@
       <button class="item" on:click={() => selectOption(insertHorizontalRule)}>
         <Minus size={15} color="#94a3b8" />
         <span>Linha Divisória</span>
+      </button>
+      <button class="item" on:click={() => selectOption(insertMathBlock)}>
+        <Sigma size={15} color="#cba6f7" />
+        <span>Fórmula Matemática (LaTeX)</span>
       </button>
     {/if}
   </div>

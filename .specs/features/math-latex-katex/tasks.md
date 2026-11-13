@@ -44,7 +44,7 @@ graph TD
 **Gate**: `npm run check`
 **Done When**: Fórmulas matemáticas renderizam vetorialmente via KaTeX com delimitadores ocultos e permitem edição interativa ao clicar.
 
-### T03: [ ] Botão de Inserção na TopBar, Estilos CSS e Slash Menu
+### T03: [x] Botão de Inserção na TopBar, Estilos CSS e Slash Menu
 **Where**: `src/lib/components/TopBar.svelte`
 **Depends on**: T02
 **Tests**: `npm run check`

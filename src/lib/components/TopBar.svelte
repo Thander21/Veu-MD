@@ -28,6 +28,7 @@
     Minimize2,
     AlignCenterVertical,
     Focus,
+    Sigma,
     BotMessageSquare
   } from 'lucide-svelte';
   import type { EditorView } from 'prosemirror-view';
@@ -203,6 +204,17 @@
     redo(editorView.state, editorView.dispatch);
     editorView.focus();
   }
+
+  function insertMathFormula() {
+    if (!editorView) return;
+    const { state, dispatch } = editorView;
+    const mathType = veuSchema.nodes.math_inline;
+    if (!mathType) return;
+    const node = mathType.create({ latex: 'E = mc^2' });
+    const tr = state.tr.replaceSelectionWith(node);
+    dispatch(tr);
+    editorView.focus();
+  }
 </script>
 
 <header class="topbar">
@@ -249,6 +261,9 @@
     </button>
     <button class="btn icon-btn" title="Bloco de Código" on:click={applyCodeBlock}>
       <FileCode size={16} />
+    </button>
+    <button class="btn icon-btn" title="Inserir Fórmula Matemática (LaTeX)" on:click={insertMathFormula}>
+      <Sigma size={16} />
     </button>
     <button class="btn icon-btn" title="Lista com Marcadores" on:click={applyBulletList}>
       <List size={16} />
