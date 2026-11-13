@@ -51,7 +51,7 @@ graph TD
 **Gate**: `npm run check`
 **Done When**: As respostas da IA são formatadas em Markdown com blocos de código estilizados contendo ações de cópia/inserção e gavetas retráteis para thinking blocks.
 
-### T04: [ ] Suíte Automatizada de Testes de Regressão Integrada ao Runner
+### T04: [x] Suíte Automatizada de Testes de Regressão Integrada ao Runner
 **Where**: `scripts/test_ai_native_chat.mjs`
 **Depends on**: T03
 **Tests**: `npm test`
