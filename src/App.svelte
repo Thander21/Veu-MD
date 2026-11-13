@@ -88,6 +88,32 @@
       setTimeout(() => (statusNotification = ''), 3000);
     }
   }
+
+  // Estados de Ergonomia: Modo Máquina de Escrever e Modo de Foco (TYPE-01..TYPE-04)
+  let typewriterMode = false;
+  let focusMode = false;
+
+  function toggleTypewriterMode() {
+    typewriterMode = !typewriterMode;
+    try {
+      localStorage.setItem('veu_typewriter_mode', String(typewriterMode));
+    } catch {}
+    statusNotification = typewriterMode
+      ? 'Modo Máquina de Escrever ativado (Alt+T)'
+      : 'Modo Máquina de Escrever desativado';
+    setTimeout(() => (statusNotification = ''), 2000);
+  }
+
+  function toggleFocusMode() {
+    focusMode = !focusMode;
+    try {
+      localStorage.setItem('veu_focus_mode', String(focusMode));
+    } catch {}
+    statusNotification = focusMode
+      ? 'Modo de Foco por Parágrafo ativado (Alt+F)'
+      : 'Modo de Foco desativado';
+    setTimeout(() => (statusNotification = ''), 2000);
+  }
   let cloudSyncStatus: SyncStatus = 'disabled';
   let pendingSyncCount: number = 0;
   let unsubSync: (() => void) | null = null;
@@ -360,6 +386,11 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
   onMount(async () => {
     initTheme();
 
+    try {
+      typewriterMode = localStorage.getItem('veu_typewriter_mode') === 'true';
+      focusMode = localStorage.getItem('veu_focus_mode') === 'true';
+    } catch {}
+
     // 1. Carrega projetos recentes
     recentProjects = loadRecentProjectsFromStorage();
 
@@ -528,6 +559,16 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       if (e.key === 'Escape' && zenMode) {
         e.preventDefault();
         zenMode = false;
+      }
+      // Alt + T (Alternar Modo Máquina de Escrever - TYPE-02)
+      if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 't' || e.key === 'T')) {
+        e.preventDefault();
+        toggleTypewriterMode();
+      }
+      // Alt + F (Alternar Modo de Foco por Parágrafo - TYPE-04)
+      if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'f' || e.key === 'F')) {
+        e.preventDefault();
+        toggleFocusMode();
       }
       // Ctrl + Alt + ] ou Ctrl + Alt + Seta Direita (Próximo Projeto)
       if ((e.ctrlKey || e.metaKey) && e.altKey && (e.key === ']' || e.key === 'ArrowRight')) {
@@ -1320,6 +1361,10 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         onToggleSplit={toggleSplitView}
         {zenMode}
         onToggleZenMode={toggleZenMode}
+        {typewriterMode}
+        onToggleTypewriterMode={toggleTypewriterMode}
+        {focusMode}
+        onToggleFocusMode={toggleFocusMode}
       />
 
       <FindReplaceBar
@@ -1380,6 +1425,8 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
                     bind:this={editorRef}
                     content={activeTab.content}
                     isMarkdown={activeTab.isMarkdown}
+                    {typewriterMode}
+                    {focusMode}
                     onChange={handleEditorContentChange}
                     onHeadingsChange={(h) => (headings = h)}
                     onStatsChange={(s) => (stats = s)}
@@ -1476,6 +1523,8 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
                     <Editor
                       content={secondaryTab.content}
                       isMarkdown={secondaryTab.isMarkdown}
+                      {typewriterMode}
+                      {focusMode}
                       onChange={handleSecondaryEditorContentChange}
                       onHeadingsChange={() => {}}
                       onStatsChange={() => {}}

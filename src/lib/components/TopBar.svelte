@@ -26,6 +26,8 @@
     Columns,
     Maximize2,
     Minimize2,
+    AlignCenterVertical,
+    Focus,
     BotMessageSquare
   } from 'lucide-svelte';
   import type { EditorView } from 'prosemirror-view';
@@ -56,6 +58,10 @@
   export let onToggleSplit: (() => void) | undefined = undefined;
   export let zenMode: boolean = false;
   export let onToggleZenMode: (() => void) | undefined = undefined;
+  export let typewriterMode: boolean = false;
+  export let onToggleTypewriterMode: (() => void) | undefined = undefined;
+  export let focusMode: boolean = false;
+  export let onToggleFocusMode: (() => void) | undefined = undefined;
 
   let currentHeading = 'p';
   let copiedHtmlNotice = false;
@@ -357,6 +363,30 @@
         aria-label="Modo Zen"
       >
         <Maximize2 size={16} />
+      </button>
+    {/if}
+
+    {#if onToggleTypewriterMode}
+      <button
+        class="btn icon-btn"
+        class:active={typewriterMode}
+        title="Modo Máquina de Escrever (Alt+T) • Linha ativa centralizada"
+        on:click={onToggleTypewriterMode}
+        aria-label="Modo Máquina de Escrever"
+      >
+        <AlignCenterVertical size={16} />
+      </button>
+    {/if}
+
+    {#if onToggleFocusMode}
+      <button
+        class="btn icon-btn"
+        class:active={focusMode}
+        title="Modo de Foco por Parágrafo (Alt+F)"
+        on:click={onToggleFocusMode}
+        aria-label="Modo Foco"
+      >
+        <Focus size={16} />
       </button>
     {/if}
 

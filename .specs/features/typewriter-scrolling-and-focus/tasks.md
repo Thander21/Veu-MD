@@ -37,7 +37,7 @@ graph TD
 **Gate**: `npm run check`
 **Done When**: O `Editor.svelte` implementa centralização vertical suave da linha ativa em `typewriterMode` e destaca o bloco atual em `focusMode`.
 
-### T02: [ ] Botões na TopBar, Atalhos Alt+T/Alt+F e Persistência no `App.svelte`
+### T02: [x] Botões na TopBar, Atalhos Alt+T/Alt+F e Persistência no `App.svelte`
 **Where**: `src/App.svelte`
 **Depends on**: T01
 **Tests**: `npm run check`
