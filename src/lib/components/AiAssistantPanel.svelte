@@ -41,6 +41,7 @@
   } from '../ai/aiProviders';
   import AiWizardView from './AiWizardView.svelte';
   import AiSettingsView from './AiSettingsView.svelte';
+  import AiMessageRenderer from './AiMessageRenderer.svelte';
   import { stripAnsi } from '../utils/ansiParser';
 
   export let visible: boolean = false;
@@ -602,6 +603,12 @@
                       <div class="typing-indicator">
                         <span></span><span></span><span></span>
                       </div>
+                    {:else if msg.role === 'assistant'}
+                      <AiMessageRenderer
+                        content={msg.content}
+                        isStreaming={msg.isStreaming}
+                        {onInsertText}
+                      />
                     {:else}
                       <div class="content-text">{msg.content}</div>
                     {/if}

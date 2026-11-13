@@ -44,7 +44,7 @@ graph TD
 **Gate**: `npm run check`
 **Done When**: A tela inicial do chat exibe card dinâmico com provedor ativo, status de conexão, pasta de trabalho, metadados do documento e tokens.
 
-### T03: [ ] Renderizador Markdown com Blocos de Código e Thinking
+### T03: [x] Renderizador Markdown com Blocos de Código e Thinking
 **Where**: `src/lib/components/AiMessageRenderer.svelte`
 **Depends on**: T02
 **Tests**: `npm run check`
