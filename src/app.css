@@ -251,6 +251,25 @@ body {
   height: 0;
 }
 
+/* Modo Máquina de Escrever (Typewriter Scrolling) e Foco por Parágrafo (TYPE-01..TYPE-04) */
+.editor-scroll-area.typewriter-active {
+  padding-bottom: 50vh !important;
+}
+
+.editor-scroll-area.focus-active .ProseMirror > * {
+  opacity: 0.35;
+  transition: opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.editor-scroll-area.focus-active .ProseMirror > *.is-focused-block,
+.editor-scroll-area.focus-active .ProseMirror > *:focus-within {
+  opacity: 1 !important;
+}
+
+.editor-scroll-area.focus-active .ProseMirror > *:hover {
+  opacity: 0.85;
+}
+
 /* Estilos para Exportação PDF e Impressão (Ctrl + P) */
 @media print {
   body,

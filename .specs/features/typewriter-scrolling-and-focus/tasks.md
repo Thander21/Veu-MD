@@ -44,7 +44,7 @@ graph TD
 **Gate**: `npm run check`
 **Done When**: A TopBar exibe os botões de alternância, os atalhos `Alt + T` e `Alt + F` comutam os modos instantaneamente e o estado é salvo em `localStorage`.
 
-### T03: [ ] Estilização CSS de Foco, Transições e Padding Vertical no `app.css`
+### T03: [x] Estilização CSS de Foco, Transições e Padding Vertical no `app.css`
 **Where**: `src/app.css`
 **Depends on**: T02
 **Tests**: `npm run check`
