@@ -40,6 +40,7 @@
   } from '../ai/aiProviders';
   import AiWizardView from './AiWizardView.svelte';
   import AiSettingsView from './AiSettingsView.svelte';
+  import { stripAnsi } from '../utils/ansiParser';
 
   export let visible: boolean = false;
   export let currentFolderPath: string = '';
@@ -112,12 +113,14 @@
 
     Promise.all([
       listen(`ai-stream-${reqId}`, (event: any) => {
-        const chunk = event.payload as string;
-        if (!chunk) return;
+        const rawChunk = event.payload as string;
+        if (!rawChunk) return;
+        const cleanChunk = stripAnsi(rawChunk);
+        if (!cleanChunk) return;
 
         const target = messages.find((m) => m.id === assistantMsgId);
         if (target) {
-          target.content += chunk;
+          target.content += cleanChunk;
           messages = [...messages];
           scrollToBottom();
         }
