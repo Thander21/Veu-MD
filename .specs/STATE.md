@@ -290,24 +290,27 @@
 - **Date**: 2026-11-13
 - **Status**: active
 
+### AD-037
+- **Decision**: Integrar KaTeX (`katex`) com nós `math_inline` e `math_block` no ProseMirror para renderização e edição interativa de fórmulas matemáticas.
+- **Reason**: Habilita tipografia matemática de alta precisão em tempo real ocultando delimitadores brutos `$` e `$$` no modo WYSIWYG, mantendo fidelidade absoluta ao formato Markdown padrão GFM em disco.
+- **Trade-off**: Adiciona dependência `katex` (<100 KB) e seus estilos CSS ao bundle do frontend.
+- **Scope**: package.json, src/lib/editor/proseMirrorSetup.ts, src/lib/editor/mathNodeView.ts, src/lib/components/Editor.svelte, src/lib/components/TopBar.svelte, scripts/test_math_katex.mjs.
+- **Date**: 2026-11-13
+- **Status**: active
+
 ---
 
 ## Handoff
 
-- **Feature**: typewriter-scrolling-and-focus / .specs/features/typewriter-scrolling-and-focus/
-- **Phase / Task**: Phase 4: Verification / Complete & Verified (PASS)
+- **Feature**: mermaid-diagrams-inline / .specs/features/mermaid-diagrams-inline/
+- **Phase / Task**: Phase 1: Specify / Ready to specify
 - **Completed**:
-  - AD-036
-  - spec.md com critérios EARS validados (TYPE-01..TYPE-04)
-  - tasks.md validado com portões determinísticos (T01..T04 concluídos)
-  - T01: Plugin de centralização contínua e decoração de foco no Editor.svelte
-  - T02: Botões na TopBar, atalhos Alt+T/Alt+F e persistência em localStorage no App.svelte
-  - T03: Estilização CSS de foco, transições suaves e padding de 50vh no app.css
-  - T04: Suíte automatizada test_typewriter_and_focus.mjs integrada ao runner npm test (18/18 suítes verdes)
-  - proofs.md gerado e aprovado
-  - verification.md verificado e aprovado
-- **In-progress**: none
-- **Next step**: Avançar para a Etapa 2 (Fórmulas Matemáticas LaTeX / KaTeX) ou Etapa 3 (Diagramas Mermaid)
+  - AD-035 (CodeMirror 6 Formatted Viewer)
+  - AD-036 (Typewriter Scrolling & Focus Mode)
+  - AD-037 (LaTeX Math Formulas with KaTeX)
+  - math-latex-katex 100% concluída e verificada com 19/19 testes verdes
+- **In-progress**: Iniciação da spec 23: `mermaid-diagrams-inline`
+- **Next step**: Criar `.specs/features/mermaid-diagrams-inline/spec.md` com critérios EARS e matriz de testes
 - **Blockers**: none
 - **Uncommitted files**: none
 - **Branch**: master
