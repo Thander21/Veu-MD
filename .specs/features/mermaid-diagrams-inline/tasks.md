@@ -44,7 +44,7 @@ graph TD
 **Gate**: `npm run check`
 **Done When**: Diagramas renderizam vetorialmente via SVG no fluxo do documento, permitindo alternar fluidamente entre o gráfico e a edição do código-fonte com tratamento de erros.
 
-### T03: [ ] Integração de Estilos no CSS, Slash Menu e Editor
+### T03: [x] Integração de Estilos no CSS, Slash Menu e Editor
 **Where**: `src/lib/components/SlashMenu.svelte`
 **Depends on**: T02
 **Tests**: `npm run check`

@@ -320,6 +320,123 @@ body {
   font-size: 0.9em;
 }
 
+/* Diagramas Mermaid Inline (MERMAID-01..MERMAID-04) */
+.veu-mermaid-node {
+  margin: 1.5em 0;
+  border-radius: 8px;
+  background-color: var(--veu-bg-secondary, #181825);
+  border: 1px solid var(--veu-border-color, rgba(255, 255, 255, 0.12));
+  overflow: hidden;
+  transition: border-color 0.15s ease;
+}
+
+.veu-mermaid-node:hover {
+  border-color: rgba(203, 166, 247, 0.4);
+}
+
+.veu-mermaid-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  background-color: rgba(0, 0, 0, 0.18);
+  border-bottom: 1px solid var(--veu-border-color, rgba(255, 255, 255, 0.08));
+}
+
+.veu-mermaid-badge {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--veu-h1-color, #cba6f7);
+}
+
+.veu-mermaid-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.veu-mermaid-btn {
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background-color: rgba(255, 255, 255, 0.08);
+  color: var(--veu-text-color, #cdd6f4);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.veu-mermaid-btn:hover {
+  background-color: rgba(203, 166, 247, 0.2);
+  color: #ffffff;
+}
+
+.veu-mermaid-btn-primary {
+  background-color: var(--veu-h1-color, #cba6f7);
+  color: #11111b;
+  font-weight: 600;
+  border: none;
+}
+
+.veu-mermaid-btn-primary:hover {
+  filter: brightness(1.1);
+}
+
+.veu-mermaid-render {
+  padding: 16px;
+  overflow-x: auto;
+  text-align: center;
+  min-height: 80px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.veu-mermaid-edit {
+  padding: 12px;
+}
+
+.veu-mermaid-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  background-color: rgba(0, 0, 0, 0.25);
+  color: var(--veu-text-color, #cdd6f4);
+  border: 1px solid var(--veu-border-color, rgba(255, 255, 255, 0.15));
+  border-radius: 6px;
+  padding: 10px;
+  outline: none;
+  resize: vertical;
+}
+
+.veu-mermaid-textarea:focus {
+  border-color: var(--veu-h1-color, #cba6f7);
+}
+
+.veu-mermaid-edit-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.veu-mermaid-error {
+  padding: 12px;
+  color: #f38ba8;
+  font-size: 12px;
+  background-color: rgba(243, 139, 168, 0.1);
+  border-radius: 6px;
+  text-align: left;
+}
+
+.veu-mermaid-empty {
+  font-size: 13px;
+  color: #6c7086;
+  font-style: italic;
+}
+
 /* Estilos para Exportação PDF e Impressão (Ctrl + P) */
 @media print {
   body,

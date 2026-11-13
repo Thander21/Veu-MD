@@ -12,7 +12,8 @@
     List,
     ListOrdered,
     Minus,
-    Sigma
+    Sigma,
+    Workflow
   } from 'lucide-svelte';
   import type { EditorView } from 'prosemirror-view';
   import { setBlockType } from 'prosemirror-commands';
@@ -85,6 +86,20 @@
     const node = mathBlockType.create({ latex: '\\sum_{i=1}^{n} x_i' });
     editorView.dispatch(editorView.state.tr.replaceSelectionWith(node));
   }
+
+  function insertMermaidDiagram() {
+    if (!editorView) return;
+    const mermaidType = veuSchema.nodes.mermaid_block;
+    if (!mermaidType) return;
+    const initialMermaidCode = `flowchart TD
+    A[Início] --> B{Decisão}
+    B -- Sim --> C[Ação 1]
+    B -- Não --> D[Ação 2]
+    C --> E[Fim]
+    D --> E`;
+    const node = mermaidType.create({ code: initialMermaidCode });
+    editorView.dispatch(editorView.state.tr.replaceSelectionWith(node));
+  }
 </script>
 
 {#if visible}
@@ -152,6 +167,10 @@
       <button class="item" on:click={() => selectOption(insertMathBlock)}>
         <Sigma size={15} color="#cba6f7" />
         <span>Fórmula Matemática (LaTeX)</span>
+      </button>
+      <button class="item" on:click={() => selectOption(insertMermaidDiagram)}>
+        <Workflow size={15} color="#89b4fa" />
+        <span>Diagrama Mermaid</span>
       </button>
     {/if}
   </div>
