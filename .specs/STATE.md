@@ -282,24 +282,26 @@
 - **Date**: 2026-11-12
 - **Status**: active
 
+### AD-036
+- **Decision**: Implementar modo Máquina de Escrever (Typewriter Scrolling) e Foco por Parágrafo (Focus Mode) diretamente na camada de visualização do ProseMirror (`Editor.svelte`) sem dependências externas.
+- **Reason**: Proporciona ergonomia de escrita de alta concentração mantendo a linha ativa centralizada verticalmente no viewport (~45%-50%) e atenuando blocos inativos para 0.35 de opacidade com transição CSS suave, com zero impacto na serialização de arquivos Markdown no disco.
+- **Trade-off**: Requer cálculo de coordenadas de cursor em tempo real via `coordsAtPos` e padding vertical adaptativo no editor.
+- **Scope**: src/lib/components/Editor.svelte, src/lib/components/TopBar.svelte, src/App.svelte, src/app.css, scripts/test_typewriter_and_focus.mjs.
+- **Date**: 2026-11-13
+- **Status**: active
+
 ---
 
 ## Handoff
 
-- **Feature**: code-files-viewer / .specs/features/code-files-viewer/
-- **Phase / Task**: Phase 4: Verification / Complete & Verified (PASS)
+- **Feature**: typewriter-scrolling-and-focus / .specs/features/typewriter-scrolling-and-focus/
+- **Phase / Task**: Phase 4: Execute / In progress (T01)
 - **Completed**:
-  - AD-035
-  - spec.md com critérios EARS validados (CODE-01..CODE-04)
-  - tasks.md validado com portões determinísticos (T01..T04 concluídos)
-  - T01: Dependências CodeMirror 6 instaladas e componente CodeViewer.svelte criado
-  - T02: Roteamento de abas e isolamento de arquivos Markdown no App.svelte (primário e Split View)
-  - T03: Indicador de linguagem, cópia com feedback e formatação integrada com codeFormatter.ts
-  - T04: Suíte automatizada test_code_viewer.mjs integrada ao runner npm test (17/17 suítes verdes)
-  - proofs.md gerado e aprovado
-  - verification.md verificado e aprovado
-- **In-progress**: none
-- **Next step**: Todos os arquivos de código conhecidos abrem com leitura formatada no CodeMirror 6, mantendo prioridade e integridade total do Markdown.
+  - AD-036
+  - spec.md com critérios EARS validados (TYPE-01..TYPE-04)
+  - tasks.md validado com portões determinísticos (T01..T04 prontos e pré-execução aprovada)
+- **In-progress**: T01: Plugin de Typewriter Scrolling e Decoração de Focus no Editor.svelte
+- **Next step**: Implementar centralização contínua e decoração de foco no Editor.svelte
 - **Blockers**: none
 - **Uncommitted files**: none
 - **Branch**: master

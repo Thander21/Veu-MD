@@ -21,8 +21,11 @@
   export let onPasteImage: ((base64: string) => void) | undefined = undefined;
   export let onOpenWikiLink: ((target: string) => void) | undefined = undefined;
   export let smartPasteSanitizeAi: boolean = true;
+  export let typewriterMode: boolean = false;
+  export let focusMode: boolean = false;
 
   let editorContainer: HTMLDivElement;
+  let scrollAreaEl: HTMLDivElement;
   let editorView: EditorView | null = null;
 
   // Estados dos menus flutuantes
@@ -76,6 +79,27 @@
       tokens,
       readTime: `${readMinutes} min de leitura`
     });
+
+    if (typewriterMode) {
+      alignTypewriter(view);
+    }
+  }
+
+  export function alignTypewriter(view?: EditorView) {
+    const v = view || editorView;
+    if (!typewriterMode || !scrollAreaEl || !v) return;
+    try {
+      const { from } = v.state.selection;
+      const coords = v.coordsAtPos(from);
+      const scrollRect = scrollAreaEl.getBoundingClientRect();
+      const targetY = scrollRect.top + (scrollRect.height * 0.45);
+      const diff = coords.top - targetY;
+      if (Math.abs(diff) > 4) {
+        scrollAreaEl.scrollBy({ top: diff, behavior: 'smooth' });
+      }
+    } catch {
+      // Ignora caso coordenadas não estejam calculadas
+    }
   }
 
   export function jumpToPos(pos: number) {
@@ -88,7 +112,7 @@
 
   export function setEditorContent(newContent: string) {
     if (!editorView) return;
-    const newState = createEditorState(newContent, handleSelection);
+    const newState = createEditorState(newContent, handleSelection, () => focusMode);
     editorView.updateState(newState);
     onChange(newContent);
   }
@@ -98,7 +122,7 @@
       editorView.destroy();
     }
 
-    const state = createEditorState(content, handleSelection);
+    const state = createEditorState(content, handleSelection, () => focusMode);
 
     editorView = new EditorView(editorContainer, {
       state,
@@ -108,6 +132,10 @@
       dispatchTransaction(transaction) {
         const newState = editorView!.state.apply(transaction);
         editorView!.updateState(newState);
+
+        if (typewriterMode) {
+          alignTypewriter(editorView!);
+        }
 
         if (transaction.docChanged) {
           // Serializa de volta para Markdown limpo (.md)
@@ -196,14 +224,30 @@
     }
   });
 
-  // Atualiza conteúdo se aba mudou
-  $: if (editorView && content !== veuMarkdownSerializer.serialize(editorView.state.doc)) {
-    // Apenas recria se a troca de aba trouxer outro arquivo
-    // Evita loop com o dispatchTransaction interno
+  // Atualiza decorações de foco e alinhamento de máquina de escrever sem loop reativo
+  let prevFocusMode = focusMode;
+  $: if (editorView && focusMode !== prevFocusMode) {
+    prevFocusMode = focusMode;
+    editorView.dispatch(editorView.state.tr);
+  }
+
+  let prevTypewriterMode = typewriterMode;
+  $: if (editorView && typewriterMode && !prevTypewriterMode) {
+    prevTypewriterMode = typewriterMode;
+    setTimeout(() => {
+      if (editorView) alignTypewriter(editorView);
+    }, 50);
+  } else if (!typewriterMode && prevTypewriterMode) {
+    prevTypewriterMode = typewriterMode;
   }
 </script>
 
-<div class="editor-scroll-area">
+<div
+  class="editor-scroll-area"
+  class:typewriter-active={typewriterMode}
+  class:focus-active={focusMode}
+  bind:this={scrollAreaEl}
+>
   <div class="editor-page" style="max-width: var(--veu-max-width);">
     <div bind:this={editorContainer} class="editor-mount"></div>
   </div>
@@ -231,6 +275,24 @@
     display: flex;
     justify-content: center;
     padding: 30px 20px 80px 20px;
+  }
+
+  .editor-scroll-area.typewriter-active {
+    padding-bottom: 50vh !important;
+  }
+
+  :global(.editor-scroll-area.focus-active .ProseMirror > *) {
+    opacity: 0.35;
+    transition: opacity 0.25s ease;
+  }
+
+  :global(.editor-scroll-area.focus-active .ProseMirror > *.is-focused-block),
+  :global(.editor-scroll-area.focus-active .ProseMirror > *:focus-within) {
+    opacity: 1 !important;
+  }
+
+  :global(.editor-scroll-area.focus-active .ProseMirror > *:hover) {
+    opacity: 0.85;
   }
 
   .editor-page {

@@ -393,10 +393,35 @@ export function convertWikiLinksInDoc(initialDoc: ProseMirrorNode, schema: Schem
   return tr.doc;
 }
 
-// 7. Inicializador do Editor
+// 7. Plugin de Foco em Parágrafo Ativo (Focus Mode)
+export const focusPluginKey = new PluginKey('focusPlugin');
+
+export function createFocusPlugin(isFocusActive?: () => boolean) {
+  return new Plugin({
+    key: focusPluginKey,
+    props: {
+      decorations(state) {
+        if (!isFocusActive || !isFocusActive()) return DecorationSet.empty;
+        const { $from } = state.selection;
+        const decos: Decoration[] = [];
+        state.doc.forEach((node, offset) => {
+          const from = offset;
+          const to = offset + node.nodeSize;
+          if ($from.pos >= from && $from.pos <= to) {
+            decos.push(Decoration.node(from, to, { class: 'is-focused-block' }));
+          }
+        });
+        return DecorationSet.create(state.doc, decos);
+      }
+    }
+  });
+}
+
+// 8. Inicializador do Editor
 export function createEditorState(
   initialMarkdown: string,
-  onSelectionChange: (view: EditorView) => void
+  onSelectionChange: (view: EditorView) => void,
+  isFocusActive?: () => boolean
 ): EditorState {
   let doc;
   try {
@@ -442,7 +467,8 @@ export function createEditorState(
       keymap(baseKeymap),
       buildInputRules(veuSchema),
       createSelectionPlugin(onSelectionChange),
-      taskListPlugin
+      taskListPlugin,
+      createFocusPlugin(isFocusActive)
     ]
   });
 }
