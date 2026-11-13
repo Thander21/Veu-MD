@@ -29,7 +29,8 @@
     Compass,
     Settings,
     ArrowLeft,
-    Paperclip
+    Paperclip,
+    TerminalSquare
   } from 'lucide-svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
@@ -42,7 +43,7 @@
   import AiWizardView from './AiWizardView.svelte';
   import AiSettingsView from './AiSettingsView.svelte';
   import AiMessageRenderer from './AiMessageRenderer.svelte';
-  import { stripAnsi } from '../utils/ansiParser';
+  import { stripAnsi, stripAnsiStream } from '../utils/ansiParser';
 
   export let visible: boolean = false;
   export let currentFolderPath: string = '';
@@ -130,12 +131,17 @@
           scrollToBottom();
         }
       }),
-      listen(`ai-done-${reqId}`, () => {
+      listen(`ai-done-${reqId}`, (event: any) => {
+        const exitCode = typeof event?.payload === 'number' ? event.payload : 0;
         const target = messages.find((m) => m.id === assistantMsgId);
         if (target) {
           target.isStreaming = false;
           if (!target.content.trim()) {
-            target.content = 'Concluído com sucesso.';
+            if (exitCode !== 0) {
+              target.content = `O processo de ${activeCliTool} finalizou com código ${exitCode}. Verifique a configuração do CLI no terminal.`;
+            } else {
+              target.content = 'Concluído com sucesso.';
+            }
           }
           messages = [...messages];
         }
@@ -263,6 +269,34 @@
     }
   }
 
+  let previewText: string = '';
+  let previewType: 'selection' | 'document' | 'none' = 'none';
+
+  function updatePreview() {
+    if (getEditorSelection) {
+      const sel = getEditorSelection();
+      if (sel && sel.trim()) {
+        previewText = sel.trim();
+        previewType = 'selection';
+        return;
+      }
+    }
+    if (getActiveDocContent) {
+      const doc = getActiveDocContent();
+      if (doc && doc.trim()) {
+        previewText = doc.trim();
+        previewType = 'document';
+        return;
+      }
+    }
+    previewText = '';
+    previewType = 'none';
+  }
+
+  $: if (visible || activeDocTitle) {
+    updatePreview();
+  }
+
   let prevVisible = false;
   $: if (visible && !prevVisible) {
     prevVisible = true;
@@ -324,6 +358,27 @@
   function handleOpenTerminalSession(provider: AiProvider) {
     if (onRunTerminalCommand) {
       onRunTerminalCommand(provider.cli, provider.name);
+    }
+  }
+
+  function handleOpenLiveTerminal() {
+    if (onRunTerminalCommand) {
+      onRunTerminalCommand(activeCliTool, `Chat IA (${activeCliTool})`);
+    }
+  }
+
+  function handleRunPromptInTerminal() {
+    if (!currentInput.trim()) {
+      handleOpenLiveTerminal();
+      return;
+    }
+    const promptEscaped = currentInput.replace(/"/g, '\\"');
+    const cmdToRun =
+      activeCliTool === 'agy'
+        ? `agy --dangerously-skip-permissions -p "${promptEscaped}"`
+        : `${activeCliTool} -p "${promptEscaped}"`;
+    if (onRunTerminalCommand) {
+      onRunTerminalCommand(cmdToRun, `Chat IA (${activeCliTool})`);
     }
   }
 
@@ -432,6 +487,13 @@
         <div class="header-actions">
           <button
             class="action-btn"
+            title="Acompanhar Chat IA no Terminal ao vivo"
+            on:click={handleOpenLiveTerminal}
+          >
+            <TerminalSquare size={13} />
+          </button>
+          <button
+            class="action-btn"
             title="Assistente de Boas-Vindas (Wizard)"
             on:click={() => (activeView = 'wizard')}
           >
@@ -495,15 +557,7 @@
       <div class="drawer-body" bind:this={messagesContainerEl}>
         {#if messages.length === 0}
           <div class="empty-state">
-            <div class="spark-circle">
-              <Sparkles size={24} class="spark-icon" />
-            </div>
-            <h3 class="empty-title">Como posso acelerar sua escrita?</h3>
-            <p class="empty-desc">
-              Comunique-se diretamente com o <strong>{AI_PROVIDERS[activeCliTool]?.name || 'Agente de IA'}</strong> ({activeCliTool}) para refinar, expandir e gerar conteúdo em Markdown puro.
-            </p>
-
-            <!-- Hero Card com Metadados do Chat Ativo -->
+            <!-- Hero Card com Metadados e Status do Chat Ativo -->
             <div class="ai-hero-card">
               <div class="hero-header-row">
                 <div class="hero-provider-info">
@@ -553,36 +607,45 @@
                   {/if}
                 </div>
               {/if}
+
+              <!-- Visualização Direta do Texto Lido pelo Chat Ativo -->
+              <div class="hero-preview-box">
+                <div class="preview-box-header">
+                  <span class="preview-tag">
+                    {#if previewType === 'selection'}
+                      Trecho Selecionado no Editor
+                    {:else if previewType === 'document'}
+                      Conteúdo Lido ({activeDocTitle || 'documento'})
+                    {:else}
+                      Texto do Documento Ativo
+                    {/if}
+                  </span>
+                  {#if previewText}
+                    <span class="preview-char-count">{previewText.length} caracteres</span>
+                  {/if}
+                </div>
+
+                {#if previewText}
+                  <div class="preview-text-scroll">
+                    {previewText}
+                  </div>
+                {:else}
+                  <div class="preview-text-empty">
+                    Abra um arquivo ou selecione um trecho no editor para validar a leitura da IA.
+                  </div>
+                {/if}
+              </div>
             </div>
 
-            <div class="chips-grid">
+            <!-- Monitor de Terminal em Tempo Real para testes e identificação de saídas -->
+            <div class="terminal-monitor-box">
               <button
-                class="chip-btn"
-                on:click={() => submitPrompt('Revise a pontuação, clareza e ritmo deste documento.')}
+                class="btn-terminal-monitor"
+                on:click={handleOpenLiveTerminal}
+                title="Abrir terminal dedicado para acompanhar execução ao vivo na tela"
               >
-                <CheckCheck size={13} />
-                <span>Revisar clareza e estilo</span>
-              </button>
-              <button
-                class="chip-btn"
-                on:click={() => submitPrompt('Faça um resumo executivo em 3 tópicos do tema principal.')}
-              >
-                <FileText size={13} />
-                <span>Resumo em 3 tópicos</span>
-              </button>
-              <button
-                class="chip-btn"
-                on:click={() => submitPrompt('Crie uma estrutura detalhada de tópicos para este artigo.')}
-              >
-                <Compass size={13} />
-                <span>Estruturar novos tópicos</span>
-              </button>
-              <button
-                class="chip-btn"
-                on:click={() => submitPrompt('Escreva uma introdução atraente e envolvente.')}
-              >
-                <Code2 size={13} />
-                <span>Introdução envolvente</span>
+                <TerminalSquare size={13} />
+                <span>Acompanhar tela no Terminal ({activeCliTool})</span>
               </button>
             </div>
           </div>
@@ -614,7 +677,22 @@
                     {/if}
                   </div>
 
-                  {#if msg.role === 'assistant' && msg.content && !msg.isStreaming}
+                  {#if msg.role === 'user'}
+                    <div class="message-actions user-actions">
+                      <button
+                        class="msg-btn"
+                        class:btn-active={msg.copied}
+                        title="Copiar texto digitado"
+                        on:click={() => copyText(msg)}
+                      >
+                        {#if msg.copied}
+                          <Check size={11} /> Copiado
+                        {:else}
+                          <Copy size={11} /> Copiar
+                        {/if}
+                      </button>
+                    </div>
+                  {:else if msg.role === 'assistant' && msg.content && !msg.isStreaming}
                     <div class="message-actions">
                       <button
                         class="msg-btn"
@@ -673,6 +751,15 @@
             >
               <FileText size={11} />
               <span>+ Seleção</span>
+            </button>
+
+            <button
+              class="context-chip-btn terminal-chip-btn"
+              title="Testar prompt abrindo no terminal para acompanhar saída na tela"
+              on:click={handleRunPromptInTerminal}
+            >
+              <TerminalSquare size={11} />
+              <span>Ver no Terminal</span>
             </button>
 
             <div class="action-submit-wrap">
@@ -871,6 +958,8 @@
     padding: 14px;
     display: flex;
     flex-direction: column;
+    user-select: text;
+    -webkit-user-select: text;
   }
 
   /* Estado Inicial (Vazio) */
@@ -881,35 +970,35 @@
     text-align: center;
     margin: auto 0;
     padding: 16px 8px;
+    user-select: text;
   }
 
-  .spark-circle {
+  .terminal-monitor-box {
+    width: 100%;
+    margin-top: 6px;
+  }
+
+  .btn-terminal-monitor {
+    width: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 52px;
-    height: 52px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, rgba(244, 114, 182, 0.15), rgba(192, 132, 252, 0.15));
-    border: 1px solid rgba(244, 114, 182, 0.3);
-    color: var(--veu-h1-color);
-    margin-bottom: 14px;
-  }
-
-  .empty-title {
-    font-size: 14px;
-    font-weight: 600;
+    gap: 7px;
+    padding: 9px 12px;
+    border-radius: 6px;
+    background: rgba(127, 127, 127, 0.08);
+    border: 1px dashed var(--veu-border-color);
     color: var(--veu-text-color);
-    margin: 0 0 8px 0;
-  }
-
-  .empty-desc {
     font-size: 11.5px;
-    line-height: 1.5;
-    color: var(--veu-text-color);
-    opacity: 0.7;
-    margin: 0 0 14px 0;
-    max-width: 280px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .btn-terminal-monitor:hover {
+    background: var(--veu-active-item-bg);
+    border-color: var(--veu-h2-color);
+    color: var(--veu-h2-color);
   }
 
   /* Hero Card de Metadados do Chat Ativo */
@@ -1064,31 +1153,57 @@
     background: var(--veu-active-item-bg);
   }
 
-  .chips-grid {
+  /* Bloco de Visualização Direta do Texto Lido */
+  .hero-preview-box {
+    margin-top: 4px;
+    background: rgba(0, 0, 0, 0.22);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 6px;
+    padding: 8px 10px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    width: 100%;
+    gap: 6px;
+    text-align: left;
   }
 
-  .chip-btn {
+  .preview-box-header {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 8px 12px;
-    border-radius: 6px;
-    background-color: rgba(127, 127, 127, 0.07);
-    border: 1px solid var(--veu-border-color);
-    color: var(--veu-text-color);
-    font-size: 11.5px;
-    text-align: left;
-    cursor: pointer;
-    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+    justify-content: space-between;
+    font-size: 10px;
+    opacity: 0.75;
+    font-weight: 500;
   }
 
-  .chip-btn:hover {
-    background-color: var(--veu-active-item-bg);
-    border-color: var(--veu-h1-color);
+  .preview-tag {
+    color: var(--veu-h3-color);
+    letter-spacing: 0.2px;
+  }
+
+  .preview-char-count {
+    font-family: monospace;
+    font-size: 9.5px;
+    opacity: 0.7;
+  }
+
+  .preview-text-scroll {
+    max-height: 120px;
+    overflow-y: auto;
+    font-family: var(--veu-font-mono, monospace);
+    font-size: 11px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: var(--veu-text-color);
+    opacity: 0.9;
+    padding-right: 4px;
+    background: transparent;
+  }
+
+  .preview-text-empty {
+    font-size: 11px;
+    font-style: italic;
+    opacity: 0.55;
     color: var(--veu-text-color);
   }
 
@@ -1097,12 +1212,14 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+    user-select: text;
   }
 
   .message-row {
     display: flex;
     flex-direction: column;
     width: 100%;
+    user-select: text;
   }
 
   .message-row.user {
@@ -1121,6 +1238,8 @@
     line-height: 1.5;
     word-break: break-word;
     box-sizing: border-box;
+    user-select: text !important;
+    -webkit-user-select: text !important;
   }
 
   .message-row.user .message-bubble {
@@ -1143,6 +1262,7 @@
     margin-bottom: 4px;
     font-size: 10px;
     opacity: 0.65;
+    user-select: none;
   }
 
   .message-sender {
@@ -1154,6 +1274,8 @@
   .content-text {
     white-space: pre-wrap;
     font-family: inherit;
+    user-select: text !important;
+    -webkit-user-select: text !important;
   }
 
   .message-actions {
@@ -1163,6 +1285,11 @@
     margin-top: 8px;
     padding-top: 6px;
     border-top: 1px dashed var(--veu-border-color);
+    user-select: none;
+  }
+
+  .message-actions.user-actions {
+    justify-content: flex-end;
   }
 
   .msg-btn {
@@ -1264,6 +1391,8 @@
     padding: 0;
     margin: 0;
     box-sizing: border-box;
+    user-select: text !important;
+    -webkit-user-select: text !important;
   }
 
   textarea::placeholder {
@@ -1299,6 +1428,19 @@
   .context-chip-btn:hover {
     opacity: 1;
     color: var(--veu-h1-color);
+  }
+
+  .context-chip-btn.terminal-chip-btn {
+    color: var(--veu-h2-color);
+    opacity: 0.85;
+    border: 1px dashed rgba(74, 222, 128, 0.3);
+    padding: 2px 6px;
+  }
+
+  .context-chip-btn.terminal-chip-btn:hover {
+    opacity: 1;
+    background: rgba(74, 222, 128, 0.1);
+    border-color: var(--veu-h2-color);
   }
 
   .action-submit-wrap {

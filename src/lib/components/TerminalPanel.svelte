@@ -98,8 +98,11 @@
     } else {
       let tab = getActiveTab();
       if (!tab) {
-        await createTerminalSession("powershell.exe", currentFolderPath);
+        await createTerminalSession("powershell.exe", currentFolderPath, customTitle);
         tab = getActiveTab();
+      } else if (customTitle && tab.title !== customTitle) {
+        tab.title = customTitle;
+        allTabs = [...allTabs];
       }
       if (tab) {
         writeTerminalIpc(tab.id, `${command}\r\n`).catch(() => {});
@@ -283,17 +286,18 @@
   export async function createTerminalSession(
     shell = "powershell.exe",
     cwd = currentFolderPath,
+    customTitle?: string,
   ) {
     const pId = effectiveProjectId;
     const id = `term-${pId}-${Date.now()}`;
     const newTab: TermTab = {
       id,
       projectId: pId,
-      title: shell.includes("powershell")
+      title: customTitle || (shell.includes("powershell")
         ? "PowerShell"
         : shell.includes("cmd")
           ? "CMD"
-          : "Bash",
+          : "Bash"),
       shell,
     };
 
@@ -334,6 +338,87 @@
         backend: 'conpty',
         buildNumber: 22000
       }
+    });
+
+    // Manipulador de atalhos de teclado (Ctrl+V para colar, Ctrl+C para copiar com seleção)
+    term.attachCustomKeyEventHandler((event: KeyboardEvent) => {
+      if (event.type === 'keydown') {
+        // Ctrl + V ou Cmd + V: Colar da área de transferência
+        if (
+          (event.ctrlKey || event.metaKey) &&
+          !event.altKey &&
+          (event.key === 'v' || event.key === 'V')
+        ) {
+          navigator.clipboard
+            .readText()
+            .then((text) => {
+              if (text) {
+                writeTerminalIpc(id, text);
+              }
+            })
+            .catch(() => {});
+          return false; // Previne envio de \x16 (SYN) para o ConPTY
+        }
+
+        // Ctrl + Shift + V: Colar da área de transferência (atalho padrão terminal)
+        if (
+          (event.ctrlKey || event.metaKey) &&
+          event.shiftKey &&
+          (event.key === 'v' || event.key === 'V')
+        ) {
+          navigator.clipboard
+            .readText()
+            .then((text) => {
+              if (text) {
+                writeTerminalIpc(id, text);
+              }
+            })
+            .catch(() => {});
+          return false;
+        }
+
+        // Ctrl + C ou Cmd + C: Copiar se houver seleção no terminal
+        if (
+          (event.ctrlKey || event.metaKey) &&
+          !event.altKey &&
+          (event.key === 'c' || event.key === 'C')
+        ) {
+          if (term.hasSelection()) {
+            const sel = term.getSelection();
+            if (sel) {
+              navigator.clipboard
+                .writeText(sel)
+                .then(() => {
+                  copiedFeedback = true;
+                  if (copyTimeout) clearTimeout(copyTimeout);
+                  copyTimeout = setTimeout(() => {
+                    copiedFeedback = false;
+                  }, 1200);
+                })
+                .catch(() => {});
+            }
+            return false; // Previne envio de SIGINT (\x03) quando há seleção
+          }
+          // Sem seleção, deixa passar para o xterm enviar \x03 (SIGINT / cancelar comando ativo)
+          return true;
+        }
+
+        // Ctrl + Shift + C: Copiar seleção
+        if (
+          (event.ctrlKey || event.metaKey) &&
+          event.shiftKey &&
+          (event.key === 'c' || event.key === 'C')
+        ) {
+          if (term.hasSelection()) {
+            const sel = term.getSelection();
+            if (sel) {
+              navigator.clipboard.writeText(sel).catch(() => {});
+            }
+          }
+          return false;
+        }
+      }
+      return true;
     });
 
     const fit = new FitAddon();
@@ -437,11 +522,14 @@
         resizeTerminalIpc(id, term.cols, term.rows).catch(() => {});
       }
 
-      // 4. Garante foco imediato e refresh de layout
+      // 4. Garante foco imediato e refresh de layout em múltiplos estágios
+      setTimeout(() => fitAll(), 50);
+      setTimeout(() => fitAll(), 150);
+      setTimeout(() => fitAll(), 300);
       setTimeout(() => {
         fitAll();
         term.focus();
-      }, 50);
+      }, 500);
     } catch (err) {
       term.writeln(
         `\r\n\x1b[31mErro ao iniciar terminal nativo: ${err}\x1b[0m\r\n`,

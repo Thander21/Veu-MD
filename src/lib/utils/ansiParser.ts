@@ -164,15 +164,27 @@ export function resolveCarriageReturns(raw: string): string {
  */
 export function stripAnsi(text: string): string {
   if (!text) return '';
-  const resolved = resolveCarriageReturns(text);
-  return resolved
-    // Remove OSC sequences (window title, etc): \x1b]...\x07
+  return text
     .replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, '')
-    // Remove sequências CSI privadas (como [?25h, [>4;2m, [=5;1u)
     .replace(/\x1b\[[?>=]?[0-9;]*[a-zA-Z]/g, '')
-    // Remove todas as sequências CSI comuns
-    .replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '')
-    // Remove caracteres nulos e de sino
+    .replace(/[\u001b\u009b][[()#;?]*(?:[0-9]{1,4}(?:;[0-9]{0,4})*)?[0-9A-ORZcf-nqry=><]/g, '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '')
+    .replace(/[\x00\x07]/g, '');
+}
+
+/**
+ * Remove sequências ANSI de chunks contínuos de streaming sem aplicar emulação de buffer de linha,
+ * preservando integridade de quebras de linha e texto parcial.
+ */
+export function stripAnsiStream(text: string): string {
+  if (!text) return '';
+  return text
+    .replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, '')
+    .replace(/\x1b\[[?>=]?[0-9;]*[a-zA-Z]/g, '')
+    .replace(/[\u001b\u009b][[()#;?]*(?:[0-9]{1,4}(?:;[0-9]{0,4})*)?[0-9A-ORZcf-nqry=><]/g, '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '')
     .replace(/[\x00\x07]/g, '');
 }
 

@@ -40,13 +40,15 @@
   import type { FileNode, TabItem, HeadingItem, ProjectWorkspace, RecentProject } from './lib/types';
   import type { EditorView } from 'prosemirror-view';
 
-  // Estados de múltiplos projetos
-  let openProjects: ProjectWorkspace[] = [];
-  let activeProjectId: string | null = null;
-  let recentProjects: RecentProject[] = [];
+  // Estados de múltiplos projetos inicializados síncronos da persistência local
+  const initialProjectsData = loadProjectsFromStorage();
+  let openProjects: ProjectWorkspace[] = initialProjectsData.projects;
+  let activeProjectId: string | null = initialProjectsData.activeId;
+  const initialActiveProject = openProjects.find((p) => p.id === activeProjectId) || openProjects[0] || null;
+  let recentProjects: RecentProject[] = loadRecentProjectsFromStorage();
 
-  // Estados principais do projeto ativo
-  let currentFolderPath: string = '';
+  // Estados principais do projeto ativo inicial
+  let currentFolderPath: string = initialActiveProject?.folderPath || '';
   let fileTree: FileNode[] = [];
   let tabs: TabItem[] = [];
   let activeTabId: string | null = null;
@@ -57,26 +59,12 @@
   let statusNotification = '';
 
   function getInitialTerminalState() {
-    try {
-      const raw = localStorage.getItem('veu_open_projects');
-      const storedActive = localStorage.getItem('veu_active_project_id');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const active = storedActive ? parsed.find((p: any) => p.id === storedActive) : parsed[0];
-          if (active) {
-            return {
-              open: !!active.terminalOpen,
-              orientation: (active.terminalOrientation || 'horizontal') as 'horizontal' | 'vertical',
-              maximized: !!active.terminalMaximized
-            };
-          }
-        }
-      }
-    } catch {}
-    return { open: false, orientation: 'horizontal' as const, maximized: false };
+    return {
+      open: initialActiveProject ? !!initialActiveProject.terminalOpen : false,
+      orientation: (initialActiveProject?.terminalOrientation || 'horizontal') as 'horizontal' | 'vertical',
+      maximized: initialActiveProject ? !!initialActiveProject.terminalMaximized : false
+    };
   }
-
   const initialTerminalState = getInitialTerminalState();
 
   // Painéis visíveis
@@ -417,14 +405,10 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     // 1. Carrega projetos recentes
     recentProjects = loadRecentProjectsFromStorage();
 
-    // 2. Carrega lista de projetos abertos
-    const stored = loadProjectsFromStorage();
-    let projectsLoaded = false;
-    if (stored.projects.length > 0) {
-      openProjects = stored.projects;
-      projectsLoaded = true;
-      const targetId = stored.activeId || openProjects[0].id;
-      await switchToProject(targetId, false);
+    // 2. Restaura o projeto ativo aberto
+    let projectsLoaded = openProjects.length > 0;
+    if (projectsLoaded && activeProjectId) {
+      await switchToProject(activeProjectId, false);
     }
 
     // 3. Fallback de migração para versão anterior

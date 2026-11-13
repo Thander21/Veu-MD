@@ -342,6 +342,12 @@
       {/if}
     {/each}
 
+    {#if parsedBlocks.length === 0 && thinkingData.cleanText}
+      <div class="text-block">
+        <p class="ai-p">{thinkingData.cleanText}</p>
+      </div>
+    {/if}
+
     {#if isStreaming}
       <span class="streaming-caret" title="Gerando resposta..."></span>
     {/if}
@@ -359,6 +365,15 @@
     line-height: 1.6;
     overflow-wrap: break-word;
     word-break: break-word;
+    user-select: text !important;
+    -webkit-user-select: text !important;
+  }
+
+  .text-block,
+  .code-pre,
+  .thinking-text {
+    user-select: text !important;
+    -webkit-user-select: text !important;
   }
 
   /* Thinking Drawer */
@@ -461,6 +476,7 @@
 
   .text-block :global(.ai-p) {
     margin: 0 0 6px 0;
+    color: var(--veu-text-color, #cdd6f4);
   }
 
   .text-block :global(.ai-p:last-child) {

@@ -51,7 +51,18 @@ pub fn run_ai_prompt(
     let raw_tool = cli_tool.unwrap_or_else(|| "agy".to_string());
     let (tool_path, extra_path) = resolve_tool_path(&raw_tool);
 
-    let mut cmd = std::process::Command::new(&tool_path);
+    let is_windows_script = cfg!(windows)
+        && tool_path
+            .extension()
+            .map_or(false, |ext| ext.eq_ignore_ascii_case("cmd") || ext.eq_ignore_ascii_case("bat"));
+
+    let mut cmd = if is_windows_script {
+        let mut c = std::process::Command::new("cmd.exe");
+        c.arg("/C").arg(&tool_path);
+        c
+    } else {
+        std::process::Command::new(&tool_path)
+    };
 
     if let Some(bin_dir) = extra_path {
         let current_path = std::env::var("PATH").unwrap_or_default();
