@@ -51,7 +51,7 @@ graph TD
 **Gate**: `npm run check`
 **Done When**: A TopBar disponibiliza ação de inserir fórmula matemática e os estilos CSS do KaTeX integram com as variáveis de tema do Veu MD.
 
-### T04: [ ] Suíte Automatizada de Testes de Regressão Integrada ao Runner
+### T04: [x] Suíte Automatizada de Testes de Regressão Integrada ao Runner
 **Where**: `scripts/test_math_katex.mjs`
 **Depends on**: T03
 **Tests**: `npm test`
