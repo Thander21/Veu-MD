@@ -310,19 +310,30 @@
 
 ---
 
+### AD-039
+- **Decision**: Resiliência de Cold Start no xterm e camada tripla de aceleração gráfica (WebGL -> Canvas -> DOM) com `@xterm/addon-web-links`, `@xterm/addon-canvas`, inicialização síncrona de `terminalOpen` no `App.svelte` e retries adaptativos de estabilização de layout com `term.refresh()`.
+- **Reason**: Corrige a falha em que reabrir o app com o terminal ativo gerava tela congelada/em branco por tentativa de medição de fontes em container com dimensões zero, além de habilitar links HTTP/HTTPS clicáveis no terminal e fallback instantâneo de renderização caso a GPU sofra perda de contexto.
+- **Trade-off**: Adiciona `@xterm/addon-canvas` e `@xterm/addon-web-links` como dependências leves oficiais do xterm.
+- **Scope**: src/App.svelte, src/lib/components/TerminalPanel.svelte, package.json, scripts/test_architecture_resilience.mjs.
+- **Date**: 2026-11-13
+- **Status**: active
+
+---
+
 ## Handoff
 
-- **Feature**: mermaid-diagrams-inline / .specs/features/mermaid-diagrams-inline/
-- **Phase / Task**: Phase 4: Verification / Complete
+- **Feature**: xterm-cold-start-resilience
+- **Phase / Task**: Complete
 - **Completed**:
   - AD-035 (CodeMirror 6 Formatted Viewer para JSON, HTML, TS/JS, CSS)
   - AD-036 (Typewriter Scrolling & Focus Mode por Parágrafo)
   - AD-037 (Fórmulas Matemáticas LaTeX / KaTeX $math$ e $$math$$)
   - AD-038 (Diagramas Mermaid Inline com renderização SVG e alternância código/gráfico)
-  - 20 suítes de testes de regressão 100% verdes (5.12s)
-  - Todas as 23 specs do repositório concluídas e verificadas com portões determinísticos
-- **In-progress**: Todos os 3 recursos solicitados pelo usuário (Itens 2, 3 e 5) concluídos com sucesso
-- **Next step**: Apresentar relatório executivo ao usuário
+  - AD-039 (Resiliência de Cold Start no xterm com WebGL, Canvas, WebLinks e medição segura de layout)
+  - 20 suítes de testes automatizados 100% verdes (5.29s)
+  - Build Vite de produção validado com 0 erros
+- **In-progress**: Correção e otimização total do xterm concluídas
+- **Next step**: Responder ao usuário com detalhes da solução
 - **Blockers**: none
 - **Uncommitted files**: none
 - **Branch**: master

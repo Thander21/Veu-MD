@@ -102,10 +102,12 @@ assert(
 );
 console.log('✓ PASSOU: Contenção de I/O e proteção contra deleção de raízes de disco (ARC-08)');
 
-// 6. Validação do xterm moderno com WebGL, cursor visível e tolerância de boot (ARC-09)
+// 6. Validação do xterm moderno com WebGL, Canvas fallback, WebLinks, cursor visível e tolerância de boot (ARC-09)
 assert(
-  termPanelContent.includes("import { WebglAddon } from '@xterm/addon-webgl';"),
-  'TerminalPanel deve importar e integrar o WebglAddon acelerado por GPU'
+  termPanelContent.includes("import { WebglAddon } from '@xterm/addon-webgl';") &&
+  termPanelContent.includes("import { CanvasAddon } from '@xterm/addon-canvas';") &&
+  termPanelContent.includes("import { WebLinksAddon } from '@xterm/addon-web-links';"),
+  'TerminalPanel deve importar e integrar WebglAddon, CanvasAddon e WebLinksAddon para aceleração gráfica e links clicáveis'
 );
 assert(
   termPanelContent.includes("cursorInactiveStyle: 'block'"),
@@ -115,6 +117,21 @@ assert(
   termPanelContent.indexOf('newTab.unlisten = await listen') < termPanelContent.indexOf('await spawnTerminalIpc'),
   'TerminalPanel deve registrar o listener IPC antes de spawnTerminalIpc para nunca perder a saída inicial'
 );
-console.log('✓ PASSOU: Configuração moderna do xterm (WebGL, cursorInactiveStyle e ordem estrita de IPC) (ARC-09)');
+assert(
+  termPanelContent.includes('container.clientWidth === 0 || container.clientHeight === 0'),
+  'TerminalPanel deve aguardar dimensões positivas de layout antes de invocar term.open(container)'
+);
+assert(
+  termPanelContent.includes('t.termInstance.refresh(0, t.termInstance.rows - 1)'),
+  'TerminalPanel fitAll deve forçar refresh do buffer do xterm para evitar tela branca ou congelada'
+);
+
+assert(
+  appSvelteContent.includes('function getInitialTerminalState()') &&
+  appSvelteContent.includes('let terminalOpen = initialTerminalState.open;'),
+  'App.svelte deve inicializar terminalOpen de forma síncrona a partir do armazenamento para cold start imediato'
+);
+
+console.log('✓ PASSOU: Configuração moderna do xterm (WebGL, Canvas, WebLinks, resiliência de cold start e IPC) (ARC-09)');
 
 console.log('\n🎉 TODOS OS TESTES DE RESILIÊNCIA ARQUITETURAL PASSARAM COM SUCESSO!\n');

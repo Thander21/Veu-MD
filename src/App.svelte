@@ -56,13 +56,36 @@
   let stats = { words: 0, chars: 0, tokens: 0, readTime: '1 min de leitura' };
   let statusNotification = '';
 
+  function getInitialTerminalState() {
+    try {
+      const raw = localStorage.getItem('veu_open_projects');
+      const storedActive = localStorage.getItem('veu_active_project_id');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const active = storedActive ? parsed.find((p: any) => p.id === storedActive) : parsed[0];
+          if (active) {
+            return {
+              open: !!active.terminalOpen,
+              orientation: (active.terminalOrientation || 'horizontal') as 'horizontal' | 'vertical',
+              maximized: !!active.terminalMaximized
+            };
+          }
+        }
+      }
+    } catch {}
+    return { open: false, orientation: 'horizontal' as const, maximized: false };
+  }
+
+  const initialTerminalState = getInitialTerminalState();
+
   // Painéis visíveis
   let sidebarOpen = true;
   let themeSettingsOpen = false;
   let aiAssistantOpen = false;
-  let terminalOpen = false;
-  let terminalOrientation: 'horizontal' | 'vertical' = 'horizontal';
-  let terminalMaximized: boolean = false;
+  let terminalOpen = initialTerminalState.open;
+  let terminalOrientation: 'horizontal' | 'vertical' = initialTerminalState.orientation;
+  let terminalMaximized: boolean = initialTerminalState.maximized;
   let findReplaceOpen = false;
   let findReplaceShowReplace = false;
   let smartPasteSanitizeAi = true;

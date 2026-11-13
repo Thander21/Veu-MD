@@ -3,6 +3,8 @@
   import { Terminal } from '@xterm/xterm';
   import { FitAddon } from '@xterm/addon-fit';
   import { WebglAddon } from '@xterm/addon-webgl';
+  import { CanvasAddon } from '@xterm/addon-canvas';
+  import { WebLinksAddon } from '@xterm/addon-web-links';
   import '@xterm/xterm/css/xterm.css';
   import {
     Plus,
@@ -50,6 +52,8 @@
     termInstance?: Terminal;
     fitAddon?: FitAddon;
     webglAddon?: WebglAddon;
+    canvasAddon?: CanvasAddon;
+    webLinksAddon?: WebLinksAddon;
     unlisten?: UnlistenFn;
   }
 
@@ -244,35 +248,35 @@
 
   function fitAll() {
     requestAnimationFrame(() => {
-      setTimeout(() => {
-        currentTabs.forEach((t) => {
-          if (t.fitAddon && t.termInstance) {
-            const container = terminalContainers[t.id];
-            if (
-              container &&
-              container.clientWidth > 0 &&
-              container.clientHeight > 0
-            ) {
-              try {
-                t.fitAddon.fit();
-                if (t.termInstance.cols > 0 && t.termInstance.rows > 0) {
-                  resizeTerminalIpc(
-                    t.id,
-                    t.termInstance.cols,
-                    t.termInstance.rows,
-                  ).catch(() => {});
-                }
-              } catch {
-                // container em transição
+      currentTabs.forEach((t) => {
+        if (t.fitAddon && t.termInstance) {
+          const container = terminalContainers[t.id];
+          if (
+            container &&
+            container.clientWidth > 0 &&
+            container.clientHeight > 0
+          ) {
+            try {
+              t.fitAddon.fit();
+              if (t.termInstance.cols > 0 && t.termInstance.rows > 0) {
+                resizeTerminalIpc(
+                  t.id,
+                  t.termInstance.cols,
+                  t.termInstance.rows,
+                ).catch(() => {});
               }
+              // Força o redesenho imediato do buffer para evitar tela congelada ou em branco
+              t.termInstance.refresh(0, t.termInstance.rows - 1);
+            } catch {
+              // container em transição
             }
           }
-        });
-        const activeInstance = getActiveTab()?.termInstance;
-        if (activeInstance && visible) {
-          activeInstance.focus();
         }
-      }, 50);
+      });
+      const activeInstance = getActiveTab()?.termInstance;
+      if (activeInstance && visible) {
+        activeInstance.focus();
+      }
     });
   }
 
@@ -300,8 +304,8 @@
     await tick();
     let container = terminalContainers[id];
     let retries = 0;
-    while (!container && retries < 25) {
-      await new Promise((r) => setTimeout(r, 20));
+    while ((!container || container.clientWidth === 0 || container.clientHeight === 0) && retries < 40) {
+      await new Promise((r) => setTimeout(r, 25));
       container = terminalContainers[id];
       retries++;
     }
@@ -334,28 +338,52 @@
 
     const fit = new FitAddon();
     term.loadAddon(fit);
+
+    // Suporte nativo a links clicáveis (URLs HTTP/HTTPS) no terminal
+    let webLinks: WebLinksAddon | undefined;
+    try {
+      webLinks = new WebLinksAddon();
+      term.loadAddon(webLinks);
+    } catch {}
+
     term.open(container);
 
-    let webgl: WebglAddon | undefined;
-    try {
-      webgl = new WebglAddon();
-      webgl.onContextLoss(() => {
-        webgl?.dispose();
-      });
-      term.loadAddon(webgl);
-    } catch {
-      // Fallback automático para renderizador DOM se WebGL não for suportado no WebView2
-    }
-
+    // Fit inicial com dimensões reais antes de carregar aceleradores
     if (container.clientWidth > 0 && container.clientHeight > 0) {
       try {
         fit.fit();
       } catch {}
     }
 
+    // Camada de aceleração gráfica com fallback triplo resiliente: WebGL -> Canvas -> DOM
+    let webgl: WebglAddon | undefined;
+    let canvas: CanvasAddon | undefined;
+    try {
+      webgl = new WebglAddon();
+      webgl.onContextLoss(() => {
+        webgl?.dispose();
+        webgl = undefined;
+        try {
+          canvas = new CanvasAddon();
+          term.loadAddon(canvas);
+        } catch {}
+        term.refresh(0, term.rows - 1);
+      });
+      term.loadAddon(webgl);
+    } catch {
+      try {
+        canvas = new CanvasAddon();
+        term.loadAddon(canvas);
+      } catch {
+        // Fallback para o renderizador DOM padrão nativo
+      }
+    }
+
     newTab.termInstance = term;
     newTab.fitAddon = fit;
     newTab.webglAddon = webgl;
+    newTab.canvasAddon = canvas;
+    newTab.webLinksAddon = webLinks;
 
     term.focus();
     container.addEventListener("click", () => {
@@ -426,6 +454,8 @@
     if (tab) {
       if (tab.unlisten) tab.unlisten();
       if (tab.webglAddon) tab.webglAddon.dispose();
+      if (tab.canvasAddon) tab.canvasAddon.dispose();
+      if (tab.webLinksAddon) tab.webLinksAddon.dispose();
       if (tab.termInstance) tab.termInstance.dispose();
       killTerminalIpc(id).catch(() => {});
       delete terminalContainers[id];
@@ -460,6 +490,8 @@
     toClose.forEach((t) => {
       if (t.unlisten) t.unlisten();
       if (t.webglAddon) t.webglAddon.dispose();
+      if (t.canvasAddon) t.canvasAddon.dispose();
+      if (t.webLinksAddon) t.webLinksAddon.dispose();
       if (t.termInstance) t.termInstance.dispose();
       killTerminalIpc(t.id).catch(() => {});
       delete terminalContainers[t.id];
@@ -543,10 +575,13 @@
   $: if (visible && !prevVisible) {
     prevVisible = true;
     if (terminalEngine === "xterm") {
+      // Dispara re-ajustes adaptativos no cold start / transições de layout
+      setTimeout(() => fitAll(), 60);
+      setTimeout(() => fitAll(), 250);
       setTimeout(() => {
         fitAll();
         getActiveTab()?.termInstance?.focus();
-      }, 80);
+      }, 600);
     }
   } else if (!visible && prevVisible) {
     prevVisible = false;
@@ -601,6 +636,12 @@
     unsubscribeTheme = subscribeTheme((theme) => {
       applyThemeToTerminals(theme);
     });
+
+    if (visible && terminalEngine === "xterm") {
+      setTimeout(() => fitAll(), 60);
+      setTimeout(() => fitAll(), 250);
+      setTimeout(() => fitAll(), 600);
+    }
   });
 
   onDestroy(() => {
@@ -609,6 +650,8 @@
     allTabs.forEach((t) => {
       if (t.unlisten) t.unlisten();
       if (t.webglAddon) t.webglAddon.dispose();
+      if (t.canvasAddon) t.canvasAddon.dispose();
+      if (t.webLinksAddon) t.webLinksAddon.dispose();
       if (t.termInstance) t.termInstance.dispose();
       killTerminalIpc(t.id).catch(() => {});
     });
