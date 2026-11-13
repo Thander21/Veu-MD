@@ -1,0 +1,210 @@
+import mermaid from 'mermaid';
+import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import type { EditorView } from 'prosemirror-view';
+
+// Inicializa o engine Mermaid de modo desacoplado
+let mermaidInitialized = false;
+function initMermaid() {
+  if (!mermaidInitialized) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      securityLevel: 'loose',
+      fontFamily: 'Roboto, ui-sans-serif, system-ui, sans-serif'
+    });
+    mermaidInitialized = true;
+  }
+}
+
+/**
+ * Cria um NodeView para blocos de diagramas Mermaid (```mermaid ... ```)
+ */
+export function createMermaidNodeView(
+  node: ProseMirrorNode,
+  view: EditorView,
+  getPos: () => number | undefined
+) {
+  initMermaid();
+
+  const dom = document.createElement('div');
+  dom.className = 'veu-mermaid-node';
+  dom.setAttribute('data-mermaid', node.attrs.code || '');
+
+  // 1. Cabeçalho / Barra de Ferramentas
+  const header = document.createElement('div');
+  header.className = 'veu-mermaid-header';
+
+  const titleBadge = document.createElement('span');
+  titleBadge.className = 'veu-mermaid-badge';
+  titleBadge.textContent = 'Diagrama Mermaid';
+
+  const actions = document.createElement('div');
+  actions.className = 'veu-mermaid-actions';
+
+  const toggleBtn = document.createElement('button');
+  toggleBtn.type = 'button';
+  toggleBtn.className = 'veu-mermaid-btn';
+  toggleBtn.textContent = 'Código';
+  toggleBtn.title = 'Alternar entre visualização gráfica e código-fonte';
+
+  actions.appendChild(toggleBtn);
+  header.appendChild(titleBadge);
+  header.appendChild(actions);
+
+  // 2. Container de Renderização Gráfica do SVG
+  const renderContainer = document.createElement('div');
+  renderContainer.className = 'veu-mermaid-render';
+
+  // 3. Container de Edição de Código
+  const editContainer = document.createElement('div');
+  editContainer.className = 'veu-mermaid-edit';
+  editContainer.style.display = 'none';
+
+  const textareaEl = document.createElement('textarea');
+  textareaEl.className = 'veu-mermaid-textarea';
+  textareaEl.value = node.attrs.code || '';
+  textareaEl.rows = 6;
+  textareaEl.placeholder = 'Digite o código Mermaid aqui (ex: flowchart TD...)';
+
+  const editFooter = document.createElement('div');
+  editFooter.className = 'veu-mermaid-edit-footer';
+
+  const applyBtn = document.createElement('button');
+  applyBtn.type = 'button';
+  applyBtn.className = 'veu-mermaid-btn veu-mermaid-btn-primary';
+  applyBtn.textContent = 'Aplicar Diagrama (Ctrl+Enter)';
+
+  editFooter.appendChild(applyBtn);
+  editContainer.appendChild(textareaEl);
+  editContainer.appendChild(editFooter);
+
+  dom.appendChild(header);
+  dom.appendChild(renderContainer);
+  dom.appendChild(editContainer);
+
+  let isEditing = false;
+  let renderCounter = 0;
+
+  async function renderDiagram(code: string) {
+    const cleanCode = (code || '').trim();
+    if (!cleanCode) {
+      renderContainer.innerHTML = '<div class="veu-mermaid-empty">Diagrama Mermaid vazio. Clique em Código para editar.</div>';
+      return;
+    }
+
+    renderCounter++;
+    const currentRender = renderCounter;
+    const uniqueId = `mermaid-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+
+    try {
+      const { svg } = await mermaid.render(uniqueId, cleanCode);
+      if (currentRender === renderCounter) {
+        renderContainer.innerHTML = svg;
+        const svgEl = renderContainer.querySelector('svg');
+        if (svgEl) {
+          svgEl.style.maxWidth = '100%';
+          svgEl.style.height = 'auto';
+          svgEl.style.display = 'block';
+          svgEl.style.margin = '0 auto';
+        }
+      }
+    } catch (err: any) {
+      if (currentRender === renderCounter) {
+        renderContainer.innerHTML = `
+          <div class="veu-mermaid-error">
+            <strong>Erro no Diagrama Mermaid:</strong>
+            <p>${err?.message || 'Sintaxe inválida'}</p>
+          </div>
+        `;
+      }
+    }
+  }
+
+  // Render inicial
+  renderDiagram(node.attrs.code);
+
+  function toggleView() {
+    isEditing = !isEditing;
+    if (isEditing) {
+      renderContainer.style.display = 'none';
+      editContainer.style.display = 'block';
+      toggleBtn.textContent = 'Ver Diagrama';
+      textareaEl.value = node.attrs.code || '';
+      textareaEl.focus();
+    } else {
+      editContainer.style.display = 'none';
+      renderContainer.style.display = 'block';
+      toggleBtn.textContent = 'Código';
+      commitEdit();
+    }
+  }
+
+  function commitEdit() {
+    const newCode = textareaEl.value;
+    if (newCode !== node.attrs.code && typeof getPos === 'function') {
+      const pos = getPos();
+      if (typeof pos === 'number') {
+        const tr = view.state.tr.setNodeMarkup(pos, undefined, { code: newCode });
+        view.dispatch(tr);
+      }
+    } else {
+      renderDiagram(newCode);
+    }
+  }
+
+  toggleBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleView();
+  });
+
+  applyBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    isEditing = false;
+    editContainer.style.display = 'none';
+    renderContainer.style.display = 'block';
+    toggleBtn.textContent = 'Código';
+    commitEdit();
+    view.focus();
+  });
+
+  textareaEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      isEditing = false;
+      editContainer.style.display = 'none';
+      renderContainer.style.display = 'block';
+      toggleBtn.textContent = 'Código';
+      commitEdit();
+      view.focus();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      isEditing = false;
+      editContainer.style.display = 'none';
+      renderContainer.style.display = 'block';
+      toggleBtn.textContent = 'Código';
+      textareaEl.value = node.attrs.code || '';
+      view.focus();
+    }
+  });
+
+  // Duplo clique na área de renderização entra em modo de edição
+  renderContainer.addEventListener('dblclick', (e) => {
+    e.stopPropagation();
+    if (!isEditing) toggleView();
+  });
+
+  return {
+    dom,
+    update(updatedNode: ProseMirrorNode) {
+      if (updatedNode.type.name !== 'mermaid_block') return false;
+      node = updatedNode;
+      dom.setAttribute('data-mermaid', node.attrs.code || '');
+      textareaEl.value = node.attrs.code || '';
+      renderDiagram(node.attrs.code);
+      return true;
+    },
+    destroy() {
+      // Limpeza de referências
+    }
+  };
+}

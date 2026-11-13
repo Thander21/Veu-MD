@@ -37,7 +37,7 @@ graph TD
 **Gate**: `npm run check`
 **Done When**: O schema ProseMirror suporta o nó `mermaid_block`, converte blocos de código com params `mermaid` em nós dedicados e serializa de volta fielmente em disco como ```` ```mermaid ````.
 
-### T02: [ ] NodeView Interativo com Renderização SVG e Alternância de Código
+### T02: [x] NodeView Interativo com Renderização SVG e Alternância de Código
 **Where**: `src/lib/editor/mermaidNodeView.ts`
 **Depends on**: T01
 **Tests**: `npm run check`

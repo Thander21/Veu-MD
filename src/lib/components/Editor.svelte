@@ -8,6 +8,7 @@
     createImageNodeView
   } from '../editor/proseMirrorSetup';
   import { createMathInlineNodeView, createMathBlockNodeView } from '../editor/mathNodeView';
+  import { createMermaidNodeView } from '../editor/mermaidNodeView';
   import FloatingMenu from './FloatingMenu.svelte';
   import SlashMenu from './SlashMenu.svelte';
   import { estimateTokens } from '../utils/aiContext';
@@ -130,7 +131,8 @@
       nodeViews: {
         image: (node) => createImageNodeView(node),
         math_inline: (node, v, getPos) => createMathInlineNodeView(node, v, getPos as any),
-        math_block: (node, v, getPos) => createMathBlockNodeView(node, v, getPos as any)
+        math_block: (node, v, getPos) => createMathBlockNodeView(node, v, getPos as any),
+        mermaid_block: (node, v, getPos) => createMermaidNodeView(node, v, getPos as any)
       },
       dispatchTransaction(transaction) {
         const newState = editorView!.state.apply(transaction);
