@@ -25,7 +25,8 @@ const testSuites = [
   { name: 'Zen Mode / Distraction-Free', script: 'scripts/test_zen_mode.mjs' },
   { name: 'Code Files Formatted Viewer', script: 'scripts/test_code_viewer.mjs' },
   { name: 'Typewriter Scrolling & Focus Mode', script: 'scripts/test_typewriter_and_focus.mjs' },
-  { name: 'LaTeX Math Formulas with KaTeX', script: 'scripts/test_math_katex.mjs' }
+  { name: 'LaTeX Math Formulas with KaTeX', script: 'scripts/test_math_katex.mjs' },
+  { name: 'Inline Mermaid Diagrams Rendering', script: 'scripts/test_mermaid_diagrams.mjs' }
 ];
 
 console.log('🚀 Executando Suíte Completa de Testes Automatizados (Modo Fail-Fast)\n');

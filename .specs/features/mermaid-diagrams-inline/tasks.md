@@ -51,7 +51,7 @@ graph TD
 **Gate**: `npm run check`
 **Done When**: O SlashMenu disponibiliza inserção rápida de diagrama Mermaid, o EditorView registra o nodeView correspondente e os estilos integram harmoniosamente com os temas.
 
-### T04: [ ] Suíte Automatizada de Testes de Regressão Integrada ao Runner
+### T04: [x] Suíte Automatizada de Testes de Regressão Integrada ao Runner
 **Where**: `scripts/test_mermaid_diagrams.mjs`
 **Depends on**: T03
 **Tests**: `npm test`
