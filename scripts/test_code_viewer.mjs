@@ -66,8 +66,11 @@ assert(
   codeViewerContent.includes("from '@codemirror/lang-json'") &&
   codeViewerContent.includes("from '@codemirror/lang-javascript'") &&
   codeViewerContent.includes("from '@codemirror/lang-html'") &&
-  codeViewerContent.includes("from '@codemirror/lang-css'"),
-  'CodeViewer.svelte deve incluir extensões oficiais de linguagem (JSON, JS/TS, HTML, CSS)'
+  codeViewerContent.includes("from '@codemirror/lang-css'") &&
+  codeViewerContent.includes("from '@codemirror/lang-rust'") &&
+  codeViewerContent.includes("from '@codemirror/lang-python'") &&
+  codeViewerContent.includes("from '@codemirror/lang-yaml'"),
+  'CodeViewer.svelte deve incluir extensões oficiais de linguagem (JSON, JS/TS, HTML, CSS, Rust, Python, YAML)'
 );
 
 console.log('✓ PASSOU: Realce sintático padrão e numeração de linhas no CodeMirror 6 (CODE-03)');

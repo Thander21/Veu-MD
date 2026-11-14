@@ -8,6 +8,9 @@
   import { javascript } from '@codemirror/lang-javascript';
   import { html } from '@codemirror/lang-html';
   import { css } from '@codemirror/lang-css';
+  import { rust } from '@codemirror/lang-rust';
+  import { python } from '@codemirror/lang-python';
+  import { yaml } from '@codemirror/lang-yaml';
   import { Copy, Check, Sparkles, FileCode2, Eye } from 'lucide-svelte';
   import { formatDocument } from '../utils/codeFormatter';
 
@@ -44,6 +47,14 @@
       case 'scss':
       case 'less':
         return css();
+      case 'rs':
+        return rust();
+      case 'py':
+      case 'pyw':
+        return python();
+      case 'yaml':
+      case 'yml':
+        return yaml();
       default:
         return [];
     }

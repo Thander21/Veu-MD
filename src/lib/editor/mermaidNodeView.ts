@@ -9,7 +9,7 @@ function initMermaid() {
     mermaid.initialize({
       startOnLoad: false,
       theme: 'dark',
-      securityLevel: 'loose',
+      securityLevel: 'strict',
       fontFamily: 'Roboto, ui-sans-serif, system-ui, sans-serif'
     });
     mermaidInitialized = true;
@@ -109,6 +109,9 @@ export function createMermaidNodeView(
         }
       }
     } catch (err: any) {
+      // Remove elementos residuais que o Mermaid possa ter deixado no DOM em caso de falha de sintaxe
+      document.getElementById(uniqueId)?.remove();
+      document.getElementById('d' + uniqueId)?.remove();
       if (currentRender === renderCounter) {
         renderContainer.innerHTML = `
           <div class="veu-mermaid-error">
@@ -152,12 +155,12 @@ export function createMermaidNodeView(
     }
   }
 
-  toggleBtn.addEventListener('click', (e) => {
+  const onToggleClick = (e: MouseEvent) => {
     e.stopPropagation();
     toggleView();
-  });
+  };
 
-  applyBtn.addEventListener('click', (e) => {
+  const onApplyClick = (e: MouseEvent) => {
     e.stopPropagation();
     isEditing = false;
     editContainer.style.display = 'none';
@@ -165,9 +168,9 @@ export function createMermaidNodeView(
     toggleBtn.textContent = 'Código';
     commitEdit();
     view.focus();
-  });
+  };
 
-  textareaEl.addEventListener('keydown', (e) => {
+  const onTextareaKeydown = (e: KeyboardEvent) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
       isEditing = false;
@@ -185,13 +188,18 @@ export function createMermaidNodeView(
       textareaEl.value = node.attrs.code || '';
       view.focus();
     }
-  });
+  };
 
   // Duplo clique na área de renderização entra em modo de edição
-  renderContainer.addEventListener('dblclick', (e) => {
+  const onRenderDblclick = (e: MouseEvent) => {
     e.stopPropagation();
     if (!isEditing) toggleView();
-  });
+  };
+
+  toggleBtn.addEventListener('click', onToggleClick);
+  applyBtn.addEventListener('click', onApplyClick);
+  textareaEl.addEventListener('keydown', onTextareaKeydown);
+  renderContainer.addEventListener('dblclick', onRenderDblclick);
 
   return {
     dom,
@@ -204,7 +212,10 @@ export function createMermaidNodeView(
       return true;
     },
     destroy() {
-      // Limpeza de referências
+      toggleBtn.removeEventListener('click', onToggleClick);
+      applyBtn.removeEventListener('click', onApplyClick);
+      textareaEl.removeEventListener('keydown', onTextareaKeydown);
+      renderContainer.removeEventListener('dblclick', onRenderDblclick);
     }
   };
 }

@@ -500,100 +500,100 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         console.warn('Erro ao ler arquivo sincronizado externamente:', err);
       }
     });
-
-    // Atalhos globais do teclado
-    window.addEventListener('keydown', (e) => {
-      // Ctrl + S (Salvar)
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-        e.preventDefault();
-        if (!currentFolderPath) {
-          statusNotification = 'Selecione uma pasta para salvar arquivos.';
-          setTimeout(() => (statusNotification = ''), 4000);
-          return;
-        }
-        saveCurrentFile();
-      }
-      // Shift + Alt + F (Formatar Documento)
-      if (e.shiftKey && e.altKey && e.key.toLowerCase() === 'f') {
-        e.preventDefault();
-        handleFormatDocument();
-      }
-      // Ctrl + ' ou Ctrl + ` (Terminal)
-      if ((e.ctrlKey || e.metaKey) && (e.key === "'" || e.key === '`')) {
-        e.preventDefault();
-        terminalOpen = !terminalOpen;
-      }
-      // Ctrl + L ou Ctrl + Shift + I / Ctrl + Alt + I (Assistente IA / agy)
-      if (
-        ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') ||
-        ((e.ctrlKey || e.metaKey) && (e.shiftKey || e.altKey) && e.key.toLowerCase() === 'i')
-      ) {
-        e.preventDefault();
-        aiAssistantOpen = !aiAssistantOpen;
-        if (aiAssistantOpen) themeSettingsOpen = false;
-      }
-      // Ctrl + Shift + F (Busca Global no Workspace) vs Ctrl + F (Localizar no Documento)
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
-        e.preventDefault();
-        globalSearchVisible = !globalSearchVisible;
-      } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'f') {
-        e.preventDefault();
-        findReplaceOpen = true;
-        findReplaceShowReplace = false;
-      }
-      // Ctrl + H (Substituir)
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'h') {
-        e.preventDefault();
-        findReplaceOpen = true;
-        findReplaceShowReplace = true;
-      }
-      // Ctrl + P (Localizador Rápido de Arquivos - Quick Open AC-ADV-012)
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'p') {
-        e.preventDefault();
-        quickOpenVisible = !quickOpenVisible;
-      }
-      // Ctrl + Shift + P (Exportar PDF / Imprimir)
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'p') {
-        e.preventDefault();
-        window.print();
-      }
-      // Ctrl + \ (Alternar Split View - Dividir Editor)
-      if ((e.ctrlKey || e.metaKey) && e.key === '\\') {
-        e.preventDefault();
-        toggleSplitView();
-      }
-      // F11 ou Ctrl + Shift + Enter (Modo Zen / Foco Sem Distrações - ZEN-01)
-      if (e.key === 'F11' || ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'Enter')) {
-        e.preventDefault();
-        toggleZenMode();
-      }
-      // Escape para restaurar layout do Modo Zen (ZEN-04)
-      if (e.key === 'Escape' && zenMode) {
-        e.preventDefault();
-        zenMode = false;
-      }
-      // Alt + T (Alternar Modo Máquina de Escrever - TYPE-02)
-      if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 't' || e.key === 'T')) {
-        e.preventDefault();
-        toggleTypewriterMode();
-      }
-      // Alt + F (Alternar Modo de Foco por Parágrafo - TYPE-04)
-      if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'f' || e.key === 'F')) {
-        e.preventDefault();
-        toggleFocusMode();
-      }
-      // Ctrl + Alt + ] ou Ctrl + Alt + Seta Direita (Próximo Projeto)
-      if ((e.ctrlKey || e.metaKey) && e.altKey && (e.key === ']' || e.key === 'ArrowRight')) {
-        e.preventDefault();
-        cycleProject('next');
-      }
-      // Ctrl + Alt + [ ou Ctrl + Alt + Seta Esquerda (Projeto Anterior)
-      if ((e.ctrlKey || e.metaKey) && e.altKey && (e.key === '[' || e.key === 'ArrowLeft')) {
-        e.preventDefault();
-        cycleProject('prev');
-      }
-    });
   });
+
+  // Atalhos globais do teclado
+  function handleGlobalKeydown(e: KeyboardEvent) {
+    // Ctrl + S (Salvar)
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      if (!currentFolderPath) {
+        statusNotification = 'Selecione uma pasta para salvar arquivos.';
+        setTimeout(() => (statusNotification = ''), 4000);
+        return;
+      }
+      saveCurrentFile();
+    }
+    // Shift + Alt + F (Formatar Documento)
+    if (e.shiftKey && e.altKey && e.key.toLowerCase() === 'f') {
+      e.preventDefault();
+      handleFormatDocument();
+    }
+    // Ctrl + ' ou Ctrl + ` (Terminal)
+    if ((e.ctrlKey || e.metaKey) && (e.key === "'" || e.key === '`')) {
+      e.preventDefault();
+      terminalOpen = !terminalOpen;
+    }
+    // Ctrl + L ou Ctrl + Shift + I / Ctrl + Alt + I (Assistente IA / agy)
+    if (
+      ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') ||
+      ((e.ctrlKey || e.metaKey) && (e.shiftKey || e.altKey) && e.key.toLowerCase() === 'i')
+    ) {
+      e.preventDefault();
+      aiAssistantOpen = !aiAssistantOpen;
+      if (aiAssistantOpen) themeSettingsOpen = false;
+    }
+    // Ctrl + Shift + F (Busca Global no Workspace) vs Ctrl + F (Localizar no Documento)
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
+      e.preventDefault();
+      globalSearchVisible = !globalSearchVisible;
+    } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'f') {
+      e.preventDefault();
+      findReplaceOpen = true;
+      findReplaceShowReplace = false;
+    }
+    // Ctrl + H (Substituir)
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'h') {
+      e.preventDefault();
+      findReplaceOpen = true;
+      findReplaceShowReplace = true;
+    }
+    // Ctrl + P (Localizador Rápido de Arquivos - Quick Open AC-ADV-012)
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'p') {
+      e.preventDefault();
+      quickOpenVisible = !quickOpenVisible;
+    }
+    // Ctrl + Shift + P (Exportar PDF / Imprimir)
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'p') {
+      e.preventDefault();
+      window.print();
+    }
+    // Ctrl + \ (Alternar Split View - Dividir Editor)
+    if ((e.ctrlKey || e.metaKey) && e.key === '\\') {
+      e.preventDefault();
+      toggleSplitView();
+    }
+    // F11 ou Ctrl + Shift + Enter (Modo Zen / Foco Sem Distrações - ZEN-01)
+    if (e.key === 'F11' || ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'Enter')) {
+      e.preventDefault();
+      toggleZenMode();
+    }
+    // Escape para restaurar layout do Modo Zen (ZEN-04)
+    if (e.key === 'Escape' && zenMode) {
+      e.preventDefault();
+      zenMode = false;
+    }
+    // Alt + T (Alternar Modo Máquina de Escrever - TYPE-02)
+    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 't' || e.key === 'T')) {
+      e.preventDefault();
+      toggleTypewriterMode();
+    }
+    // Alt + F (Alternar Modo de Foco por Parágrafo - TYPE-04)
+    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'f' || e.key === 'F')) {
+      e.preventDefault();
+      toggleFocusMode();
+    }
+    // Ctrl + Alt + ] ou Ctrl + Alt + Seta Direita (Próximo Projeto)
+    if ((e.ctrlKey || e.metaKey) && e.altKey && (e.key === ']' || e.key === 'ArrowRight')) {
+      e.preventDefault();
+      cycleProject('next');
+    }
+    // Ctrl + Alt + [ ou Ctrl + Alt + Seta Esquerda (Projeto Anterior)
+    if ((e.ctrlKey || e.metaKey) && e.altKey && (e.key === '[' || e.key === 'ArrowLeft')) {
+      e.preventDefault();
+      cycleProject('prev');
+    }
+  }
 
   onDestroy(() => {
     if (unsubSync) unsubSync();
@@ -1287,6 +1287,8 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     }
   }
 </script>
+
+<svelte:window on:keydown={handleGlobalKeydown} />
 
 <div class="app-layout" class:zen-mode-active={zenMode}>
   {#if zenMode}

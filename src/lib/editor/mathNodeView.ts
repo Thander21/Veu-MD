@@ -70,12 +70,12 @@ export function createMathInlineNodeView(
     }
   }
 
-  dom.addEventListener('click', (e) => {
+  const onDomClick = (e: MouseEvent) => {
     e.stopPropagation();
     if (!isEditing) enterEdit();
-  });
+  };
 
-  inputEl.addEventListener('keydown', (e) => {
+  const onInputKeydown = (e: KeyboardEvent) => {
     if (e.key === 'Enter') {
       e.preventDefault();
       commitEdit();
@@ -88,11 +88,15 @@ export function createMathInlineNodeView(
       renderMath(node.attrs.latex);
       view.focus();
     }
-  });
+  };
 
-  inputEl.addEventListener('blur', () => {
+  const onInputBlur = () => {
     commitEdit();
-  });
+  };
+
+  dom.addEventListener('click', onDomClick);
+  inputEl.addEventListener('keydown', onInputKeydown);
+  inputEl.addEventListener('blur', onInputBlur);
 
   return {
     dom,
@@ -105,7 +109,9 @@ export function createMathInlineNodeView(
       return true;
     },
     destroy() {
-      // Limpeza de referências
+      dom.removeEventListener('click', onDomClick);
+      inputEl.removeEventListener('keydown', onInputKeydown);
+      inputEl.removeEventListener('blur', onInputBlur);
     }
   };
 }
@@ -178,12 +184,12 @@ export function createMathBlockNodeView(
     }
   }
 
-  dom.addEventListener('click', (e) => {
+  const onDomClick = (e: MouseEvent) => {
     e.stopPropagation();
     if (!isEditing) enterEdit();
-  });
+  };
 
-  textareaEl.addEventListener('keydown', (e) => {
+  const onTextareaKeydown = (e: KeyboardEvent) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
       commitEdit();
@@ -196,11 +202,15 @@ export function createMathBlockNodeView(
       renderMath(node.attrs.latex);
       view.focus();
     }
-  });
+  };
 
-  textareaEl.addEventListener('blur', () => {
+  const onTextareaBlur = () => {
     commitEdit();
-  });
+  };
+
+  dom.addEventListener('click', onDomClick);
+  textareaEl.addEventListener('keydown', onTextareaKeydown);
+  textareaEl.addEventListener('blur', onTextareaBlur);
 
   return {
     dom,
@@ -213,7 +223,9 @@ export function createMathBlockNodeView(
       return true;
     },
     destroy() {
-      // Limpeza de referências
+      dom.removeEventListener('click', onDomClick);
+      textareaEl.removeEventListener('keydown', onTextareaKeydown);
+      textareaEl.removeEventListener('blur', onTextareaBlur);
     }
   };
 }
