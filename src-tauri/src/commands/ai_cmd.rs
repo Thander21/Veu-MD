@@ -76,17 +76,31 @@ pub fn run_ai_prompt(
         }
     }
 
+    let use_stdin = prompt.len() > 4000;
+
     if raw_tool.eq_ignore_ascii_case("agy") {
         cmd.arg("--dangerously-skip-permissions");
         if continue_session {
             cmd.arg("-c");
         }
-        cmd.arg("-p").arg(&prompt);
+        if use_stdin {
+            cmd.arg("-p").arg("-");
+        } else {
+            cmd.arg("-p").arg(&prompt);
+        }
     } else if raw_tool.eq_ignore_ascii_case("claude") || raw_tool.eq_ignore_ascii_case("gemini") {
-        cmd.arg("-p").arg(&prompt);
+        if use_stdin {
+            cmd.arg("-p");
+        } else {
+            cmd.arg("-p").arg(&prompt);
+        }
     } else if raw_tool.eq_ignore_ascii_case("muse") {
-        cmd.arg("exec").arg(&prompt);
-    } else {
+        if use_stdin {
+            cmd.arg("exec").arg("-");
+        } else {
+            cmd.arg("exec").arg(&prompt);
+        }
+    } else if !use_stdin {
         cmd.arg(&prompt);
     }
 
@@ -96,8 +110,12 @@ pub fn run_ai_prompt(
         cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
     }
 
-    // Crucial: stdin como null para nunca bloquear aguardando input interativo
-    cmd.stdin(std::process::Stdio::null());
+    if use_stdin {
+        cmd.stdin(std::process::Stdio::piped());
+    } else {
+        // Crucial: stdin como null para nunca bloquear aguardando input interativo
+        cmd.stdin(std::process::Stdio::null());
+    }
     cmd.stdout(std::process::Stdio::piped());
     cmd.stderr(std::process::Stdio::piped());
 
@@ -105,6 +123,14 @@ pub fn run_ai_prompt(
     let pid = child.id();
     if let Ok(mut map) = state.ai_processes.lock() {
         map.insert(req_id.clone(), pid);
+    }
+
+    // Se o transporte for via stdin para evitar buffer overflow no Win32, descarrega e fecha o stdin
+    if use_stdin {
+        if let Some(mut stdin) = child.stdin.take() {
+            use std::io::Write;
+            let _ = stdin.write_all(prompt.as_bytes());
+        }
     }
 
     let app_handle = app.clone();

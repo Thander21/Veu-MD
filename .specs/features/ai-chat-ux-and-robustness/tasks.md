@@ -43,7 +43,7 @@ graph TD
 **Gate**: `npm run check`
 **Done When**: O texto inserido da IA é convertido em nós ricos do ProseMirror via `veuMarkdownParser.parse` sem tags brutas visíveis; o botão indica "Substituir Seleção" se houver seleção ou "Inserir no Editor", emitindo toast caso nenhuma aba esteja aberta (AIFIX-01, AIFIX-06).
 
-### T02: [ ] Transporte Seguro contra Limite de Linha de Comando Win32
+### T02: [x] Transporte Seguro contra Limite de Linha de Comando Win32
 **Where**: `src-tauri/src/commands/ai_cmd.rs`
 **Depends on**: T01
 **Tests**: `npm test`
