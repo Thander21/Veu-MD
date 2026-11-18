@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy, tick } from 'svelte';
+  import { invoke } from '@tauri-apps/api/core';
   import { listen, type UnlistenFn } from '@tauri-apps/api/event';
   import { open } from '@tauri-apps/plugin-dialog';
   import { Columns, Rows, X, Minimize2 } from 'lucide-svelte';
@@ -1218,6 +1219,35 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     }
   }
 
+  async function handleOpenStandAloneTerminal(cliTool: string) {
+    terminalOpen = true;
+    await tick();
+    if (terminalPanelRef && typeof (terminalPanelRef as any).openStandAloneCliTerminal === 'function') {
+      await (terminalPanelRef as any).openStandAloneCliTerminal(cliTool);
+    }
+  }
+
+  async function handleOpenAiMonitor(cliTool: string) {
+    terminalOpen = true;
+    await tick();
+    if (terminalPanelRef && typeof (terminalPanelRef as any).openAiMonitorTab === 'function') {
+      await (terminalPanelRef as any).openAiMonitorTab(cliTool);
+    }
+  }
+
+  async function handleOpenExternalTerminal(cliTool: string) {
+    try {
+      await invoke('open_external_terminal', {
+        cwd: currentFolderPath || undefined,
+        command: cliTool || undefined
+      });
+      statusNotification = `Terminal externo aberto com ${cliTool}`;
+      setTimeout(() => (statusNotification = ''), 3000);
+    } catch (e) {
+      console.warn('Erro ao abrir terminal externo:', e);
+    }
+  }
+
   async function handleCopyAsHtml() {
     if (!activeEditorView) return;
     const html = serializeDocToHtml(activeEditorView.state.doc);
@@ -1591,6 +1621,9 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         getActiveDocContent={() => activeTab?.content || ''}
         onInsertText={handleInsertTerminalText}
         onRunTerminalCommand={handleRunTerminalCommand}
+        onOpenStandAloneTerminal={handleOpenStandAloneTerminal}
+        onOpenAiMonitor={handleOpenAiMonitor}
+        onOpenExternalTerminal={handleOpenExternalTerminal}
         getEditorSelection={getEditorSelectedText}
         onClose={() => (aiAssistantOpen = false)}
       />

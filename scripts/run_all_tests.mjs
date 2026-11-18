@@ -27,7 +27,8 @@ const testSuites = [
   { name: 'Typewriter Scrolling & Focus Mode', script: 'scripts/test_typewriter_and_focus.mjs' },
   { name: 'LaTeX Math Formulas with KaTeX', script: 'scripts/test_math_katex.mjs' },
   { name: 'Inline Mermaid Diagrams Rendering', script: 'scripts/test_mermaid_diagrams.mjs' },
-  { name: 'Native AI Chat & Process Pipeline', script: 'scripts/test_ai_native_chat.mjs' }
+  { name: 'Native AI Chat & Process Pipeline', script: 'scripts/test_ai_native_chat.mjs' },
+  { name: 'AI Terminal Monitor & Multi-Project Sessions', script: 'scripts/test_ai_terminal_monitor_and_project_sessions.mjs' }
 ];
 
 console.log('🚀 Executando Suíte Completa de Testes Automatizados (Modo Fail-Fast)\n');

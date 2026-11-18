@@ -29,6 +29,7 @@ pub fn run() {
             write_terminal,
             resize_terminal,
             kill_terminal,
+            open_external_terminal,
             watch_file,
             unwatch_file,
             save_custom_theme,

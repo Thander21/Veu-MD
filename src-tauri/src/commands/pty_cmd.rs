@@ -145,3 +145,51 @@ pub fn kill_terminal(state: State<'_, AppState>, term_id: String) -> Result<(), 
     }
     Ok(())
 }
+
+#[tauri::command]
+pub fn open_external_terminal(
+    cwd: Option<String>,
+    command: Option<String>,
+) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let work_dir = cwd.unwrap_or_else(|| ".".to_string());
+        let cmd_to_run = command.unwrap_or_default();
+
+        // Tenta abrir via Windows Terminal (wt.exe) se disponível
+        let mut wt = std::process::Command::new("wt.exe");
+        wt.arg("-d").arg(&work_dir);
+        if !cmd_to_run.is_empty() {
+            wt.arg("powershell.exe")
+                .arg("-NoExit")
+                .arg("-Command")
+                .arg(&cmd_to_run);
+        }
+        if wt.spawn().is_err() {
+            // Fallback para PowerShell tradicional em nova janela visível
+            let mut ps = std::process::Command::new("powershell.exe");
+            ps.arg("-NoExit");
+            if !cmd_to_run.is_empty() {
+                ps.arg("-Command").arg(format!(
+                    "Set-Location '{}'; {}",
+                    work_dir.replace('\'', "''"),
+                    cmd_to_run
+                ));
+            } else {
+                ps.arg("-Command").arg(format!("Set-Location '{}'", work_dir.replace('\'', "''")));
+            }
+            ps.spawn()
+                .map_err(|e| format!("Falha ao abrir PowerShell externo: {}", e))?;
+        }
+    }
+
+    #[cfg(not(windows))]
+    {
+        let work_dir = cwd.unwrap_or_else(|| ".".to_string());
+        let _ = std::process::Command::new("x-terminal-emulator")
+            .current_dir(work_dir)
+            .spawn();
+    }
+
+    Ok(())
+}

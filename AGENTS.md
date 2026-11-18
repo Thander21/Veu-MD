@@ -142,6 +142,15 @@ O **Veu MD** é um editor de Markdown e texto puro focado em alta velocidade, le
 
   * O ícone do assistente posicionado no canto superior esquerdo do cabeçalho da gaveta atua obrigatoriamente como ação direta de retração (`on:click={onClose}`), permitindo recolher a gaveta sem depender unicamente do botão `X`.
 
+* **Persistência de Sessão de Chat IA Multi-Projeto & Terminal Duplo (Monitor vs Avulso):**
+
+  * **Persistência e Continuidade em Background**: O estado de execução e histórico de conversas do Chat IA é desacoplado da vida do componente através de `aiChatStore.ts`. Ao mudar de projeto na árvore lateral ou fechar a barra do chat, as requisições ativas (`run_ai_prompt`) **NUNCA** devem ser canceladas ou ter seus buffers zerados; a geração continua em background e é re-exibida instantaneamente ao retornar ao projeto de origem.
+
+  * **Segregação de Terminais para IA**: O Chat IA provê dois fluxos distintos de terminal:
+    1. **"Terminal Avulso"**: Inicializa uma aba interativa padrão do PTY com o CLI selecionado (`agy`, `claude`, etc.) para uso manual, independente e livre do usuário.
+    2. **"Acompanhar no Terminal" (Monitor IA)**: Abre a aba dedicada `Monitor IA (${cliTool})` no xterm, espelhando em tempo real tudo o que é enviado e recebido pelo Chat IA (prompts, tool calls, logs, saídas stdout/stderr e status).
+    3. **Terminal Externo**: Suporte à abertura opcional de janela externa no Windows Terminal / PowerShell via `open_external_terminal`.
+
 * **Foco Editorial da Tela Inicial do Chat IA:**
 
   * O estado vazio (`messages.length === 0`) do Chat IA deve exibir exclusivamente o cabeçalho editorial de boas-vindas e os chips de ação rápida focados na assistência à escrita (*Revisar clareza e estilo*, *Resumo em 3 tópicos*, *Estruturar novos tópicos*, *Introdução envolvente*).

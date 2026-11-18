@@ -33,6 +33,7 @@
     resizeTerminalIpc,
     killTerminalIpc,
   } from "../stores/terminalStore";
+  import { registerMonitorWriter } from "../stores/aiChatStore";
 
   export let projectId: string = "default";
   export let visible: boolean = false;
@@ -50,6 +51,7 @@
     projectId: string;
     title: string;
     shell: string;
+    isAiMonitor?: boolean;
     termInstance?: Terminal;
     fitAddon?: FitAddon;
     webglAddon?: WebglAddon;
@@ -132,6 +134,97 @@
       if (tab) {
         writeTerminalIpc(tab.id, `${command}\r\n`).catch(() => {});
       }
+    }
+  }
+
+  export async function openAiMonitorTab(cliTool: string = "agy"): Promise<string> {
+    const pId = effectiveProjectId;
+    const existing = allTabs.find((t) => t.projectId === pId && t.isAiMonitor);
+    if (existing) {
+      projectActiveTermId[pId] = existing.id;
+      projectActiveTermId = { ...projectActiveTermId };
+      existing.termInstance?.focus();
+      return existing.id;
+    }
+
+    const id = `term-${pId}-monitor-${Date.now()}`;
+    const newTab: TermTab = {
+      id,
+      projectId: pId,
+      title: `Monitor IA (${cliTool})`,
+      shell: "monitor",
+      isAiMonitor: true,
+    };
+
+    allTabs = [...allTabs, newTab];
+    projectActiveTermId[pId] = id;
+    projectActiveTermId = { ...projectActiveTermId };
+
+    await tick();
+    let container = terminalContainers[id];
+    let retries = 0;
+    while ((!container || container.clientWidth === 0 || container.clientHeight === 0) && retries < 40) {
+      await new Promise((r) => setTimeout(r, 25));
+      container = terminalContainers[id];
+      if (!container && terminalContentEl) {
+        const found = terminalContentEl.querySelector(`[data-term-id="${id}"]`) as HTMLDivElement | null;
+        if (found) {
+          container = found;
+          terminalContainers[id] = found;
+        }
+      }
+      retries++;
+    }
+
+    if (!container) return id;
+
+    const termTheme = getXtermTheme(currentThemeConfig || getTheme());
+    const term = new Terminal({
+      fontFamily: "'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace",
+      fontSize: 13,
+      lineHeight: 1.25,
+      cursorBlink: true,
+      cursorStyle: "block",
+      theme: termTheme,
+      allowProposedApi: true,
+      convertEol: true,
+    });
+
+    const fitAddon = new FitAddon();
+    term.loadAddon(fitAddon);
+    term.open(container);
+    fitAddon.fit();
+
+    newTab.termInstance = term;
+    newTab.fitAddon = fitAddon;
+
+    term.writeln("\x1b[1;35m============================================================\x1b[0m");
+    term.writeln(`\x1b[1;35m  Veu MD — Monitor de Execução do Chat IA (${cliTool})\x1b[0m`);
+    term.writeln("\x1b[90m  Acompanhamento contínuo de prompts, tools e saídas do Antigravity CLI\x1b[0m");
+    term.writeln("\x1b[1;35m============================================================\x1b[0m\r\n");
+
+    return id;
+  }
+
+  export function writeToAiMonitor(text: string) {
+    const pId = effectiveProjectId;
+    const monitorTab = allTabs.find((t) => t.projectId === pId && t.isAiMonitor);
+    if (monitorTab && monitorTab.termInstance) {
+      monitorTab.termInstance.write(text.replace(/\r?\n/g, "\r\n"));
+    }
+  }
+
+  export async function openStandAloneCliTerminal(cliTool: string = "agy") {
+    await createTerminalSession(
+      "powershell.exe",
+      currentFolderPath,
+      `${cliTool.toUpperCase()} CLI`,
+    );
+    const tab = getActiveTab();
+    if (tab) {
+      setTimeout(() => {
+        writeTerminalIpc(tab.id, `${cliTool}\r\n`).catch(() => {});
+      }, 350);
     }
   }
 
@@ -811,7 +904,12 @@
     };
   }
 
+  let unregisterMonitorWriter: (() => void) | null = null;
+
   onMount(() => {
+    unregisterMonitorWriter = registerMonitorWriter((text) => {
+      writeToAiMonitor(text);
+    });
     const savedEngine = localStorage.getItem("veu_terminal_engine");
     if (savedEngine === "xterm" || savedEngine === "veu") {
       terminalEngine = savedEngine;
@@ -840,6 +938,7 @@
   });
 
   onDestroy(() => {
+    if (unregisterMonitorWriter) unregisterMonitorWriter();
     if (unsubscribeTheme) unsubscribeTheme();
     if (resizeObserver) resizeObserver.disconnect();
     allTabs.forEach((t) => {

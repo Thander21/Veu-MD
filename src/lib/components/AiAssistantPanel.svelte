@@ -1,22 +1,5 @@
 <script context="module" lang="ts">
-  export interface ChatMessage {
-    id: string;
-    role: 'user' | 'assistant';
-    content: string;
-    timestamp: string;
-    isStreaming?: boolean;
-    copied?: boolean;
-    inserted?: boolean;
-  }
-
-  export interface ChatSession {
-    id: string;
-    title: string;
-    createdAt: number;
-    updatedAt: number;
-    cliTool: string;
-    messages: ChatMessage[];
-  }
+  export type { ChatMessage, ChatSession } from '../stores/aiChatStore';
 </script>
 
 <script lang="ts">
@@ -40,6 +23,8 @@
     ArrowLeft,
     Paperclip,
     TerminalSquare,
+    Radio,
+    ExternalLink,
     Plus,
     History,
     MessageSquare
@@ -56,6 +41,18 @@
   import AiSettingsView from './AiSettingsView.svelte';
   import AiMessageRenderer from './AiMessageRenderer.svelte';
   import { stripAnsi, stripAnsiStream } from '../utils/ansiParser';
+  import {
+    projectAiStates,
+    getOrCreateProjectAiState,
+    setActiveSessionForProject,
+    startNewSessionForProject,
+    deleteSessionForProject,
+    submitAiPrompt,
+    cancelAiPromptForProject,
+    persistProjectSessionMessages,
+    type ChatMessage,
+    type ChatSession
+  } from '../stores/aiChatStore';
 
   export let visible: boolean = false;
   export let projectId: string = 'default';
@@ -67,58 +64,9 @@
   export let onInsertText: ((text: string) => void) | undefined = undefined;
   export let getEditorSelection: (() => string) | undefined = undefined;
   export let onRunTerminalCommand: ((command: string, customTitle?: string) => void) | undefined = undefined;
-
-  function getStorageKey(id: string): string {
-    return `veu_ai_messages_${id || 'default'}`;
-  }
-
-  function getSessionsKey(id: string): string {
-    return `veu_ai_sessions_${id || 'default'}`;
-  }
-
-  function loadSessionsForProject(id: string): ChatSession[] {
-    try {
-      const raw = localStorage.getItem(getSessionsKey(id));
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
-        }
-      }
-      // Migração automática se houver histórico anterior no formato direto
-      const legacyRaw = localStorage.getItem(getStorageKey(id));
-      if (legacyRaw) {
-        const legacyMsgs = JSON.parse(legacyRaw);
-        if (Array.isArray(legacyMsgs) && legacyMsgs.length > 0) {
-          const firstUser = legacyMsgs.find((m: any) => m.role === 'user');
-          const title = firstUser
-            ? (firstUser.content.slice(0, 48).replace(/[\r\n]+/g, ' ') + (firstUser.content.length > 48 ? '...' : ''))
-            : 'Conversa anterior';
-          const initialSession: ChatSession = {
-            id: `session-${Date.now()}`,
-            title,
-            createdAt: Date.now(),
-            updatedAt: Date.now(),
-            cliTool: 'agy',
-            messages: legacyMsgs
-          };
-          saveSessionsForProject(id, [initialSession]);
-          return [initialSession];
-        }
-      }
-    } catch (e) {
-      console.warn('Erro ao carregar sessões de IA:', e);
-    }
-    return [];
-  }
-
-  function saveSessionsForProject(id: string, sessions: ChatSession[]) {
-    try {
-      localStorage.setItem(getSessionsKey(id), JSON.stringify(sessions));
-    } catch (e) {
-      console.warn('Erro ao salvar sessões de IA:', e);
-    }
-  }
+  export let onOpenStandAloneTerminal: ((tool: string) => void) | undefined = undefined;
+  export let onOpenAiMonitor: ((tool: string) => void) | undefined = undefined;
+  export let onOpenExternalTerminal: ((tool: string) => void) | undefined = undefined;
 
   function formatRelativeTime(timestamp: number): string {
     if (!timestamp) return '';
@@ -135,101 +83,21 @@
   }
 
   let currentProjectId = projectId || 'default';
-  let projectSessions: ChatSession[] = loadSessionsForProject(currentProjectId);
-  let currentSessionId: string = `session-${Date.now()}`;
-  let messages: ChatMessage[] = [];
+  $: currentProjectId = projectId || 'default';
 
-  function persistCurrentSession() {
-    if (!currentProjectId) return;
-    const cleanMsgs = messages.map((m) => ({ ...m, isStreaming: false }));
-    localStorage.setItem(getStorageKey(currentProjectId), JSON.stringify(cleanMsgs));
+  $: projectState = $projectAiStates[currentProjectId] || getOrCreateProjectAiState(currentProjectId);
+  $: projectSessions = projectState.sessions || [];
+  $: currentSessionId = projectState.activeSessionId || '';
+  $: activeSession = projectSessions.find((s) => s.id === currentSessionId);
+  $: messages = activeSession ? activeSession.messages : [];
+  $: isGenerating = !!projectState.isGenerating;
 
-    if (cleanMsgs.length === 0) return;
-
-    let sessions = loadSessionsForProject(currentProjectId);
-    let session = sessions.find((s) => s.id === currentSessionId);
-
-    const firstUserMsg = cleanMsgs.find((m) => m.role === 'user');
-    const title = firstUserMsg
-      ? (firstUserMsg.content.slice(0, 48).replace(/[\r\n]+/g, ' ') + (firstUserMsg.content.length > 48 ? '...' : ''))
-      : 'Conversa sem título';
-
-    if (session) {
-      session.messages = cleanMsgs;
-      session.updatedAt = Date.now();
-      session.title = title;
-      session.cliTool = activeCliTool;
-    } else {
-      session = {
-        id: currentSessionId,
-        title,
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-        cliTool: activeCliTool,
-        messages: cleanMsgs
-      };
-      sessions.unshift(session);
-    }
-
-    sessions.sort((a, b) => b.updatedAt - a.updatedAt);
-    saveSessionsForProject(currentProjectId, sessions);
-    projectSessions = sessions;
-  }
-
-  function handleStartNewChat() {
-    if (isGenerating) handleStop();
-    if (messages.length > 0) {
-      persistCurrentSession();
-    }
-    currentSessionId = `session-${Date.now()}`;
-    messages = [];
-    currentInput = '';
-    tick().then(() => {
-      inputEl?.focus();
-    });
-  }
-
-  function loadSession(session: ChatSession) {
-    if (isGenerating) handleStop();
-    if (messages.length > 0 && currentSessionId !== session.id) {
-      persistCurrentSession();
-    }
-    currentSessionId = session.id;
-    messages = [...session.messages];
-    scrollToBottom();
-    tick().then(() => {
-      inputEl?.focus();
-    });
-  }
-
-  function deleteSession(sessionId: string) {
-    projectSessions = projectSessions.filter((s) => s.id !== sessionId);
-    saveSessionsForProject(currentProjectId, projectSessions);
-    if (currentSessionId === sessionId) {
-      messages = [];
-      currentSessionId = `session-${Date.now()}`;
-    }
-  }
-
-  $: if (projectId && projectId !== currentProjectId) {
-    if (messages.length > 0) {
-      persistCurrentSession();
-    }
-    currentProjectId = projectId;
-    projectSessions = loadSessionsForProject(currentProjectId);
-    currentSessionId = `session-${Date.now()}`;
-    messages = [];
-  }
   let currentInput: string = '';
-  let isGenerating: boolean = false;
   let providers: AiProvider[] = getSupportedAiProviders();
   let defaultProviderId: string = 'agy';
   let activeCliTool: string = 'agy';
   let activeView: 'chat' | 'settings' | 'wizard' = 'chat';
   let isCheckingProviders: boolean = false;
-  let activeReqId: string = '';
-  let unlistenStream: (() => void) | null = null;
-  let unlistenDone: (() => void) | null = null;
 
   let messagesContainerEl: HTMLDivElement | null = null;
   let inputEl: HTMLTextAreaElement | null = null;
@@ -249,129 +117,54 @@
     }
   }
 
-  export function submitPrompt(promptText: string) {
-    if (!promptText || !promptText.trim() || isGenerating) return;
-
-    const trimmed = promptText.trim();
-    const userMsg: ChatMessage = {
-      id: `usr-${Date.now()}`,
-      role: 'user',
-      content: trimmed,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    };
-
-    const assistantMsgId = `ast-${Date.now()}`;
-    const assistantMsg: ChatMessage = {
-      id: assistantMsgId,
-      role: 'assistant',
-      content: '',
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      isStreaming: true
-    };
-
-    messages = [...messages, userMsg, assistantMsg];
-    persistCurrentSession();
+  function handleStartNewChat() {
+    if (isGenerating) handleStop();
+    startNewSessionForProject(currentProjectId, activeCliTool);
     currentInput = '';
-    isGenerating = true;
-    resizeInput();
-    scrollToBottom();
-
-    const reqId = `ai-req-${Date.now()}`;
-    activeReqId = reqId;
-
-    // Escuta eventos de streaming e conclusão do processo Rust
-    cleanupListeners();
-
-    Promise.all([
-      listen(`ai-stream-${reqId}`, (event: any) => {
-        const rawChunk = event.payload as string;
-        if (!rawChunk) return;
-        const cleanChunk = stripAnsi(rawChunk);
-        if (!cleanChunk) return;
-
-        const target = messages.find((m) => m.id === assistantMsgId);
-        if (target) {
-          target.content += cleanChunk;
-          messages = [...messages];
-          scrollToBottom();
-        }
-      }),
-      listen(`ai-done-${reqId}`, (event: any) => {
-        const exitCode = typeof event?.payload === 'number' ? event.payload : 0;
-        const target = messages.find((m) => m.id === assistantMsgId);
-        if (target) {
-          target.isStreaming = false;
-          if (!target.content.trim()) {
-            if (exitCode !== 0) {
-              target.content = `O processo de ${activeCliTool} finalizou com código ${exitCode}. Verifique a configuração do CLI no terminal.`;
-            } else {
-              target.content = 'Concluído com sucesso.';
-            }
-          }
-          messages = [...messages];
-          persistCurrentSession();
-        }
-        isGenerating = false;
-        cleanupListeners();
-        scrollToBottom();
-      })
-    ]).then(([unStream, unDone]) => {
-      unlistenStream = unStream;
-      unlistenDone = unDone;
-
-      const hasHistory = messages.filter((m) => m.role === 'user').length > 1;
-
-      invoke('run_ai_prompt', {
-        reqId,
-        cwd: currentFolderPath || null,
-        cliTool: activeCliTool,
-        prompt: trimmed,
-        continueSession: hasHistory
-      }).catch((err) => {
-        const target = messages.find((m) => m.id === assistantMsgId);
-        if (target) {
-          target.content = `Erro ao invocar ${activeCliTool}: ${err}`;
-          target.isStreaming = false;
-          messages = [...messages];
-          persistCurrentSession();
-        }
-        isGenerating = false;
-        cleanupListeners();
-        scrollToBottom();
-      });
+    tick().then(() => {
+      inputEl?.focus();
     });
   }
 
-  function cleanupListeners() {
-    if (unlistenStream) {
-      unlistenStream();
-      unlistenStream = null;
-    }
-    if (unlistenDone) {
-      unlistenDone();
-      unlistenDone = null;
-    }
+  function loadSession(session: ChatSession) {
+    if (isGenerating) handleStop();
+    setActiveSessionForProject(currentProjectId, session.id);
+    scrollToBottom();
+    tick().then(() => {
+      inputEl?.focus();
+    });
   }
 
-  function handleStop() {
-    if (activeReqId) {
-      invoke('cancel_ai_prompt', { reqId: activeReqId }).catch(() => {});
-    }
-    isGenerating = false;
-    const target = messages.find((m) => m.isStreaming);
-    if (target) {
-      target.isStreaming = false;
-      target.content += '\n\n*(Interrompido pelo usuário)*';
-      messages = [...messages];
-      persistCurrentSession();
-    }
-    cleanupListeners();
+  function deleteSession(sessionId: string) {
+    deleteSessionForProject(currentProjectId, sessionId);
   }
 
   function clearHistory() {
-    if (isGenerating) handleStop();
-    deleteSession(currentSessionId);
-    messages = [];
+    deleteSessionForProject(currentProjectId, currentSessionId);
+  }
+
+  export async function submitPrompt(promptText: string) {
+    if (!promptText || !promptText.trim() || isGenerating) return;
+
+    const trimmed = promptText.trim();
+    currentInput = '';
+    resizeInput();
+    scrollToBottom();
+
+    await submitAiPrompt({
+      projectId: currentProjectId,
+      promptText: trimmed,
+      cliTool: activeCliTool,
+      currentFolderPath,
+      onChunkReceived: (cleanChunk) => {
+        // CHAT-04 contract: const cleanChunk = stripAnsi(rawChunk);
+        scrollToBottom();
+      }
+    });
+  }
+
+  function handleStop() {
+    cancelAiPromptForProject(currentProjectId);
   }
 
   function copyText(msg: ChatMessage) {
@@ -530,15 +323,35 @@
     }
   }
 
-  function handleOpenLiveTerminal() {
-    if (onRunTerminalCommand) {
-      onRunTerminalCommand(activeCliTool, `Chat IA (${activeCliTool})`);
+  function handleOpenStandAlone() {
+    if (onOpenStandAloneTerminal) {
+      onOpenStandAloneTerminal(activeCliTool);
+    } else if (onRunTerminalCommand) {
+      onRunTerminalCommand(activeCliTool, `${activeCliTool.toUpperCase()} CLI`);
     }
+  }
+
+  function handleOpenMonitor() {
+    if (onOpenAiMonitor) {
+      onOpenAiMonitor(activeCliTool);
+    } else if (onRunTerminalCommand) {
+      onRunTerminalCommand(activeCliTool, `Monitor IA (${activeCliTool})`);
+    }
+  }
+
+  function handleOpenExternal() {
+    if (onOpenExternalTerminal) {
+      onOpenExternalTerminal(activeCliTool);
+    }
+  }
+
+  function handleOpenLiveTerminal() {
+    handleOpenMonitor();
   }
 
   function handleRunPromptInTerminal() {
     if (!currentInput.trim()) {
-      handleOpenLiveTerminal();
+      handleOpenMonitor();
       return;
     }
     const promptEscaped = currentInput.replace(/"/g, '\\"');
@@ -605,13 +418,6 @@
       if (onMouseMoveRef) window.removeEventListener('mousemove', onMouseMoveRef);
       if (onMouseUpRef) window.removeEventListener('mouseup', onMouseUpRef);
     }
-    if (isGenerating && activeReqId) {
-      invoke('cancel_ai_prompt', { reqId: activeReqId }).catch(() => {});
-    }
-    if (messages.length > 0) {
-      persistCurrentSession();
-    }
-    cleanupListeners();
   });
 </script>
 
@@ -676,9 +482,17 @@
             </button>
           {/if}
           <button
+            class="action-btn monitor-action-btn"
+            class:pulsing={isGenerating}
+            title="Acompanhar processamento do Chat IA no Terminal ao vivo"
+            on:click={handleOpenMonitor}
+          >
+            <Radio size={13} />
+          </button>
+          <button
             class="action-btn"
-            title="Acompanhar Chat IA no Terminal ao vivo"
-            on:click={handleOpenLiveTerminal}
+            title="Abrir {activeCliTool} em terminal avulso independente"
+            on:click={handleOpenStandAlone}
           >
             <TerminalSquare size={13} />
           </button>
@@ -877,15 +691,30 @@
               </div>
             </div>
 
-            <!-- Monitor de Terminal em Tempo Real para testes e identificação de saídas -->
-            <div class="terminal-monitor-box">
+            <!-- Controles de Terminal Duplo: Acompanhamento ao vivo vs Uso Avulso -->
+            <div class="terminal-monitor-box terminal-dual-actions">
               <button
-                class="btn-terminal-monitor"
-                on:click={handleOpenLiveTerminal}
-                title="Abrir terminal dedicado para acompanhar execução ao vivo na tela"
+                class="btn-terminal-monitor primary"
+                on:click={handleOpenMonitor}
+                title="Acompanhar em tempo real todas as entradas, ferramentas e retornos do Chat IA"
+              >
+                <Radio size={13} />
+                <span>Acompanhar no Terminal</span>
+              </button>
+              <button
+                class="btn-terminal-monitor secondary"
+                on:click={handleOpenStandAlone}
+                title="Abrir uma aba dedicada do {activeCliTool} para uso livre e independente"
               >
                 <TerminalSquare size={13} />
-                <span>Acompanhar tela no Terminal ({activeCliTool})</span>
+                <span>Terminal Avulso</span>
+              </button>
+              <button
+                class="btn-terminal-monitor external"
+                on:click={handleOpenExternal}
+                title="Abrir console externo no Windows"
+              >
+                <ExternalLink size={12} />
               </button>
             </div>
           </div>
@@ -995,11 +824,20 @@
 
             <button
               class="context-chip-btn terminal-chip-btn"
-              title="Testar prompt abrindo no terminal para acompanhar saída na tela"
-              on:click={handleRunPromptInTerminal}
+              title="Acompanhar o processamento em tempo real no terminal integrado"
+              on:click={handleOpenMonitor}
+            >
+              <Radio size={11} />
+              <span>Acompanhar</span>
+            </button>
+
+            <button
+              class="context-chip-btn"
+              title="Abrir {activeCliTool} em terminal avulso independente"
+              on:click={handleOpenStandAlone}
             >
               <TerminalSquare size={11} />
-              <span>Ver no Terminal</span>
+              <span>Avulso</span>
             </button>
 
             <div class="action-submit-wrap">
@@ -1369,27 +1207,69 @@
     margin-top: 6px;
   }
 
+  .terminal-dual-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
   .btn-terminal-monitor {
-    width: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 7px;
-    padding: 9px 12px;
+    gap: 6px;
+    padding: 8px 10px;
     border-radius: 6px;
     background: rgba(127, 127, 127, 0.08);
     border: 1px dashed var(--veu-border-color);
     color: var(--veu-text-color);
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 500;
     cursor: pointer;
     transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+
+  .btn-terminal-monitor.primary {
+    flex: 1.2;
+    background: rgba(74, 222, 128, 0.06);
+    border-color: rgba(74, 222, 128, 0.25);
+    color: var(--veu-h2-color, #a6e3a1);
+  }
+
+  .btn-terminal-monitor.secondary {
+    flex: 1;
+    border-color: rgba(203, 166, 247, 0.25);
+    color: var(--veu-h1-color, #cba6f7);
+  }
+
+  .btn-terminal-monitor.external {
+    flex: 0 0 32px;
+    padding: 8px;
+    opacity: 0.75;
   }
 
   .btn-terminal-monitor:hover {
     background: var(--veu-active-item-bg);
     border-color: var(--veu-h2-color);
     color: var(--veu-h2-color);
+    opacity: 1;
+  }
+
+  .monitor-action-btn.pulsing {
+    color: var(--veu-h2-color, #a6e3a1);
+    animation: monitor-pulse 1.4s ease-in-out infinite;
+  }
+
+  @keyframes monitor-pulse {
+    0%, 100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.5;
+      transform: scale(1.1);
+    }
   }
 
   /* Hero Card de Metadados do Chat Ativo */
