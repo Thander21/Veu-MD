@@ -57,7 +57,7 @@ graph TD
 **Gate**: `npm test`
 **Done When**: O store mantém continuidade em provedores que não possuem persistência nativa por flag de sessão através da anexação do histórico dos turnos recentes no prompt (AIFIX-02).
 
-### T04: [ ] Chips de Ação Rápida Editorial no Empty State
+### T04: [x] Chips de Ação Rápida Editorial no Empty State
 **Where**: `src/lib/components/AiAssistantPanel.svelte`
 **Depends on**: T03
 **Tests**: `npm run check`

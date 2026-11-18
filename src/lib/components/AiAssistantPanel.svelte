@@ -231,6 +231,50 @@
     }
   }
 
+  const QUICK_ACTIONS = [
+    {
+      id: 'review',
+      label: 'Revisar clareza e estilo',
+      icon: CheckCheck,
+      prompt: 'Por favor, revise a clareza, coesão, gramática e elegância do texto a seguir, preservando o tom do autor e destacando melhorias pontuais:'
+    },
+    {
+      id: 'summary',
+      label: 'Resumo em 3 tópicos',
+      icon: FileText,
+      prompt: 'Elabore um resumo executivo direto e claro em exatamente 3 tópicos principais sobre o conteúdo a seguir:'
+    },
+    {
+      id: 'structure',
+      label: 'Estruturar novos tópicos',
+      icon: Compass,
+      prompt: 'Analise o conteúdo a seguir e estruture uma proposta com novos tópicos e subtópicos para aprofundar e enriquecer o documento:'
+    },
+    {
+      id: 'intro',
+      label: 'Introdução envolvente',
+      icon: Sparkles,
+      prompt: 'Escreva uma introdução cativante e envolvente para este texto, contextualizando a importância do tema para o leitor:'
+    }
+  ];
+
+  function handleQuickAction(action: typeof QUICK_ACTIONS[0]) {
+    const sel = getEditorSelection ? getEditorSelection() : '';
+    const doc = getActiveDocContent ? getActiveDocContent() : '';
+    const contextText = sel.trim() || doc.trim();
+
+    let payload = action.prompt;
+    if (contextText) {
+      const label = sel.trim() ? 'Trecho selecionado:' : `Documento (${activeDocTitle || 'ativo'}):`;
+      payload += `\n\n${label}\n\`\`\`markdown\n${contextText}\n\`\`\``;
+    }
+    currentInput = payload;
+    tick().then(() => {
+      resizeInput();
+      inputEl?.focus();
+    });
+  }
+
   let previewText: string = '';
   let previewType: 'selection' | 'document' | 'none' = 'none';
 
@@ -566,6 +610,26 @@
               <Plus size={15} />
               <span>Iniciar Novo Chat</span>
             </button>
+
+            <!-- Chips de Ações Rápidas Editoriais -->
+            <div class="editorial-quick-actions">
+              <div class="quick-actions-header">
+                <Sparkles size={13} class="sparkle-icon" />
+                <span>Ações Rápidas Editoriais</span>
+              </div>
+              <div class="quick-actions-grid">
+                {#each QUICK_ACTIONS as action (action.id)}
+                  <button
+                    class="quick-action-chip"
+                    title="Aplicar no documento ou trecho ativo"
+                    on:click={() => handleQuickAction(action)}
+                  >
+                    <svelte:component this={action.icon} size={13} class="chip-icon" />
+                    <span class="chip-label">{action.label}</span>
+                  </button>
+                {/each}
+              </div>
+            </div>
 
             <!-- Seção de Últimas Conversas Salvas do Projeto -->
             {#if projectSessions.length > 0}
@@ -1080,6 +1144,66 @@
 
   .new-chat-hero-btn:active {
     transform: translateY(0);
+  }
+
+  .editorial-quick-actions {
+    width: 100%;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 14px;
+    background: var(--veu-active-item-bg);
+    border: 1px solid var(--veu-border-color);
+    border-radius: 8px;
+    padding: 10px 12px;
+    text-align: left;
+  }
+
+  .quick-actions-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--veu-h1-color, #cba6f7);
+  }
+
+  .quick-actions-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .quick-action-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: var(--veu-bg-base, #181825);
+    border: 1px solid var(--veu-border-color, rgba(255, 255, 255, 0.06));
+    color: var(--veu-text-color, #cdd6f4);
+    font-size: 11.5px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .quick-action-chip:hover {
+    background: var(--veu-bg-sidebar-hover, rgba(203, 166, 247, 0.12));
+    border-color: var(--veu-h1-color, #cba6f7);
+    color: #fff;
+    transform: translateY(-1px);
+  }
+
+  .chip-label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .recent-sessions-box {
