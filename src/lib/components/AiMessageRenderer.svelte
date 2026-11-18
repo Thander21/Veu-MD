@@ -1,5 +1,17 @@
 <script lang="ts">
-  import { ChevronDown, ChevronRight, Copy, Check, CornerDownLeft, Sparkles, FileCode2 } from 'lucide-svelte';
+  import {
+    ChevronDown,
+    ChevronRight,
+    Copy,
+    Check,
+    CornerDownLeft,
+    Sparkles,
+    FileCode2,
+    Eye,
+    Code2
+  } from 'lucide-svelte';
+  import katex from 'katex';
+  import mermaid from 'mermaid';
 
   export let content: string = '';
   export let isStreaming: boolean = false;
@@ -23,9 +35,58 @@
   let copiedBlockId: string | null = null;
   let insertedBlockId: string | null = null;
 
+  // Estado e renderização de diagramas Mermaid
+  let mermaidInitialized = false;
+  let mermaidSvgs: Record<string, string> = {};
+  let mermaidViewModes: Record<string, 'graph' | 'code'> = {};
+
+  function initMermaid() {
+    if (!mermaidInitialized) {
+      try {
+        mermaid.initialize({
+          startOnLoad: false,
+          theme: 'dark',
+          securityLevel: 'strict',
+          fontFamily: 'Roboto, ui-sans-serif, system-ui, sans-serif'
+        });
+        mermaidInitialized = true;
+      } catch (e) {
+        console.warn('Falha ao inicializar mermaid no Chat IA:', e);
+      }
+    }
+  }
+
+  async function renderMermaid(id: string, code: string) {
+    initMermaid();
+    try {
+      const cleanId = `mermaid-${id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+      const { svg } = await mermaid.render(cleanId, code);
+      mermaidSvgs[id] = svg;
+      mermaidSvgs = { ...mermaidSvgs };
+    } catch {
+      mermaidSvgs[id] = `<div class="mermaid-err">Diagrama Mermaid com erro de sintaxe</div>`;
+      mermaidSvgs = { ...mermaidSvgs };
+    }
+  }
+
+  function toggleMermaidView(id: string) {
+    mermaidViewModes[id] = mermaidViewModes[id] === 'code' ? 'graph' : 'code';
+    mermaidViewModes = { ...mermaidViewModes };
+  }
+
   // Extração de blocos <thinking>...</thinking>
   $: thinkingData = extractThinking(content);
   $: parsedBlocks = parseContentBlocks(thinkingData.cleanText);
+
+  $: {
+    if (parsedBlocks && parsedBlocks.length > 0) {
+      for (const b of parsedBlocks) {
+        if (b.type === 'code' && b.lang === 'mermaid' && !mermaidSvgs[b.id]) {
+          renderMermaid(b.id, b.code);
+        }
+      }
+    }
+  }
 
   interface ThinkingExtract {
     hasThinking: boolean;
@@ -96,6 +157,26 @@
 
     // Tachado ~~strike~~
     out = out.replace(/~~([^~]+)~~/g, '<del>$1</del>');
+
+    // Fórmulas matemáticas de bloco $$...$$
+    out = out.replace(/\$\$([^\$]+)\$\$/g, (_match, formula) => {
+      try {
+        const decoded = formula.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+        return `<div class="ai-math-block">${katex.renderToString(decoded, { displayMode: true, throwOnError: false })}</div>`;
+      } catch {
+        return `<pre class="ai-math-block">$$${formula}$$</pre>`;
+      }
+    });
+
+    // Fórmulas matemáticas inline $...$
+    out = out.replace(/\$([^\$\n]+)\$/g, (_match, formula) => {
+      try {
+        const decoded = formula.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+        return katex.renderToString(decoded, { displayMode: false, throwOnError: false });
+      } catch {
+        return `<code>$${formula}$</code>`;
+      }
+    });
 
     // Links [title](url)
     out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" class="ai-md-link">$1</a>');
@@ -308,6 +389,20 @@
               <span>{block.lang}</span>
             </div>
             <div class="code-card-actions">
+              {#if block.lang === 'mermaid'}
+                <button
+                  class="code-btn"
+                  on:click={() => toggleMermaidView(block.id)}
+                  title="Alternar entre visualização gráfica e código-fonte"
+                >
+                  {#if mermaidViewModes[block.id] === 'code'}
+                    <Eye size={11} /> <span>Gráfico</span>
+                  {:else}
+                    <Code2 size={11} /> <span>Código</span>
+                  {/if}
+                </button>
+              {/if}
+
               <button
                 class="code-btn"
                 class:active={copiedBlockId === block.id}
@@ -337,7 +432,17 @@
               {/if}
             </div>
           </div>
-          <pre class="code-pre"><code>{block.code}</code></pre>
+          {#if block.lang === 'mermaid' && mermaidViewModes[block.id] !== 'code'}
+            <div class="ai-mermaid-render">
+              {#if mermaidSvgs[block.id]}
+                {@html mermaidSvgs[block.id]}
+              {:else}
+                <div class="ai-mermaid-loading">Renderizando diagrama Mermaid...</div>
+              {/if}
+            </div>
+          {:else}
+            <pre class="code-pre"><code>{block.code}</code></pre>
+          {/if}
         </div>
       {/if}
     {/each}
@@ -606,6 +711,37 @@
   .code-pre code {
     font-family: inherit;
     font-size: inherit;
+  }
+
+  .ai-mermaid-render {
+    padding: 12px;
+    background: #0e0b16;
+    overflow-x: auto;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    border-radius: 0 0 6px 6px;
+  }
+
+  .ai-mermaid-render :global(svg) {
+    max-width: 100%;
+    height: auto;
+  }
+
+  .ai-mermaid-loading {
+    font-size: 11px;
+    color: var(--veu-h3-color, #89b4fa);
+    font-style: italic;
+    padding: 8px;
+  }
+
+  .text-block :global(.ai-math-block) {
+    margin: 8px 0;
+    padding: 6px 10px;
+    background: rgba(203, 166, 247, 0.05);
+    border-radius: 6px;
+    overflow-x: auto;
+    text-align: center;
   }
 
   /* Cursor Pulsante de Streaming */

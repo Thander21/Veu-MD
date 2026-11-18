@@ -64,7 +64,7 @@ graph TD
 **Gate**: `npm run check`
 **Done When**: A tela inicial vazia exibe 4 chips de 1-clique focados na escrita (*Revisar clareza e estilo*, *Resumo em 3 tópicos*, *Estruturar novos tópicos*, *Introdução envolvente*) com auto-anexo contextual do documento ou seleção (AIFIX-03).
 
-### T05: [ ] Renderização Gráfica de Mermaid e KaTeX no Chat
+### T05: [x] Renderização Gráfica de Mermaid e KaTeX no Chat
 **Where**: `src/lib/components/AiMessageRenderer.svelte`
 **Depends on**: T04
 **Tests**: `npm run check`
