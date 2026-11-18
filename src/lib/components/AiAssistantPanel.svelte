@@ -780,13 +780,15 @@
                         <button
                           class="msg-btn"
                           class:btn-active={msg.inserted}
-                          title="Inserir no editor Markdown"
+                          title={getEditorSelection?.() ? 'Substituir trecho selecionado no editor' : 'Inserir no editor Markdown'}
                           on:click={() => insertToEditor(msg)}
                         >
                           {#if msg.inserted}
                             <Check size={11} /> Inserido
+                          {:else if getEditorSelection?.()}
+                            <CornerDownLeft size={11} /> Substituir Seleção
                           {:else}
-                            <CornerDownLeft size={11} /> No Editor
+                            <CornerDownLeft size={11} /> Inserir no Editor
                           {/if}
                         </button>
                       {/if}

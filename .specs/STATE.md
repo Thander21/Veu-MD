@@ -332,21 +332,15 @@
 
 ## Handoff
 
-- **Feature**: ai-assistant-native-chat / .specs/features/ai-assistant-native-chat/
-- **Phase / Task**: Phase 4: Verification / Complete
+- **Feature**: ai-chat-ux-and-robustness / .specs/features/ai-chat-ux-and-robustness/
+- **Phase / Task**: Phase 1: Specify / Spec Review
 - **Completed**:
-  - AD-035 (CodeMirror 6 Formatted Viewer para JSON, HTML, TS/JS, CSS)
-  - AD-036 (Typewriter Scrolling & Focus Mode por Parágrafo)
-  - AD-037 (Fórmulas Matemáticas LaTeX / KaTeX $math$ e $$math$$)
-  - AD-038 (Diagramas Mermaid Inline com renderização SVG e alternância código/gráfico)
-  - AD-039 (Resiliência de Cold Start no xterm com WebGL, Canvas, WebLinks e medição segura de layout)
-  - AD-040 (Experiência Nativa de Chat IA com Hero Card, Sanitização ANSI, Blocos de Código e Thinking)
-  - ai-assistant-native-chat 100% formalizada, testada e verificada
-  - 21 suítes de testes automatizados 100% verdes (7.24s)
-  - Todas as 26 especificações do repositório concluídas com portões determinísticos
-- **In-progress**: Concluído com sucesso
-- **Next step**: Apresentar resumo final e melhorias ao usuário
+  - AD-035 a AD-040 (Refinamentos anteriores 100% verificados e consolidados)
+  - Especificação formal `ai-chat-ux-and-robustness` criada cobrindo os 6 itens de refinamento do Chat IA
+  - Validação determinística via `validate_spec.py` aprovada com 0 erros e 0 advertências
+- **In-progress**: Apresentação da spec dos 6 itens para aprovação do usuário
+- **Next step**: Obter aprovação do usuário e avançar para tarefas/execução
 - **Blockers**: none
-- **Uncommitted files**: none
+- **Uncommitted files**: .specs/features/ai-chat-ux-and-robustness/spec.md
 - **Branch**: master
 

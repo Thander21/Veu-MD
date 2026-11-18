@@ -26,7 +26,8 @@
   import { scanBacklinksForFile, type BacklinkItem } from './lib/utils/backlinkScanner';
   import { extractFrontmatter, attachFrontmatter } from './lib/utils/frontmatter';
   import { estimateTokens, collectTextFilePaths, buildContextPayload } from './lib/utils/aiContext';
-  import { serializeDocToHtml, copyFormattedHtml, setActiveDocumentDir } from './lib/editor/proseMirrorSetup';
+  import { serializeDocToHtml, copyFormattedHtml, setActiveDocumentDir, veuMarkdownParser } from './lib/editor/proseMirrorSetup';
+  import { Slice } from 'prosemirror-model';
   import { initTheme, setTheme, getTheme, subscribeTheme } from './lib/theme/themeStore';
   import { fsService } from './lib/services/fsService';
   import { cloudSyncService, type SyncStatus } from './lib/services/cloudSyncService';
@@ -1171,16 +1172,43 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     terminalOpen = true;
   }
 
-  function handleInsertTerminalText(text: string) {
+  function handleInsertContentToEditor(text: string, isRichMarkdown: boolean = true) {
     if (!text) return;
-    if (activeEditorView) {
-      const { state, dispatch } = activeEditorView;
-      const { from, to } = state.selection;
-      dispatch(state.tr.replaceWith(from, to, state.schema.text(text)));
-      activeEditorView.focus();
-      statusNotification = 'Texto inserido no documento.';
-      setTimeout(() => (statusNotification = ''), 3000);
+    if (!activeTab || !activeEditorView) {
+      statusNotification = 'Nenhum documento aberto no editor para inserir o texto.';
+      setTimeout(() => (statusNotification = ''), 4000);
+      return;
     }
+    const { state, dispatch } = activeEditorView;
+    if (isRichMarkdown) {
+      try {
+        const parsedDoc = veuMarkdownParser.parse(text);
+        if (parsedDoc && parsedDoc.content.size > 0) {
+          const slice = new Slice(parsedDoc.content, 0, 0);
+          dispatch(state.tr.replaceSelection(slice).scrollIntoView());
+        } else {
+          const { from, to } = state.selection;
+          dispatch(state.tr.replaceWith(from, to, state.schema.text(text)).scrollIntoView());
+        }
+      } catch {
+        const { from, to } = state.selection;
+        dispatch(state.tr.replaceWith(from, to, state.schema.text(text)).scrollIntoView());
+      }
+    } else {
+      const { from, to } = state.selection;
+      dispatch(state.tr.replaceWith(from, to, state.schema.text(text)).scrollIntoView());
+    }
+    activeEditorView.focus();
+    statusNotification = 'Conteúdo inserido com formatação no documento.';
+    setTimeout(() => (statusNotification = ''), 3000);
+  }
+
+  function handleInsertTerminalText(text: string) {
+    handleInsertContentToEditor(text, false);
+  }
+
+  function handleInsertAiContent(text: string) {
+    handleInsertContentToEditor(text, true);
   }
 
   function getEditorSelectedText(): string {
@@ -1619,7 +1647,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         activeDocTitle={activeTab?.title || ''}
         activeDocStats={stats}
         getActiveDocContent={() => activeTab?.content || ''}
-        onInsertText={handleInsertTerminalText}
+        onInsertText={handleInsertAiContent}
         onRunTerminalCommand={handleRunTerminalCommand}
         onOpenStandAloneTerminal={handleOpenStandAloneTerminal}
         onOpenAiMonitor={handleOpenAiMonitor}
