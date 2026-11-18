@@ -54,11 +54,11 @@ pub fn run_ai_prompt(
     let is_windows_script = cfg!(windows)
         && tool_path
             .extension()
-            .map_or(false, |ext| ext.eq_ignore_ascii_case("cmd") || ext.eq_ignore_ascii_case("bat"));
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("cmd") || ext.eq_ignore_ascii_case("bat"));
 
     let mut cmd = if is_windows_script {
         let mut c = std::process::Command::new("cmd.exe");
-        c.arg("/C").arg(&tool_path);
+        c.arg("/D").arg("/C").arg(&tool_path);
         c
     } else {
         std::process::Command::new(&tool_path)
@@ -82,8 +82,10 @@ pub fn run_ai_prompt(
             cmd.arg("-c");
         }
         cmd.arg("-p").arg(&prompt);
-    } else if raw_tool.eq_ignore_ascii_case("claude") || raw_tool.eq_ignore_ascii_case("muse") {
+    } else if raw_tool.eq_ignore_ascii_case("claude") || raw_tool.eq_ignore_ascii_case("gemini") {
         cmd.arg("-p").arg(&prompt);
+    } else if raw_tool.eq_ignore_ascii_case("muse") {
+        cmd.arg("exec").arg(&prompt);
     } else {
         cmd.arg(&prompt);
     }

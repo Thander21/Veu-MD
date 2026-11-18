@@ -545,7 +545,9 @@
     const cmdToRun =
       activeCliTool === 'agy'
         ? `agy --dangerously-skip-permissions -p "${promptEscaped}"`
-        : `${activeCliTool} -p "${promptEscaped}"`;
+        : activeCliTool === 'muse'
+          ? `muse exec "${promptEscaped}"`
+          : `${activeCliTool} -p "${promptEscaped}"`;
     if (onRunTerminalCommand) {
       onRunTerminalCommand(cmdToRun, `Chat IA (${activeCliTool})`);
     }

@@ -2,8 +2,8 @@
   import { onMount, onDestroy } from 'svelte';
   import { EditorView, lineNumbers, highlightActiveLineGutter } from '@codemirror/view';
   import { EditorState } from '@codemirror/state';
-  import { defaultHighlightStyle, syntaxHighlighting, foldGutter } from '@codemirror/language';
-  import { oneDark } from '@codemirror/theme-one-dark';
+  import { syntaxHighlighting, foldGutter } from '@codemirror/language';
+  import { oneDark, oneDarkHighlightStyle } from '@codemirror/theme-one-dark';
   import { json } from '@codemirror/lang-json';
   import { javascript } from '@codemirror/lang-javascript';
   import { html } from '@codemirror/lang-html';
@@ -92,8 +92,8 @@
       height: '100%',
       fontSize: '13.5px',
       fontFamily: "ui-monospace, 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace",
-      backgroundColor: 'var(--veu-bg-primary, #11111b)',
-      color: 'var(--veu-text-color, #cdd6f4)'
+      backgroundColor: 'var(--veu-bg-editor, #1e1e2e) !important',
+      color: 'var(--veu-text-color, #cdd6f4) !important'
     },
     '.cm-scroller': {
       overflow: 'auto',
@@ -102,13 +102,17 @@
     },
     '.cm-content': {
       padding: '16px 0',
-      caretColor: 'var(--veu-h1-color, #cba6f7)'
+      caretColor: 'var(--veu-h1-color, #cba6f7)',
+      color: 'var(--veu-text-color, #cdd6f4) !important'
+    },
+    '.cm-line': {
+      color: 'var(--veu-text-color, #cdd6f4) !important'
     },
     '.cm-gutters': {
-      backgroundColor: 'var(--veu-bg-secondary, #181825)',
+      backgroundColor: 'var(--veu-bg-sidebar, #181825)',
       color: 'var(--veu-text-muted, #6c7086)',
       borderRight: '1px solid var(--veu-border-color, rgba(255, 255, 255, 0.08))',
-      paddingRight: '4px'
+      paddingRight: '6px'
     },
     '.cm-activeLineGutter': {
       backgroundColor: 'rgba(203, 166, 247, 0.12)',
@@ -139,7 +143,7 @@
         foldGutter(),
         veuCodeTheme,
         oneDark,
-        syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+        syntaxHighlighting(oneDarkHighlightStyle, { fallback: true }),
         langExt,
         EditorState.readOnly.of(true),
         EditorView.editable.of(false),
@@ -368,9 +372,82 @@
     height: calc(100% - 38px);
     width: 100%;
     overflow: hidden;
+    position: relative;
   }
 
   :global(.codemirror-mount-area .cm-editor) {
     height: 100% !important;
+    width: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    background-color: var(--veu-bg-editor, #1e1e2e) !important;
+    color: var(--veu-text-color, #cdd6f4) !important;
+    font-family: ui-monospace, 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace !important;
+    font-size: 13.5px !important;
+  }
+
+  :global(.codemirror-mount-area .cm-scroller) {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: flex-start !important;
+    height: 100% !important;
+    width: 100% !important;
+    overflow: auto !important;
+    font-family: inherit !important;
+    line-height: 1.6 !important;
+    position: relative !important;
+  }
+
+  :global(.codemirror-mount-area .cm-gutters) {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-shrink: 0 !important;
+    min-height: 100% !important;
+    background-color: var(--veu-bg-sidebar, #181825) !important;
+    color: var(--veu-text-muted, #6c7086) !important;
+    border-right: 1px solid var(--veu-border-color, rgba(255, 255, 255, 0.08)) !important;
+    padding-right: 4px !important;
+    position: sticky !important;
+    left: 0 !important;
+    z-index: 20 !important;
+    user-select: none !important;
+  }
+
+  :global(.codemirror-mount-area .cm-gutter) {
+    display: flex !important;
+    flex-direction: column !important;
+    flex-shrink: 0 !important;
+    min-height: 100% !important;
+  }
+
+  :global(.codemirror-mount-area .cm-gutterElement) {
+    padding: 0 5px !important;
+    text-align: right !important;
+    box-sizing: border-box !important;
+  }
+
+  :global(.codemirror-mount-area .cm-content) {
+    display: block !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    padding: 12px 14px !important;
+    color: var(--veu-text-color, #cdd6f4) !important;
+    caret-color: var(--veu-h1-color, #cba6f7) !important;
+    outline: none !important;
+    white-space: pre-wrap !important;
+    word-break: break-word !important;
+  }
+
+  :global(.codemirror-mount-area .cm-line) {
+    display: block !important;
+    box-sizing: border-box !important;
+    color: var(--veu-text-color, #cdd6f4) !important;
+    padding: 0 !important;
+    min-height: 1.6em !important;
+  }
+
+  :global(.codemirror-mount-area .cm-line *) {
+    font-family: inherit;
   }
 </style>

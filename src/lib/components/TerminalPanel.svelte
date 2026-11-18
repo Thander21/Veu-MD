@@ -73,6 +73,25 @@
     projectActiveTermId[effectiveProjectId] || currentTabs[0]?.id || "";
 
   let terminalContainers: Record<string, HTMLDivElement> = {};
+
+  function registerContainer(node: HTMLDivElement, termId: string) {
+    terminalContainers[termId] = node;
+    terminalContainers = { ...terminalContainers };
+    return {
+      update(newId: string) {
+        if (newId !== termId) {
+          delete terminalContainers[termId];
+          termId = newId;
+          terminalContainers[termId] = node;
+          terminalContainers = { ...terminalContainers };
+        }
+      },
+      destroy() {
+        delete terminalContainers[termId];
+        terminalContainers = { ...terminalContainers };
+      },
+    };
+  }
   let terminalContentEl: HTMLDivElement | null = null;
   let resizeObserver: ResizeObserver | null = null;
   let unsubscribeTheme: (() => void) | null = null;
@@ -100,7 +119,11 @@
     } else {
       let tab = getActiveTab();
       if (!tab) {
-        await createTerminalSession("powershell.exe", currentFolderPath, customTitle);
+        await createTerminalSession(
+          "powershell.exe",
+          currentFolderPath,
+          customTitle,
+        );
         tab = getActiveTab();
       } else if (customTitle && tab.title !== customTitle) {
         tab.title = customTitle;
@@ -313,11 +336,13 @@
     const newTab: TermTab = {
       id,
       projectId: pId,
-      title: customTitle || (shell.includes("powershell")
-        ? "PowerShell"
-        : shell.includes("cmd")
-          ? "CMD"
-          : "Bash"),
+      title:
+        customTitle ||
+        (shell.includes("powershell")
+          ? "PowerShell"
+          : shell.includes("cmd")
+            ? "CMD"
+            : "Bash"),
       shell,
     };
 
@@ -326,16 +351,29 @@
     projectActiveTermId = { ...projectActiveTermId };
 
     await tick();
-    let container = terminalContainers[id];
+    let container: HTMLDivElement | null | undefined = terminalContainers[id];
     let retries = 0;
     while ((!container || container.clientWidth === 0 || container.clientHeight === 0) && retries < 40) {
       await new Promise((r) => setTimeout(r, 25));
       container = terminalContainers[id];
+      if (!container && terminalContentEl) {
+        const found = terminalContentEl.querySelector(`[data-term-id="${id}"]`) as HTMLDivElement | null;
+        if (found) {
+          container = found;
+          terminalContainers[id] = found;
+        }
+      }
       retries++;
     }
+    if (!container && terminalContentEl) {
+      const found = terminalContentEl.querySelector(`[data-term-id="${id}"]`) as HTMLDivElement | null;
+      if (found) {
+        container = found;
+        terminalContainers[id] = found;
+      }
+    }
     if (!container) {
-      // Remove a tab inacabada de allTabs para evitar aba zumbi bloqueando inicializações
-      allTabs = allTabs.filter((t) => t.id !== id);
+      console.warn(`[Terminal] Container DOM não localizado para ${id}`);
       return;
     }
 
@@ -358,8 +396,8 @@
       overviewRulerWidth: 0,
       windowsPty: {
         backend: 'conpty',
-        buildNumber: 22000
-      }
+        buildNumber: 22000,
+      },
     });
 
     // Módulo oficial Unicode 11 para cálculo preciso de largura de caracteres, emojis e símbolos em CLIs (muse, agy)
@@ -367,17 +405,17 @@
     try {
       unicode11 = new Unicode11Addon();
       term.loadAddon(unicode11);
-      term.unicode.activeVersion = '11';
+      term.unicode.activeVersion = "11";
     } catch {}
 
     // Manipulador de atalhos de teclado (Ctrl+V para colar, Ctrl+C para copiar com seleção)
     term.attachCustomKeyEventHandler((event: KeyboardEvent) => {
-      if (event.type === 'keydown') {
+      if (event.type === "keydown") {
         // Ctrl + V ou Cmd + V: Colar da área de transferência
         if (
           (event.ctrlKey || event.metaKey) &&
           !event.altKey &&
-          (event.key === 'v' || event.key === 'V')
+          (event.key === "v" || event.key === "V")
         ) {
           navigator.clipboard
             .readText()
@@ -394,7 +432,7 @@
         if (
           (event.ctrlKey || event.metaKey) &&
           event.shiftKey &&
-          (event.key === 'v' || event.key === 'V')
+          (event.key === "v" || event.key === "V")
         ) {
           navigator.clipboard
             .readText()
@@ -411,7 +449,7 @@
         if (
           (event.ctrlKey || event.metaKey) &&
           !event.altKey &&
-          (event.key === 'c' || event.key === 'C')
+          (event.key === "c" || event.key === "C")
         ) {
           if (term.hasSelection()) {
             const sel = term.getSelection();
@@ -437,7 +475,7 @@
         if (
           (event.ctrlKey || event.metaKey) &&
           event.shiftKey &&
-          (event.key === 'c' || event.key === 'C')
+          (event.key === "c" || event.key === "C")
         ) {
           if (term.hasSelection()) {
             const sel = term.getSelection();
@@ -471,26 +509,29 @@
     }
 
     // Camada de aceleração gráfica com fallback triplo resiliente: WebGL -> Canvas -> DOM
+    // Ativa aceleração gráfica apenas quando o contêiner tiver dimensões reais positivas
     let webgl: WebglAddon | undefined;
     let canvas: CanvasAddon | undefined;
-    try {
-      webgl = new WebglAddon();
-      webgl.onContextLoss(() => {
-        webgl?.dispose();
-        webgl = undefined;
+    if (container.clientWidth > 0 && container.clientHeight > 0) {
+      try {
+        webgl = new WebglAddon();
+        webgl.onContextLoss(() => {
+          webgl?.dispose();
+          webgl = undefined;
+          try {
+            canvas = new CanvasAddon();
+            term.loadAddon(canvas);
+          } catch {}
+          term.refresh(0, term.rows - 1);
+        });
+        term.loadAddon(webgl);
+      } catch {
         try {
           canvas = new CanvasAddon();
           term.loadAddon(canvas);
-        } catch {}
-        term.refresh(0, term.rows - 1);
-      });
-      term.loadAddon(webgl);
-    } catch {
-      try {
-        canvas = new CanvasAddon();
-        term.loadAddon(canvas);
-      } catch {
-        // Fallback para o renderizador DOM padrão nativo
+        } catch {
+          // Fallback para o renderizador DOM padrão nativo
+        }
       }
     }
 
@@ -548,7 +589,13 @@
       // 2. Dispara o spawn do processo PTY no Rust com dimensões reais já computadas
       const initialCols = term.cols > 0 ? term.cols : 80;
       const initialRows = term.rows > 0 ? term.rows : 24;
-      await spawnTerminalIpc(id, cwd || undefined, shell || undefined, initialCols, initialRows);
+      await spawnTerminalIpc(
+        id,
+        cwd || undefined,
+        shell || undefined,
+        initialCols,
+        initialRows,
+      );
 
       // 3. Sincroniza imediatamente as dimensões reais com o ConPTY no backend
       if (term.cols > 0 && term.rows > 0) {
@@ -677,27 +724,38 @@
     window.addEventListener("mouseup", onMouseUp);
   }
 
-  const spawningProjects = new Set<string>();
+  let isSpawningSession = false;
+
+  async function ensureSessionForActiveProject() {
+    if (!visible || terminalEngine !== "xterm" || isSpawningSession) return;
+    const pId = effectiveProjectId;
+    const tabsForProj = allTabs.filter((t) => t.projectId === pId);
+    if (tabsForProj.length > 0) return;
+
+    isSpawningSession = true;
+    try {
+      await createTerminalSession(
+        "powershell.exe",
+        currentFolderPath || undefined,
+      );
+    } finally {
+      isSpawningSession = false;
+    }
+  }
 
   $: if (
     visible &&
     terminalEngine === "xterm" &&
-    currentTabs.length === 0 &&
-    !spawningProjects.has(effectiveProjectId)
+    currentTabs.length === 0
   ) {
-    spawningProjects.add(effectiveProjectId);
-    createTerminalSession(
-      "powershell.exe",
-      currentFolderPath || undefined,
-    ).finally(() => {
-      spawningProjects.delete(effectiveProjectId);
-    });
+    ensureSessionForActiveProject();
   }
 
   let prevVisible = false;
   $: if (visible && !prevVisible) {
     prevVisible = true;
     if (terminalEngine === "xterm") {
+      ensureSessionForActiveProject();
       // Dispara re-ajustes adaptativos no retorno de visibilidade / cold start
       setTimeout(() => fitAll(), 30);
       setTimeout(() => fitAll(), 120);
@@ -719,6 +777,7 @@
   $: if (effectiveProjectId !== previousEffectiveProjectId) {
     previousEffectiveProjectId = effectiveProjectId;
     if (visible && terminalEngine === "xterm") {
+      ensureSessionForActiveProject();
       setTimeout(() => fitAll(), 30);
       setTimeout(() => fitAll(), 120);
       setTimeout(() => fitAll(), 250);
@@ -766,6 +825,10 @@
     });
 
     if (visible && terminalEngine === "xterm") {
+      // No cold start com terminal previamente aberto, assegura criação da sessão inicial
+      ensureSessionForActiveProject();
+      setTimeout(() => ensureSessionForActiveProject(), 80);
+      setTimeout(() => ensureSessionForActiveProject(), 250);
       setTimeout(() => fitAll(), 60);
       setTimeout(() => fitAll(), 150);
       setTimeout(() => fitAll(), 300);
@@ -814,8 +877,8 @@
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
       <div
         class="resize-handle"
-        class:handle-horizontal={orientation === 'horizontal'}
-        class:handle-vertical={orientation === 'vertical'}
+        class:handle-horizontal={orientation === "horizontal"}
+        class:handle-vertical={orientation === "vertical"}
         role="separator"
         aria-label="Redimensionar Terminal"
         on:mousedown={startResize}
@@ -878,17 +941,17 @@
           >
             <button
               class="engine-btn"
-              class:active={terminalEngine === 'xterm'}
+              class:active={terminalEngine === "xterm"}
               title="xterm.js moderno com seleção e suporte fluido a mouse"
-              on:click={() => switchEngine('xterm')}
+              on:click={() => switchEngine("xterm")}
             >
               <span>xterm</span>
             </button>
             <button
               class="engine-btn lab-btn"
-              class:active={(terminalEngine as string) === 'veu'}
+              class:active={(terminalEngine as string) === "veu"}
               title="Terminal Veu (VeuLab) — Leve, sequencial em blocos"
-              on:click={() => switchEngine('veu')}
+              on:click={() => switchEngine("veu")}
             >
               <FlaskConical size={11} />
               <span>VeuLab</span>
@@ -998,9 +1061,10 @@
         {#each allTabs as t (t.id)}
           <div
             class="term-wrapper"
+            data-term-id={t.id}
             class:hidden={t.id !== activeTermId ||
               t.projectId !== effectiveProjectId}
-            bind:this={terminalContainers[t.id]}
+            use:registerContainer={t.id}
           ></div>
         {/each}
       </div>

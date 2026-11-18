@@ -1,6 +1,7 @@
 <script lang="ts">
   import { TerminalSquare, FileText, Sparkles, Cloud, CloudOff, CloudUpload } from 'lucide-svelte';
   import type { SyncStatus } from '../services/cloudSyncService';
+  import { APP_VERSION } from '../../version';
 
   export let stats: { words: number; chars: number; tokens?: number; readTime: string } = {
     words: 0,
@@ -63,6 +64,7 @@
       {/if}
     </button>
     <span class="stat-item">UTF-8</span>
+    <span class="stat-item version-badge" title="Versão do Veu MD">v{APP_VERSION}</span>
     <button
       class="term-btn"
       class:active={terminalOpen}
@@ -95,6 +97,17 @@
     color: var(--veu-h1-color);
     font-weight: 500;
     opacity: 1;
+  }
+
+  .version-badge {
+    font-size: 10px;
+    font-weight: 600;
+    opacity: 0.75;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.06);
+    letter-spacing: 0.3px;
+    color: var(--veu-h2-color, #a6e3a1);
   }
 
   .stats-group, .right-group {

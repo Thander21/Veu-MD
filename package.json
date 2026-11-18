@@ -1,7 +1,7 @@
 {
   "name": "veu-md",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.4.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -15,6 +15,8 @@
     "test": "node scripts/run_all_tests.mjs",
     "test:e2e": "node scripts/test_chat_drawer.mjs",
     "tauri": "tauri",
+    "set-version": "node scripts/set_version.mjs",
+    "build:release": "tauri build --no-bundle",
     "build:desktop:external": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"Start-Process powershell -ArgumentList '-NoExit', '-ExecutionPolicy', 'Bypass', '-File', 'scripts/build_desktop_external.ps1'\""
   },
   "devDependencies": {
