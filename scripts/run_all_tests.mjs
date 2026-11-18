@@ -28,7 +28,8 @@ const testSuites = [
   { name: 'LaTeX Math Formulas with KaTeX', script: 'scripts/test_math_katex.mjs' },
   { name: 'Inline Mermaid Diagrams Rendering', script: 'scripts/test_mermaid_diagrams.mjs' },
   { name: 'Native AI Chat & Process Pipeline', script: 'scripts/test_ai_native_chat.mjs' },
-  { name: 'AI Terminal Monitor & Multi-Project Sessions', script: 'scripts/test_ai_terminal_monitor_and_project_sessions.mjs' }
+  { name: 'AI Terminal Monitor & Multi-Project Sessions', script: 'scripts/test_ai_terminal_monitor_and_project_sessions.mjs' },
+  { name: 'AI Chat UX & Robustness', script: 'scripts/test_ai_chat_ux_and_robustness.mjs' }
 ];
 
 console.log('🚀 Executando Suíte Completa de Testes Automatizados (Modo Fail-Fast)\n');

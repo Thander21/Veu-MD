@@ -71,7 +71,7 @@ graph TD
 **Gate**: `npm run check`
 **Done When**: Blocos `mermaid` e expressões LaTeX nas mensagens da IA são renderizados graficamente direto no card de mensagem com botão de alternância para o código-fonte (AIFIX-05).
 
-### T06: [ ] Suíte Automatizada de Testes de Regressão e Integração
+### T06: [x] Suíte Automatizada de Testes de Regressão e Integração
 **Where**: `scripts/test_ai_chat_ux_and_robustness.mjs`
 **Depends on**: T05
 **Tests**: `npm test`
