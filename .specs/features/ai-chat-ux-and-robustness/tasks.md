@@ -50,7 +50,7 @@ graph TD
 **Gate**: `npm test`
 **Done When**: Prompts com documentos volumosos (> 4000 caracteres) são transportados com segurança via stdin com `cmd.stdin(Stdio::piped())` eliminando riscos de estouro de argumentos no Win32 / `cmd.exe` (AIFIX-04).
 
-### T03: [ ] Continuidade Conversacional Multi-Turno no Store
+### T03: [x] Continuidade Conversacional Multi-Turno no Store
 **Where**: `src/lib/stores/aiChatStore.ts`
 **Depends on**: T02
 **Tests**: `npm test`

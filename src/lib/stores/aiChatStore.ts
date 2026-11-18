@@ -186,14 +186,17 @@ export function deleteSessionForProject(projectId: string, sessionId: string) {
     localStorage.setItem(getActiveSessionKey(pId), nextActiveId);
   }
 
-  projectAiStates.update((map) => ({
-    ...map,
-    [pId]: {
-      ...state,
-      sessions: filtered,
-      activeSessionId: nextActiveId
-    }
-  }));
+  projectAiStates.update((map) => {
+    const curr = map[pId] || state;
+    return {
+      ...map,
+      [pId]: {
+        ...curr,
+        sessions: filtered,
+        activeSessionId: nextActiveId
+      }
+    };
+  });
 }
 
 export function persistProjectSessionMessages(projectId: string, sessionId: string, messages: ChatMessage[], cliTool: string) {
@@ -243,6 +246,30 @@ export function persistProjectSessionMessages(projectId: string, sessionId: stri
   });
 }
 
+export function buildPromptWithMultiTurnContext(
+  cliTool: string,
+  rawPrompt: string,
+  previousMessages: ChatMessage[]
+): string {
+  // agy possui suporte nativo a persistência de sessão (-c) no mesmo diretório
+  if (cliTool.toLowerCase() === 'agy' || !previousMessages || previousMessages.length === 0) {
+    return rawPrompt;
+  }
+
+  // Pega os últimos 4 turnos válidos com conteúdo
+  const validPrev = previousMessages.filter((m) => m.content && m.content.trim().length > 0);
+  const recent = validPrev.slice(-4);
+  if (recent.length === 0) return rawPrompt;
+
+  const historyLines = recent.map((m) => {
+    const roleLabel = m.role === 'user' ? 'Usuário' : 'Assistente';
+    const snippet = m.content.length > 600 ? m.content.slice(0, 600) + '...' : m.content;
+    return `${roleLabel}: ${snippet}`;
+  });
+
+  return `[Contexto da conversa anterior]:\n${historyLines.join('\n\n')}\n\n[Nova mensagem]:\n${rawPrompt}`;
+}
+
 export async function submitAiPrompt({
   projectId,
   promptText,
@@ -263,6 +290,8 @@ export async function submitAiPrompt({
     return '';
   }
 
+  const targetSessionId = state.activeSessionId || `session-${Date.now()}`;
+
   const userMsg: ChatMessage = {
     id: `usr-${Date.now()}`,
     role: 'user',
@@ -279,30 +308,78 @@ export async function submitAiPrompt({
     isStreaming: true
   };
 
-  let session = state.sessions.find((s) => s.id === state.activeSessionId);
-  let currentMessages = session ? [...session.messages] : [];
-  currentMessages.push(userMsg, assistantMsg);
-
-  persistProjectSessionMessages(pId, state.activeSessionId, currentMessages, cliTool);
-
   const reqId = `ai-req-${Date.now()}`;
+  let continueSession = false;
+  let priorMessagesForContext: ChatMessage[] = [];
 
-  // Log no monitor
+  // Log no monitor antes de despachar
   const timeStr = new Date().toLocaleTimeString();
   broadcastToMonitor(`\r\n\x1b[1;35m[${timeStr}] [Veu MD Chat IA -> ${cliTool}]\x1b[0m Enviando prompt:\r\n\x1b[36m> ${trimmed.replace(/\n/g, '\n> ')}\x1b[0m\r\n\x1b[90m------------------------------------------------------------\x1b[0m\r\n\x1b[1;33m[${timeStr}] [${cliTool} saída streaming]:\x1b[0m\r\n`);
 
-  projectAiStates.update((map) => ({
-    ...map,
-    [pId]: {
-      ...state,
-      isGenerating: true,
-      activeReqId: reqId,
-      activeAssistantMsgId: assistantMsgId,
-      lastError: null
-    }
-  }));
+  // Atualização atômica do store e do storage: cria/atualiza a sessão sem sobrescrever com snapshot desatualizado
+  projectAiStates.update((map) => {
+    const proj = map[pId] || state;
+    let sessions = [...proj.sessions];
+    const sIndex = sessions.findIndex((s) => s.id === targetSessionId);
 
-  // Handlers de eventos
+    const title = trimmed.slice(0, 48).replace(/[\r\n]+/g, ' ') + (trimmed.length > 48 ? '...' : '');
+
+    let currentMessages: ChatMessage[] = [];
+    if (sIndex !== -1) {
+      priorMessagesForContext = [...sessions[sIndex].messages];
+      continueSession = (sessions[sIndex].messages.length || 0) >= 2;
+      currentMessages = [...sessions[sIndex].messages, userMsg, assistantMsg];
+      sessions[sIndex] = {
+        ...sessions[sIndex],
+        messages: currentMessages,
+        updatedAt: Date.now(),
+        cliTool
+      };
+    } else {
+      continueSession = false;
+      currentMessages = [userMsg, assistantMsg];
+      const newSession: ChatSession = {
+        id: targetSessionId,
+        title,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        cliTool,
+        messages: currentMessages
+      };
+      sessions.unshift(newSession);
+    }
+
+    sessions.sort((a, b) => b.updatedAt - a.updatedAt);
+
+    // Salva no storage local (com isStreaming: false para persistência limpa)
+    saveSessionsForProject(
+      pId,
+      sessions.map((s) => ({
+        ...s,
+        messages: s.messages.map((m) => ({ ...m, isStreaming: false }))
+      }))
+    );
+    localStorage.setItem(
+      getStorageKey(pId),
+      JSON.stringify(currentMessages.map((m) => ({ ...m, isStreaming: false })))
+    );
+    localStorage.setItem(getActiveSessionKey(pId), targetSessionId);
+
+    return {
+      ...map,
+      [pId]: {
+        ...proj,
+        sessions,
+        activeSessionId: targetSessionId,
+        isGenerating: true,
+        activeReqId: reqId,
+        activeAssistantMsgId: assistantMsgId,
+        lastError: null
+      }
+    };
+  });
+
+  // Handlers de eventos com escuta vinculada ao targetSessionId específico
   let unlistenStream: UnlistenFn | null = null;
   let unlistenDone: UnlistenFn | null = null;
 
@@ -320,7 +397,7 @@ export async function submitAiPrompt({
     projectAiStates.update((map) => {
       const proj = map[pId];
       if (!proj) return map;
-      const sIndex = proj.sessions.findIndex((s) => s.id === proj.activeSessionId);
+      const sIndex = proj.sessions.findIndex((s) => s.id === targetSessionId);
       if (sIndex === -1) return map;
 
       const sessionsCopy = [...proj.sessions];
@@ -338,8 +415,6 @@ export async function submitAiPrompt({
         targetSession.updatedAt = Date.now();
         sessionsCopy[sIndex] = targetSession;
 
-        // Salva incrementalmente
-        saveSessionsForProject(pId, sessionsCopy);
         return {
           ...map,
           [pId]: {
@@ -369,7 +444,7 @@ export async function submitAiPrompt({
     projectAiStates.update((map) => {
       const proj = map[pId];
       if (!proj) return map;
-      const sIndex = proj.sessions.findIndex((s) => s.id === proj.activeSessionId);
+      const sIndex = proj.sessions.findIndex((s) => s.id === targetSessionId);
       if (sIndex === -1) {
         return {
           ...map,
@@ -401,7 +476,17 @@ export async function submitAiPrompt({
         targetSession.updatedAt = Date.now();
         sessionsCopy[sIndex] = targetSession;
 
-        saveSessionsForProject(pId, sessionsCopy);
+        saveSessionsForProject(
+          pId,
+          sessionsCopy.map((s) => ({
+            ...s,
+            messages: s.messages.map((m) => ({ ...m, isStreaming: false }))
+          }))
+        );
+        localStorage.setItem(
+          getStorageKey(pId),
+          JSON.stringify(msgsCopy.map((m) => ({ ...m, isStreaming: false })))
+        );
       }
 
       return {
@@ -427,21 +512,21 @@ export async function submitAiPrompt({
 
   activeStreams.set(reqId, {
     projectId: pId,
-    sessionId: state.activeSessionId,
+    sessionId: targetSessionId,
     assistantMsgId,
     unlistenStream,
     unlistenDone,
     cliTool
   });
 
-  // Dispara processo de IA no backend Rust
-  const continueSession = (session?.messages.length || 0) > 2;
+  // Dispara processo de IA no backend Rust com histórico multi-turno quando aplicável
+  const promptToSend = buildPromptWithMultiTurnContext(cliTool, trimmed, priorMessagesForContext);
 
   invoke('run_ai_prompt', {
     reqId,
     cwd: currentFolderPath || undefined,
     cliTool: cliTool || undefined,
-    prompt: trimmed,
+    prompt: promptToSend,
     continueSession
   }).catch((err: any) => {
     const errMsg = String(err);
@@ -449,10 +534,38 @@ export async function submitAiPrompt({
     projectAiStates.update((map) => {
       const proj = map[pId];
       if (!proj) return map;
+
+      let sessionsCopy = proj.sessions;
+      const sIndex = proj.sessions.findIndex((s) => s.id === targetSessionId);
+      if (sIndex !== -1) {
+        sessionsCopy = [...proj.sessions];
+        const targetSession = { ...sessionsCopy[sIndex] };
+        const msgsCopy = [...targetSession.messages];
+        const astIndex = msgsCopy.findIndex((m) => m.id === assistantMsgId);
+        if (astIndex !== -1) {
+          msgsCopy[astIndex] = {
+            ...msgsCopy[astIndex],
+            content: `Erro ao executar ${cliTool}: ${errMsg}`,
+            isStreaming: false
+          };
+          targetSession.messages = msgsCopy;
+          sessionsCopy[sIndex] = targetSession;
+
+          saveSessionsForProject(
+            pId,
+            sessionsCopy.map((s) => ({
+              ...s,
+              messages: s.messages.map((m) => ({ ...m, isStreaming: false }))
+            }))
+          );
+        }
+      }
+
       return {
         ...map,
         [pId]: {
           ...proj,
+          sessions: sessionsCopy,
           isGenerating: false,
           activeReqId: null,
           activeAssistantMsgId: null,
@@ -471,16 +584,49 @@ export function cancelAiPromptForProject(projectId: string) {
   if (!state.activeReqId) return;
 
   const reqId = state.activeReqId;
+  const assistantMsgId = state.activeAssistantMsgId;
   invoke('cancel_ai_prompt', { reqId }).catch((e) => console.warn('Erro ao cancelar:', e));
   broadcastToMonitor(`\r\n\x1b[1;33m[Veu MD Chat IA] Requisição ${reqId} cancelada pelo usuário.\x1b[0m\r\n`);
 
   projectAiStates.update((map) => {
     const proj = map[pId];
     if (!proj) return map;
+
+    let sessionsCopy = proj.sessions;
+    if (assistantMsgId) {
+      const sIndex = proj.sessions.findIndex((s) => s.id === proj.activeSessionId);
+      if (sIndex !== -1) {
+        sessionsCopy = [...proj.sessions];
+        const targetSession = { ...sessionsCopy[sIndex] };
+        const msgsCopy = [...targetSession.messages];
+        const astIndex = msgsCopy.findIndex((m) => m.id === assistantMsgId);
+        if (astIndex !== -1) {
+          msgsCopy[astIndex] = {
+            ...msgsCopy[astIndex],
+            content: msgsCopy[astIndex].content
+              ? msgsCopy[astIndex].content + '\n\n*(Geração interrompida)*'
+              : '*(Geração interrompida)*',
+            isStreaming: false
+          };
+          targetSession.messages = msgsCopy;
+          sessionsCopy[sIndex] = targetSession;
+
+          saveSessionsForProject(
+            pId,
+            sessionsCopy.map((s) => ({
+              ...s,
+              messages: s.messages.map((m) => ({ ...m, isStreaming: false }))
+            }))
+          );
+        }
+      }
+    }
+
     return {
       ...map,
       [pId]: {
         ...proj,
+        sessions: sessionsCopy,
         isGenerating: false,
         activeReqId: null,
         activeAssistantMsgId: null
