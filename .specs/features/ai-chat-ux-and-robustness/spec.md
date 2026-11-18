@@ -51,9 +51,9 @@ Após a consolidação do Chat IA nativo com terminal PTY e streaming, foram ide
 
 | ID | Requirement | Priority | Status |
 | :--- | :--- | :--- | :--- |
-| AIFIX-01 | Inserção rica WYSIWYG no editor ProseMirror convertendo Markdown em nós nativos sem tags brutas | High | pending |
-| AIFIX-02 | Continuidade conversacional multi-turno para provedores sem persistência nativa por flag | Medium | pending |
-| AIFIX-03 | Chips de ação rápida editorial de 1-clique na tela inicial vazia do Chat IA | High | pending |
-| AIFIX-04 | Resiliência contra limite de argumentos de linha de comando no Windows para documentos grandes | High | pending |
-| AIFIX-05 | Renderização gráfica direta de diagramas Mermaid e fórmulas LaTeX nas mensagens do Chat IA | Medium | pending |
-| AIFIX-06 | Rótulo contextual ("Substituir Seleção" vs "Inserir no Editor") e toast quando nenhuma aba estiver aberta | Medium | pending |
+| AIFIX-01 | Inserção rica WYSIWYG no editor ProseMirror convertendo Markdown em nós nativos sem tags brutas | High | verified |
+| AIFIX-02 | Continuidade conversacional multi-turno para provedores sem persistência nativa por flag | Medium | verified |
+| AIFIX-03 | Chips de ação rápida editorial de 1-clique na tela inicial vazia do Chat IA | High | verified |
+| AIFIX-04 | Resiliência contra limite de argumentos de linha de comando no Windows para documentos grandes | High | verified |
+| AIFIX-05 | Renderização gráfica direta de diagramas Mermaid e fórmulas LaTeX nas mensagens do Chat IA | Medium | verified |
+| AIFIX-06 | Rótulo contextual ("Substituir Seleção" vs "Inserir no Editor") e toast quando nenhuma aba estiver aberta | Medium | verified |
