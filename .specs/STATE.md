@@ -330,17 +330,33 @@
 
 ---
 
+### AD-041
+- **Decision**: Inserção rica WYSIWYG de respostas de IA via `veuMarkdownParser.parse` com `replaceSelection(slice)`, transporte resiliente de prompts grandes (> 4000 caracteres) via stdin no Win32 ConPTY, continuidade multi-turno no `aiChatStore` para CLIs sem persistência por flag, 4 chips de ação rápida editorial no empty state e renderização visual direta de diagramas Mermaid (`mermaid.render`) e fórmulas LaTeX (`katex.renderToString`) no `AiMessageRenderer.svelte`.
+- **Reason**: Elimina marcações Markdown brutas no corpo do texto ProseMirror (invariante do AGENTS.md), protege contra estouro de argumentos no Win32 `CreateProcessW` / `cmd.exe`, restaura contexto em diálogos contínuos com Claude/Gemini/Muse e oferece prévia gráfica e valor editorial imediato ao escritor.
+- **Trade-off**: Requer inicialização assíncrona sob demanda do engine Mermaid e compilação de fórmulas KaTeX no card de mensagens da IA.
+- **Scope**: src/App.svelte, src/lib/stores/aiChatStore.ts, src-tauri/src/commands/ai_cmd.rs, src/lib/components/AiAssistantPanel.svelte, src/lib/components/AiMessageRenderer.svelte, scripts/test_ai_chat_ux_and_robustness.mjs.
+- **Date**: 2026-11-18
+- **Status**: active
+
+---
+
 ## Handoff
 
 - **Feature**: ai-chat-ux-and-robustness / .specs/features/ai-chat-ux-and-robustness/
-- **Phase / Task**: Phase 1: Specify / Spec Review
+- **Phase / Task**: Phase 4: Execute / Verification Completed
 - **Completed**:
-  - AD-035 a AD-040 (Refinamentos anteriores 100% verificados e consolidados)
-  - Especificação formal `ai-chat-ux-and-robustness` criada cobrindo os 6 itens de refinamento do Chat IA
-  - Validação determinística via `validate_spec.py` aprovada com 0 erros e 0 advertências
-- **In-progress**: Apresentação da spec dos 6 itens para aprovação do usuário
-- **Next step**: Obter aprovação do usuário e avançar para tarefas/execução
+  - AD-041 implementado e validado
+  - T01: Inserção Rica WYSIWYG no Editor e Label Contextual (AIFIX-01, AIFIX-06)
+  - T02: Transporte Seguro contra Limite de Linha de Comando Win32 via stdin (AIFIX-04)
+  - T03: Continuidade Conversacional Multi-Turno no Store para CLIs sem -c (AIFIX-02)
+  - T04: Chips de Ação Rápida Editorial no Empty State com auto-anexo de contexto (AIFIX-03)
+  - T05: Renderização Gráfica de Mermaid e KaTeX no Chat IA com alternância gráfica/código (AIFIX-05)
+  - T06: Suíte Automatizada de Testes de Regressão e Integração (`test_ai_chat_ux_and_robustness.mjs`)
+  - Suíte completa de testes: 23/23 suítes passando (100% de sucesso)
+  - Provas formais geradas em `proofs.md` (7 pass, 0 fail) e verificação aprovada em `verification.md` (`validate_verification.py` 0 erros)
+- **In-progress**: Concluído e pronto para novos comandos
+- **Next step**: Apresentar resumo executivo e aguardar direcionamento do usuário
 - **Blockers**: none
-- **Uncommitted files**: .specs/features/ai-chat-ux-and-robustness/spec.md
+- **Uncommitted files**: .specs/features/ai-chat-ux-and-robustness/proofs.md, .specs/features/ai-chat-ux-and-robustness/verification.md, .specs/STATE.md
 - **Branch**: master
 
