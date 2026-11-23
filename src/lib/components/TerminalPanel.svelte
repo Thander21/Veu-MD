@@ -19,7 +19,6 @@
     Check,
     Eraser,
     CornerDownLeft,
-    BotMessageSquare,
     Sparkles,
     FileCode2,
     Play,
@@ -49,7 +48,6 @@
     resizeTerminalIpc,
     killTerminalIpc,
   } from "../stores/terminalStore";
-  import { registerMonitorWriter } from "../stores/aiChatStore";
 
   export let projectId: string = "default";
   export let onSubmitDecision:
@@ -132,8 +130,6 @@
   export let isMaximized: boolean = false;
   export let onClose: () => void;
   export let onInsertText: ((text: string) => void) | undefined = undefined;
-  export let onOpenAiAssistant: ((command?: string) => void) | undefined =
-    undefined;
   export let onTerminalStatusChange:
     | ((status: {
         hasActiveSession: boolean;
@@ -373,13 +369,6 @@
     pendingDecisionsBySession = { ...pendingDecisionsBySession, [tab.id]: null };
     runningBySession = { ...runningBySession, [tab.id]: false };
     writeTerminalIpc(tab.id, "\x0c").catch(() => {});
-  }
-
-  function handleSendToAi() {
-    const text = getTerminalSelectionOrBuffer();
-    if (onOpenAiAssistant) {
-      onOpenAiAssistant(text);
-    }
   }
 
   // Monitora alterações na presença de arquivo aberto
@@ -1052,13 +1041,7 @@
     };
   }
 
-  let unregisterMonitorWriter: (() => void) | null = null;
-
   onMount(() => {
-    unregisterMonitorWriter = registerMonitorWriter((text) => {
-      writeToAiMonitor(text);
-    });
-
     unsubscribeTheme = subscribeTheme((theme) => {
       applyThemeToTerminals(theme);
     });
@@ -1108,7 +1091,6 @@
   });
 
   onDestroy(() => {
-    if (unregisterMonitorWriter) unregisterMonitorWriter();
     if (unsubscribeTheme) unsubscribeTheme();
     if (resizeObserver) resizeObserver.disconnect();
     allTabs.forEach((t) => {
@@ -1218,16 +1200,6 @@
               {:else}
                 <CornerDownLeft size={13} />
               {/if}
-            </button>
-          {/if}
-
-          {#if onOpenAiAssistant}
-            <button
-              class="action-btn"
-              title="Enviar seleção ou comando ao Chat IA (Ctrl+L)"
-              on:click={handleSendToAi}
-            >
-              <BotMessageSquare size={13} />
             </button>
           {/if}
 

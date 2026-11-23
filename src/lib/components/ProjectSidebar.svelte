@@ -9,7 +9,6 @@
     Trash2,
     ExternalLink,
     PanelLeft,
-    BotMessageSquare,
   } from "lucide-svelte";
   import type { ProjectWorkspace, RecentProject } from "../types";
 
@@ -24,8 +23,6 @@
   export let onRemoveRecent: (folderPath: string) => void;
   export let onClearRecent: () => void = () => {};
   export let onToggleSidebar: () => void = () => {};
-  export let aiAssistantOpen: boolean = false;
-  export let onToggleAiAssistant: () => void = () => {};
   export let onReorderProjects: ((reordered: ProjectWorkspace[]) => void) | undefined = undefined;
 
   let recentMenuOpen = false;
@@ -185,19 +182,8 @@
     </button>
   </div>
 
-  <!-- Base: Projetos Recentes e Retração do Chat IA -->
+  <!-- Base: Projetos Recentes -->
   <div class="bottom-actions">
-    {#if aiAssistantOpen}
-      <button
-        class="action-btn ai-retract-btn active"
-        title="Recolher Chat IA (Ctrl+L)"
-        on:click={onToggleAiAssistant}
-        aria-label="Recolher Chat IA"
-      >
-        <BotMessageSquare size={18} />
-      </button>
-    {/if}
-
     <div class="recent-anchor">
       <button
         class="action-btn recent-btn"

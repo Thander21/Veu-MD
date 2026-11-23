@@ -97,7 +97,7 @@ T5 → T6 → T7 → T8
 **Gate**: `npm run check; node scripts/test_terminal_ux_and_cleanup.mjs`
 **Done When**: `TerminalVeuPanel.svelte` is deleted and `TerminalPanel.svelte` has zero `terminalEngine` / `VeuLab` references.
 
-### T6: [ ] Remove Chat IA components, store, and triggers from `App.svelte`, `TopBar.svelte`, `ProjectSidebar.svelte`
+### T6: [x] Remove Chat IA components, store, and triggers from `App.svelte`, `TopBar.svelte`, `ProjectSidebar.svelte`
 **Where**: `src/App.svelte`
 **Depends on**: T5
 **Tests**: `scripts/test_terminal_ux_and_cleanup.mjs`

@@ -104,6 +104,31 @@ export async function run() {
   assert.ok(termPanelSrc.includes('cursorBlink = true'), 'TerminalPanel deve reforçar cursorBlink');
   assert.ok(termPanelSrc.includes('document.fonts?.ready'), 'TerminalPanel deve re-sincronizar após fontes carregarem');
   console.log('✓ TerminalPanel syncs theme, WebGL atlas, refresh, and focus on first open');
+
+  // C2: Bottom footer bar, no duplicate top Clear button or VeuLab switcher
+  assert.ok(termPanelSrc.includes('terminal-footer-bar'), 'TerminalPanel deve ter terminal-footer-bar');
+  assert.ok(!termPanelSrc.includes('TerminalVeuPanel'), 'TerminalPanel não deve importar TerminalVeuPanel');
+  assert.ok(!termPanelSrc.includes('engine-switch'), 'TerminalPanel não deve ter switcher VeuLab');
+  assert.ok(!termPanelSrc.includes('AiAssistantPanel'), 'TerminalPanel não deve referenciar AiAssistantPanel');
+  console.log('✓ TerminalPanel uses bottom footer bar without VeuLab or Chat IA references');
+
+  // C6: VeuLab and Chat IA files and triggers absent
+  const removedFiles = [
+    'src/lib/components/TerminalVeuPanel.svelte',
+    'src/lib/components/AiAssistantPanel.svelte',
+    'src/lib/components/AiMessageRenderer.svelte',
+    'src/lib/components/AiWizardView.svelte',
+    'src/lib/components/AiSettingsView.svelte',
+    'src/lib/stores/aiChatStore.ts',
+    'src/lib/ai/aiProviders.ts',
+  ];
+  for (const rel of removedFiles) {
+    assert.equal(fs.existsSync(path.join(rootDir, rel)), false, `${rel} deve estar removido`);
+  }
+  const appSrc = fs.readFileSync(path.join(rootDir, 'src/App.svelte'), 'utf8');
+  assert.ok(!appSrc.includes('AiAssistantPanel'), 'App.svelte não deve referenciar AiAssistantPanel');
+  assert.ok(!appSrc.includes('aiAssistantOpen'), 'App.svelte não deve ter aiAssistantOpen');
+  console.log('✓ Obsolete VeuLab and Chat IA files and triggers are absent');
 }
 
 run().catch((err) => {

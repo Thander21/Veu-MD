@@ -50,7 +50,6 @@
   export let onRenameEntry: (path: string, currentName: string) => void = () => {};
   export let onCreateInFolder: (folderPath: string, isDir: boolean) => void = () => {};
   export let onCopyContext: ((node: FileNode) => void) | undefined = undefined;
-  export let onOpenAiWithFile: ((node: FileNode) => void) | undefined = undefined;
   export let onDuplicateEntry: ((path: string) => void) | undefined = undefined;
   export let onMoveEntry: ((sourcePath: string, targetFolderPath: string) => void) | undefined = undefined;
   export let onOpenTemplates: (() => void) | undefined = undefined;
@@ -355,7 +354,6 @@
               {onCreateInFolder}
               {onOpenTerminalInFolder}
               {onCopyContext}
-              {onOpenAiWithFile}
               {onDuplicateEntry}
               {onMoveEntry}
               onContextMenu={(e, node) => (contextMenu = { x: e.clientX, y: e.clientY, node })}
@@ -381,9 +379,6 @@
           {onOpenTerminalInFolder}
           onCopyContext={(node) => {
             if (onCopyContext) onCopyContext(node);
-          }}
-          onOpenAiWithFile={(node) => {
-            if (onOpenAiWithFile) onOpenAiWithFile(node);
           }}
         />
       {/if}

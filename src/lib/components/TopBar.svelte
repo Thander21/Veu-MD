@@ -27,8 +27,7 @@
     Minimize2,
     AlignCenterVertical,
     Focus,
-    Sigma,
-    BotMessageSquare
+    Sigma
   } from 'lucide-svelte';
   import type { EditorView } from 'prosemirror-view';
   import { toggleMark, setBlockType } from 'prosemirror-commands';
@@ -50,8 +49,6 @@
   export let onCopyHtml: (() => void) | undefined = undefined;
   export let onFormatDocument: () => void = () => {};
   export let onToggleThemeSettings: () => void;
-  export let onToggleAiAssistant: () => void = () => {};
-  export let aiAssistantOpen: boolean = false;
   export let themeSettingsOpen: boolean = false;
   export let hasFolder: boolean = false;
   export let splitActive: boolean = false;
@@ -426,19 +423,6 @@
       <Palette size={17} />
       <span>Temas & Cores</span>
     </button>
-
-    {#if !aiAssistantOpen}
-      <button
-        class="btn icon-btn"
-        class:active={aiAssistantOpen}
-        title="Chat IA • Antigravity / agy (Ctrl+L) [Em Desenvolvimento]"
-        on:click={onToggleAiAssistant}
-      >
-        <BotMessageSquare size={17} />
-        <span>Chat IA</span>
-        <span class="badge-dev">Em Dev</span>
-      </button>
-    {/if}
   </div>
 </header>
 

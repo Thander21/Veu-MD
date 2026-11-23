@@ -14,7 +14,6 @@
   import CodeViewer from './lib/components/CodeViewer.svelte';
   import FrontmatterBanner from './lib/components/FrontmatterBanner.svelte';
   import ThemeSettings from './lib/components/ThemeSettings.svelte';
-  import AiAssistantPanel from './lib/components/AiAssistantPanel.svelte';
   import TerminalPanel from './lib/components/TerminalPanel.svelte';
   import StatusBar from './lib/components/StatusBar.svelte';
   import FindReplaceBar from './lib/components/FindReplaceBar.svelte';
@@ -87,7 +86,6 @@
   // Painéis visíveis
   let sidebarOpen = true;
   let themeSettingsOpen = false;
-  let aiAssistantOpen = false;
   let terminalOpen = initialTerminalState.open;
   let terminalOrientation: 'horizontal' | 'vertical' = initialTerminalState.orientation;
   let terminalMaximized: boolean = initialTerminalState.maximized;
@@ -155,7 +153,6 @@
   let activeEditorView: EditorView | null = null;
   let editorRef: any = null;
   let terminalPanelRef: TerminalPanel | null = null;
-  let aiPanelRef: any = null;
 
   // Estados do Modal Universal (substitui prompt, confirm e alert nativos do browser)
   let modalVisible: boolean = false;
@@ -697,15 +694,6 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     if ((e.ctrlKey || e.metaKey) && (e.key === "'" || e.key === '`')) {
       e.preventDefault();
       terminalOpen = !terminalOpen;
-    }
-    // Ctrl + L ou Ctrl + Shift + I / Ctrl + Alt + I (Assistente IA / agy)
-    if (
-      ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') ||
-      ((e.ctrlKey || e.metaKey) && (e.shiftKey || e.altKey) && e.key.toLowerCase() === 'i')
-    ) {
-      e.preventDefault();
-      aiAssistantOpen = !aiAssistantOpen;
-      if (aiAssistantOpen) themeSettingsOpen = false;
     }
     // Ctrl + Shift + F (Busca Global no Workspace) vs Ctrl + F (Localizar no Documento)
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
@@ -1658,11 +1646,6 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     }
   }
 
-  function handleOpenAiWithFile(node: FileNode) {
-    aiAssistantOpen = true;
-    handleCopyContext(node);
-  }
-
   function handleInsertContentToEditor(text: string, isRichMarkdown: boolean = true) {
     if (!text) return;
     if (!activeTab || !activeEditorView) {
@@ -1696,38 +1679,6 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
 
   function handleInsertTerminalText(text: string) {
     handleInsertContentToEditor(text, false);
-  }
-
-  function handleInsertAiContent(text: string) {
-    handleInsertContentToEditor(text, true);
-  }
-
-  function getEditorSelectedText(): string {
-    if (activeEditorView) {
-      const { from, to } = activeEditorView.state.selection;
-      if (from !== to) {
-        return activeEditorView.state.doc.textBetween(from, to, '\n');
-      }
-    }
-    return '';
-  }
-
-  function handleOpenAiAssistant(command?: string) {
-    aiAssistantOpen = true;
-    themeSettingsOpen = false;
-    if (command) {
-      const trimmed = command.replace(/^(?:npx\s+)?(?:agy|gemini|claude|muse|ai)\s*/i, '').trim();
-      if (trimmed) {
-        const trySubmit = (attempts = 0) => {
-          if (aiPanelRef && typeof aiPanelRef.submitPrompt === 'function') {
-            aiPanelRef.submitPrompt(trimmed);
-          } else if (attempts < 10) {
-            setTimeout(() => trySubmit(attempts + 1), 100);
-          }
-        };
-        setTimeout(trySubmit, 80);
-      }
-    }
   }
 
   async function handleRunTerminalCommand(command: string, customTitle?: string) {
@@ -1866,11 +1817,6 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       {activeProjectId}
       {recentProjects}
       {sidebarOpen}
-      {aiAssistantOpen}
-      onToggleAiAssistant={() => {
-        aiAssistantOpen = !aiAssistantOpen;
-        if (aiAssistantOpen) themeSettingsOpen = false;
-      }}
       onSelectProject={switchToProject}
       onCloseProject={confirmCloseProject}
       onOpenNewProject={openFolderDialog}
@@ -1903,7 +1849,6 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         onCopyContext={handleCopyContext}
         onDuplicateEntry={handleDuplicateEntry}
         onMoveEntry={handleMoveEntry}
-        onOpenAiWithFile={handleOpenAiWithFile}
         onQuickOpen={() => (quickOpenVisible = true)}
         onGlobalSearch={() => (globalSearchVisible = true)}
         onOpenTemplates={() => (templateModalOpen = true)}
@@ -1915,19 +1860,13 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       <TopBar
         editorView={activeEditorView}
         {themeSettingsOpen}
-        {aiAssistantOpen}
         hasFolder={!!currentFolderPath}
         onSave={saveCurrentFile}
         onPrint={() => window.print()}
         onCopyHtml={handleCopyAsHtml}
         onFormatDocument={handleFormatDocument}
-        onToggleAiAssistant={() => {
-          aiAssistantOpen = !aiAssistantOpen;
-          if (aiAssistantOpen) themeSettingsOpen = false;
-        }}
         onToggleThemeSettings={() => {
           themeSettingsOpen = !themeSettingsOpen;
-          if (themeSettingsOpen) aiAssistantOpen = false;
         }}
         {splitActive}
         onToggleSplit={toggleSplitView}
@@ -2142,33 +2081,12 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
           bind:orientation={terminalOrientation}
           bind:isMaximized={terminalMaximized}
           onInsertText={handleInsertTerminalText}
-          onOpenAiAssistant={handleOpenAiAssistant}
           onSubmitDecision={handleTerminalDecisionSubmit}
           onTerminalStatusChange={(st) => (terminalSessionStatus = st)}
           onClose={() => (terminalOpen = false)}
         />
       </div>
     </main>
-
-    <!-- Painel Lateral Direito: Assistente IA (Antigravity CLI / agy / Muse / Gemini) -->
-    {#if aiAssistantOpen}
-      <AiAssistantPanel
-        bind:this={aiPanelRef}
-        visible={aiAssistantOpen}
-        projectId={activeProjectId || 'default'}
-        {currentFolderPath}
-        activeDocTitle={activeTab?.title || ''}
-        activeDocStats={stats}
-        getActiveDocContent={() => activeTab?.content || ''}
-        onInsertText={handleInsertAiContent}
-        onRunTerminalCommand={handleRunTerminalCommand}
-        onOpenStandAloneTerminal={handleOpenStandAloneTerminal}
-        onOpenAiMonitor={handleOpenAiMonitor}
-        onOpenExternalTerminal={handleOpenExternalTerminal}
-        getEditorSelection={getEditorSelectedText}
-        onClose={() => (aiAssistantOpen = false)}
-      />
-    {/if}
 
     <!-- Painel Lateral Direito: Cores & Temas (Gaveta Fixa) -->
     <ThemeSettings

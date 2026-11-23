@@ -28,7 +28,6 @@
   export let onDuplicateEntry: (path: string) => void = () => {};
   export let onOpenTerminalInFolder: (path: string) => void = () => {};
   export let onCopyContext: (node: FileNode) => void = () => {};
-  export let onOpenAiWithFile: (node: FileNode) => void = () => {};
 
   let menuEl: HTMLDivElement;
   let posX = x;
@@ -223,18 +222,6 @@
   >
     <Sparkles size={14} class="menu-icon sparkle-color" />
     <span>Copiar como Contexto de IA</span>
-  </button>
-
-  <button
-    class="menu-item ai-action"
-    role="menuitem"
-    on:click={() => {
-      onClose();
-      onOpenAiWithFile(node);
-    }}
-  >
-    <MessageSquare size={14} class="menu-icon sparkle-color" />
-    <span>Perguntar ao Chat IA</span>
   </button>
 </div>
 

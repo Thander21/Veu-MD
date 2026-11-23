@@ -31,7 +31,6 @@
   export let onCreateInFolder: (folderPath: string, isDir: boolean) => void;
   export let onOpenTerminalInFolder: (path: string) => void;
   export let onCopyContext: ((node: FileNode) => void) | undefined = undefined;
-  export let onOpenAiWithFile: ((node: FileNode) => void) | undefined = undefined;
   export let onDuplicateEntry: ((path: string) => void) | undefined = undefined;
   export let onMoveEntry: ((sourcePath: string, targetFolderPath: string) => void) | undefined = undefined;
   export let onContextMenu: ((e: MouseEvent, node: FileNode) => void) | undefined = undefined;
@@ -192,10 +191,9 @@
       <span class="node-actions" role="toolbar" tabindex="-1" on:click|stopPropagation on:keydown|stopPropagation>
         <button
           class="item-act-btn"
-          title="Abrir no Assistente IA com Contexto da Pasta"
+          title="Copiar Contexto da Pasta"
           on:click={() => {
-            if (onOpenAiWithFile) onOpenAiWithFile(node);
-            else if (onCopyContext) onCopyContext(node);
+            if (onCopyContext) onCopyContext(node);
           }}
         >
           <Sparkles size={12} color="#cba6f7" />
@@ -253,7 +251,6 @@
             {onCreateInFolder}
             {onOpenTerminalInFolder}
             {onCopyContext}
-            {onOpenAiWithFile}
             {onDuplicateEntry}
             {onMoveEntry}
             {onContextMenu}
@@ -289,10 +286,9 @@
         {#if isViewable(node.extension) && !BINARY_EXTENSIONS.has((node.extension || '').toLowerCase())}
           <button
             class="item-act-btn"
-            title="Abrir no Assistente IA com Contexto"
+            title="Copiar Contexto do Arquivo"
             on:click={() => {
-              if (onOpenAiWithFile) onOpenAiWithFile(node);
-              else if (onCopyContext) onCopyContext(node);
+              if (onCopyContext) onCopyContext(node);
             }}
           >
             <Sparkles size={12} color="#cba6f7" />
