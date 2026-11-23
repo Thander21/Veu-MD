@@ -9,7 +9,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 ---
 
 **Design**: `.specs/features/guardrails-test-runner-spec-ref/design.md`
-**Status**: In Progress
+**Status**: Done
 **Approved**: 2026-11-23 - user: "aprovado"
 **Build**: `npm run check; npm run check:rust; npm test; npm run test:rust`
 **Run rust**: `npm run test:rust`
@@ -232,9 +232,9 @@ T7 → T8
 
 **Done when**:
 
-- [ ] `scripts/test_guardrails_test_runner_spec_ref.mjs` verifies contracts, formatter truncation (60 lines), UI badges, modal accessibility, and PTY wiring
-- [ ] Registered in `scripts/run_all_tests.mjs`
-- [ ] Full gate passes: `npm run check && npm run check:rust && npm test && npm run test:rust`
+- [x] `scripts/test_guardrails_test_runner_spec_ref.mjs` verifies contracts, formatter truncation (60 lines), UI badges, modal accessibility, and PTY wiring
+- [x] Registered in `scripts/run_all_tests.mjs`
+- [x] Full gate passes: `npm run check && npm run check:rust && npm test && npm run test:rust`
 
 **Tests**: integration
 **Gate**: full

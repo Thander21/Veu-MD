@@ -29,7 +29,12 @@ const testSuites = [
   { name: 'Inline Mermaid Diagrams Rendering', script: 'scripts/test_mermaid_diagrams.mjs' },
   { name: 'Native AI Chat & Process Pipeline', script: 'scripts/test_ai_native_chat.mjs' },
   { name: 'AI Terminal Monitor & Multi-Project Sessions', script: 'scripts/test_ai_terminal_monitor_and_project_sessions.mjs' },
-  { name: 'AI Chat UX & Robustness', script: 'scripts/test_ai_chat_ux_and_robustness.mjs' }
+  { name: 'AI Chat UX & Robustness', script: 'scripts/test_ai_chat_ux_and_robustness.mjs' },
+  { name: 'Sidebar Refinement & Explorer', script: 'scripts/test_sidebar_refinement.mjs' },
+  { name: 'Terminal Camaleão, Command Deck & Idle Hook', script: 'scripts/test_terminal_camaleao_command_deck.mjs' },
+  { name: 'SDD Context Injection & Active Task Lock', script: 'scripts/test_sdd_context_injection_task_lock.mjs' },
+  { name: 'File Watcher, Snapshots & Ghost Diff', script: 'scripts/test_filewatcher_ghost_diff_audit_panel.mjs' },
+  { name: 'Guardrails Determinísticos, SPEC-REF & Runner de Testes', script: 'scripts/test_guardrails_test_runner_spec_ref.mjs' }
 ];
 
 console.log('🚀 Executando Suíte Completa de Testes Automatizados (Modo Fail-Fast)\n');
