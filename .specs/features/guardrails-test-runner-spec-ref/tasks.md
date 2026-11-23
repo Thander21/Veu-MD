@@ -189,9 +189,9 @@ T7 → T8
 
 **Done when**:
 
-- [ ] `ActiveTaskBanner.svelte` displays running/passed/failed badge when verification state is active
-- [ ] `StatusBar.svelte` displays persistent guardrail status indicator opening `GuardrailsModal`
-- [ ] Gate check passes: `npm run check`
+- [x] `ActiveTaskBanner.svelte` displays running/passed/failed badge when verification state is active
+- [x] `StatusBar.svelte` displays persistent guardrail status indicator opening `GuardrailsModal`
+- [x] Gate check passes: `npm run check`
 
 **Tests**: none
 **Gate**: build

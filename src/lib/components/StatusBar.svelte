@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { TerminalSquare, FileText, Sparkles, Cloud, CloudOff, CloudUpload } from 'lucide-svelte';
+  import { TerminalSquare, FileText, Sparkles, Cloud, CloudOff, CloudUpload, ShieldCheck, ShieldAlert, Loader2 } from 'lucide-svelte';
   import type { SyncStatus } from '../services/cloudSyncService';
   import { APP_VERSION } from '../../version';
 
@@ -15,6 +15,19 @@
   export let syncStatus: SyncStatus = 'disabled';
   export let pendingSyncCount: number = 0;
   export let onOpenCloudSync: () => void = () => {};
+  export let diffFileCount: number = 0;
+  export let onOpenAuditDiff: (() => void) | undefined = undefined;
+  export let guardrailStatus: 'idle' | 'running' | 'passed' | 'failed' = 'idle';
+  export let onOpenGuardrails: (() => void) | undefined = undefined;
+  export let terminalSessionStatus: {
+    hasActiveSession: boolean;
+    sessionTitle: string;
+    attentionNeeded: boolean;
+  } = {
+    hasActiveSession: false,
+    sessionTitle: '',
+    attentionNeeded: false
+  };
 </script>
 
 <footer class="statusbar">
@@ -36,6 +49,13 @@
       <span class="dot">•</span>
       <span class="stat-item notification">{notification}</span>
     {/if}
+  </div>
+
+  <!-- Identidade Central Oficial: V.E.U MD V {APP_VERSION} by Rahman Brussolo -->
+  <div class="center-brand" title="V.E.U MD v{APP_VERSION} — Desenvolvido por Rahman Brussolo">
+    <span class="brand-name">V.E.U MD</span>
+    <span class="brand-version">v{APP_VERSION}</span>
+    <span class="brand-author">by Rahman Brussolo</span>
   </div>
 
   <div class="right-group">
@@ -64,7 +84,59 @@
       {/if}
     </button>
     <span class="stat-item">UTF-8</span>
-    <span class="stat-item version-badge" title="Versão do Veu MD">v{APP_VERSION}</span>
+    {#if onOpenGuardrails}
+      <button
+        type="button"
+        class="guardrail-status-chip"
+        class:running={guardrailStatus === 'running'}
+        class:passed={guardrailStatus === 'passed'}
+        class:failed={guardrailStatus === 'failed'}
+        title="Guardrails SPEC-REF & Runner de Testes"
+        on:click={onOpenGuardrails}
+      >
+        {#if guardrailStatus === 'running'}
+          <Loader2 size={11} class="spin" />
+          <span>Verificando</span>
+        {:else if guardrailStatus === 'failed'}
+          <ShieldAlert size={11} />
+          <span>Falha</span>
+        {:else if guardrailStatus === 'passed'}
+          <ShieldCheck size={11} />
+          <span>OK</span>
+        {:else}
+          <ShieldCheck size={11} style="opacity: 0.7;" />
+          <span>Guardrails</span>
+        {/if}
+      </button>
+    {/if}
+    {#if diffFileCount > 0 && onOpenAuditDiff}
+      <button
+        type="button"
+        class="audit-peek-chip"
+        title={`Auditar ${diffFileCount} arquivo(s) modificado(s) (Ghost Diff)`}
+        on:click={onOpenAuditDiff}
+      >
+        <span class="scale-icon">⚖️</span>
+        <span>Diff ({diffFileCount})</span>
+      </button>
+    {/if}
+    {#if !terminalOpen && terminalSessionStatus.hasActiveSession}
+      <button
+        type="button"
+        class="terminal-peek-chip"
+        class:attention={terminalSessionStatus.attentionNeeded}
+        title={terminalSessionStatus.attentionNeeded
+          ? 'Atenção necessária no terminal! Clique para abrir.'
+          : 'Terminal em execução em segundo plano. Clique para abrir.'}
+        on:click={onToggleTerminal}
+      >
+        <span class="peek-dot" class:pulsing={terminalSessionStatus.attentionNeeded}></span>
+        <span class="peek-title">{terminalSessionStatus.sessionTitle || 'Terminal'}</span>
+        {#if terminalSessionStatus.attentionNeeded}
+          <span class="peek-badge">Atenção</span>
+        {/if}
+      </button>
+    {/if}
     <button
       class="term-btn"
       class:active={terminalOpen}
@@ -99,15 +171,39 @@
     opacity: 1;
   }
 
-  .version-badge {
-    font-size: 10px;
+  .center-brand {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--veu-text-color);
+    opacity: 0.85;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  .brand-name {
     font-weight: 600;
-    opacity: 0.75;
-    padding: 1px 6px;
-    border-radius: 4px;
-    background: rgba(255, 255, 255, 0.06);
-    letter-spacing: 0.3px;
+    color: var(--veu-h1-color, #cba6f7);
+    letter-spacing: 0.5px;
+  }
+
+  .brand-version {
+    font-weight: 600;
+    font-size: 10px;
+    padding: 0.5px 5px;
+    border-radius: 3px;
+    background: rgba(203, 166, 247, 0.15);
     color: var(--veu-h2-color, #a6e3a1);
+  }
+
+  .brand-author {
+    font-size: 10.5px;
+    opacity: 0.7;
+    font-style: italic;
   }
 
   .stats-group, .right-group {
@@ -124,6 +220,88 @@
 
   .dot {
     opacity: 0.4;
+  }
+
+  .audit-peek-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 18px;
+    padding: 0 6px;
+    border-radius: 9999px;
+    border: 1px solid var(--veu-h1-color, #cba6f7);
+    background-color: rgba(203, 166, 247, 0.12);
+    color: var(--veu-h1-color, #cba6f7);
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+
+  .audit-peek-chip:hover {
+    background-color: var(--veu-h1-color, #cba6f7);
+    color: #11111b;
+  }
+
+  .terminal-peek-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 18px;
+    padding: 0 7px;
+    border-radius: 9999px;
+    border: 1px solid var(--veu-border-color);
+    background-color: var(--veu-active-item-bg, rgba(203, 166, 247, 0.1));
+    color: var(--veu-text-color);
+    font-size: 10px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .terminal-peek-chip:hover {
+    border-color: var(--veu-h1-color, #cba6f7);
+    color: #ffffff;
+  }
+
+  .terminal-peek-chip.attention {
+    border-color: #ef4444;
+    background-color: rgba(239, 68, 68, 0.15);
+    color: #fca5a5;
+  }
+
+  .peek-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: #10b981;
+  }
+
+  .peek-dot.pulsing {
+    background-color: #ef4444;
+    animation: peekPulse 1s infinite alternate;
+  }
+
+  @keyframes peekPulse {
+    from {
+      opacity: 0.4;
+      transform: scale(0.85);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1.2);
+    }
+  }
+
+  .peek-badge {
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    background-color: #ef4444;
+    color: #ffffff;
+    padding: 1px 4px;
+    border-radius: 3px;
+    letter-spacing: 0.4px;
   }
 
   .term-btn,
@@ -150,6 +328,37 @@
   .term-btn.active,
   .sync-btn.active {
     color: var(--veu-h1-color);
+  }
+
+  .guardrail-status-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 7px;
+    border-radius: 4px;
+    border: 1px solid rgba(166, 173, 200, 0.25);
+    background: transparent;
+    color: var(--veu-text-color);
+    font-size: 10.5px;
+    cursor: pointer;
+  }
+
+  .guardrail-status-chip.running {
+    border-color: rgba(203, 166, 247, 0.4);
+    color: #cba6f7;
+    background: rgba(203, 166, 247, 0.12);
+  }
+
+  .guardrail-status-chip.passed {
+    border-color: rgba(166, 227, 161, 0.4);
+    color: #a6e3a1;
+    background: rgba(166, 227, 161, 0.14);
+  }
+
+  .guardrail-status-chip.failed {
+    border-color: rgba(243, 139, 168, 0.45);
+    color: #f38ba8;
+    background: rgba(243, 139, 168, 0.18);
   }
 </style>
 
