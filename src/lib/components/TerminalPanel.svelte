@@ -91,11 +91,13 @@
 
   async function handleConfirmAiLaunch(command: string) {
     pendingAiLaunchId = null;
-    await injectToActiveTerminal(command + "\r");
-    const tab = getActiveTab();
-    if (tab) {
-      runningBySession = { ...runningBySession, [tab.id]: true };
+    if (!getActiveTab()) {
+      await ensureSessionForActiveProject();
     }
+    const tab = getActiveTab();
+    if (!tab) return;
+    await injectToActiveTerminal(command + "\r");
+    runningBySession = { ...runningBySession, [tab.id]: true };
   }
 
   function handleDecisionSubmit(payload: {

@@ -142,3 +142,9 @@ Proof: run unit | ✓ Obsolete VeuLab and Chat IA files and triggers are absent
 
 **C7** - `AGENTS.md` is updated to reflect single-engine `xterm.js` and removed VeuLab/Chat IA (DOC-01, AC 3)
 Proof: run unit | ✓ AGENTS.md reflects xterm-only terminal without VeuLab or Chat IA
+
+---
+
+## Handoff
+
+**Dispatched:** Verifier at 710553d (returned)

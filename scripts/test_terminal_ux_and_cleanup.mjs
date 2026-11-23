@@ -107,6 +107,9 @@ export async function run() {
 
   // C2: Bottom footer bar, no duplicate top Clear button or VeuLab switcher
   assert.ok(termPanelSrc.includes('terminal-footer-bar'), 'TerminalPanel deve ter terminal-footer-bar');
+  const clearClickMatches = termPanelSrc.match(/on:click=\{handleClearTerminal\}/g) || [];
+  assert.equal(clearClickMatches.length, 1, 'handleClearTerminal deve aparecer apenas uma vez (no rodapé, sem duplicata no topo)');
+  assert.ok(termPanelSrc.includes('ensureSessionForActiveProject()') && termPanelSrc.includes('if (!getActiveTab())'), 'handleConfirmAiLaunch deve garantir sessão ativa antes de injetar comando');
   assert.ok(!termPanelSrc.includes('TerminalVeuPanel'), 'TerminalPanel não deve importar TerminalVeuPanel');
   assert.ok(!termPanelSrc.includes('engine-switch'), 'TerminalPanel não deve ter switcher VeuLab');
   assert.ok(!termPanelSrc.includes('AiAssistantPanel'), 'TerminalPanel não deve referenciar AiAssistantPanel');
