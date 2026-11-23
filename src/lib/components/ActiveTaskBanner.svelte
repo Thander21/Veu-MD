@@ -85,11 +85,11 @@
       <button
         type="button"
         class="banner-btn complete-btn"
-        title="Marcar tarefa como concluída e liberar trava"
+        title="Aprovar & Concluir Tarefa (marca [x] em tasks.md e prepara a próxima)"
         on:click={handleComplete}
       >
         <CheckCircle2 size={11} />
-        <span>Concluir</span>
+        <span>Aprovar &amp; Concluir</span>
       </button>
 
       <button

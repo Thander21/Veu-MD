@@ -18,6 +18,7 @@
   export let currentFolderPath: string = '';
   export let onClose: () => void;
   export let onRollbackSuccess: ((filePath: string) => void) | undefined = undefined;
+  export let onApproveAndCompleteTask: ((task: LockedTask) => void) | undefined = undefined;
 
   let activeLockedTask: LockedTask | null = null;
   taskLockStore.subscribe((task) => {
@@ -100,6 +101,23 @@
         </div>
 
         <div class="header-right">
+          {#if activeLockedTask && onApproveAndCompleteTask}
+            <button
+              type="button"
+              class="header-action-btn approve-task-btn"
+              title={`Aprovar & Concluir Tarefa ${activeLockedTask.id} (marca [x] em tasks.md)`}
+              on:click={() => {
+                if (!activeLockedTask || !onApproveAndCompleteTask) return;
+                const copy = { ...activeLockedTask };
+                taskLockStore.unlockTask();
+                onApproveAndCompleteTask(copy);
+                onClose();
+              }}
+            >
+              <CheckCircle2 size={13} color="#4ade80" />
+              <span>Aprovar &amp; Concluir Tarefa</span>
+            </button>
+          {/if}
           <button class="header-action-btn" title="Atualizar Diff do Workspace" on:click={handleRefresh}>
             <span class="refresh-icon-wrapper" class:spin={$diffAuditStore.isLoading}>
               <RefreshCw size={13} />

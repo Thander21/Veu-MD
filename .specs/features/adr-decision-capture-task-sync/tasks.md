@@ -136,8 +136,8 @@ T3 → T4 → T5 → T6
 
 **Done when**:
 
-- [ ] `ActiveTaskBanner.svelte` and `AuditDiffModal.svelte` expose "Aprovar & Concluir Tarefa" callback
-- [ ] Gate check passes: `npm run check`
+- [x] `ActiveTaskBanner.svelte` and `AuditDiffModal.svelte` expose "Aprovar & Concluir Tarefa" callback
+- [x] Gate check passes: `npm run check`
 
 **Tests**: none
 **Gate**: build
