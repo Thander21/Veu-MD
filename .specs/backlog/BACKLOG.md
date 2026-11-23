@@ -18,7 +18,7 @@ O **Véu MD** mantém seu núcleo nativo ultraleve em Rust (~5 MB de RAM) e reje
 | **BL-002** | [Injeção Automática de Contexto & Active Task Lock](./BL-002-sdd-context-injection-task-lock.md) | Orquestração SDD | P1 | Implementado | BL-001 |
 | **BL-003** | [File Watcher, Snapshots & Painel de Ghost Diff](./BL-003-filewatcher-ghost-diff-audit-panel.md) | Auditoria de Código | P1 | Implementado | BL-002 |
 | **BL-004** | [Guardrails Determinísticos, SPEC-REF & Runner de Testes](./BL-004-guardrails-test-runner-spec-ref.md) | Qualidade & Governança | P2 | Implementado | BL-003 |
-| **BL-005** | [Captura de Decisões (ADR) & Sincronização de Checklists](./BL-005-adr-decision-capture-task-sync.md) | Documentação Viva | P2 | Pronto para Spec | BL-003 |
+| **BL-005** | [Captura de Decisões (ADR) & Sincronização de Checklists](./BL-005-adr-decision-capture-task-sync.md) | Documentação Viva | P2 | Implementado | BL-003 |
 | **BL-006** | [Estratégia de Marketing, Build in Public & Isca Web](./BL-006-build-in-public-and-marketing-engine.md) | Distribuição & GTM | P2 | Pronto para Spec | Nenhuma |
 | **BL-007** | [Higiene Git, Consolidação de Artefatos Não Comitados & Validação Limpa](./BL-007-git-hygiene-uncommitted-artifacts.md) | Governança & Pipeline SDD | P2 | Implementado | Nenhuma |
 

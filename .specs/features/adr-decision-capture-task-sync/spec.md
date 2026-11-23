@@ -99,16 +99,16 @@ Explicitly excluded. Documented to prevent scope creep.
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| ADR-01 | P1: Parser de Perguntas no Terminal & Cartão de Decisão | Specify | Pending |
-| ADR-02 | P1: Parser de Perguntas no Terminal & Cartão de Decisão | Specify | Pending |
-| ADR-03 | P1: Registro Automático de ADR em `spec.md` & Envio ao PTY | Specify | Pending |
-| ADR-04 | P1: Registro Automático de ADR em `spec.md` & Envio ao PTY | Specify | Pending |
-| ADR-05 | P1: Registro Automático de ADR em `spec.md` & Envio ao PTY | Specify | Pending |
-| SYNC-01 | P1: Sincronização Bidirecional de Checklists (`tasks.md`) | Specify | Pending |
-| SYNC-02 | P1: Sincronização Bidirecional de Checklists (`tasks.md`) | Specify | Pending |
-| SYNC-03 | P1: Sincronização Bidirecional de Checklists (`tasks.md`) | Specify | Pending |
+| ADR-01 | P1: Parser de Perguntas no Terminal & Cartão de Decisão | Execute | Verified |
+| ADR-02 | P1: Parser de Perguntas no Terminal & Cartão de Decisão | Execute | Verified |
+| ADR-03 | P1: Registro Automático de ADR em `spec.md` & Envio ao PTY | Execute | Verified |
+| ADR-04 | P1: Registro Automático de ADR em `spec.md` & Envio ao PTY | Execute | Verified |
+| ADR-05 | P1: Registro Automático de ADR em `spec.md` & Envio ao PTY | Execute | Verified |
+| SYNC-01 | P1: Sincronização Bidirecional de Checklists (`tasks.md`) | Execute | Verified |
+| SYNC-02 | P1: Sincronização Bidirecional de Checklists (`tasks.md`) | Execute | Verified |
+| SYNC-03 | P1: Sincronização Bidirecional de Checklists (`tasks.md`) | Execute | Verified |
 
-**Coverage:** 8 total, 0 mapped to tasks, 8 unmapped
+**Coverage:** 8 total, 8 mapped to tasks, 0 unmapped
 
 ---
 

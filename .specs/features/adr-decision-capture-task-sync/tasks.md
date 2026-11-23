@@ -208,5 +208,5 @@ Proof: run unit | ✓ BL-005 bidirectional checklist sync and next-task prep ver
 ## Handoff
 
 **Settled mid-build:** none
-**Dispatched:** none
+**Dispatched:** Verifier subagent at HEAD fe52550
 **Walked:** none
