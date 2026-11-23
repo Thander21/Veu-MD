@@ -35,10 +35,16 @@
   import type { ThemeConfig } from "../types";
   import TerminalVeuPanel from "./TerminalVeuPanel.svelte";
   import TerminalDecisionCard from "./TerminalDecisionCard.svelte";
+  import AiLaunchModal from "./AiLaunchModal.svelte";
   import {
     parseTerminalDecisionPrompt,
     type ParsedDecisionPrompt,
   } from "../utils/adrAndChecklist";
+  import {
+    resolveFooterActionsState,
+    detectPromptIdle,
+    type AiCliId,
+  } from "../utils/terminalContext";
   import {
     spawnTerminalIpc,
     writeTerminalIpc,
@@ -54,6 +60,47 @@
 
   let pendingDecisionsBySession: Record<string, ParsedDecisionPrompt | null> = {};
   let outputTailBySession: Record<string, string> = {};
+  let runningBySession: Record<string, boolean> = {};
+  let pendingAiLaunchId: AiCliId | null = null;
+
+  $: activeTail = activeTermId ? outputTailBySession[activeTermId] || "" : "";
+  $: activeHasPendingDecision = activeTermId
+    ? Boolean(pendingDecisionsBySession[activeTermId])
+    : false;
+  $: activeIsRunning = activeTermId ? Boolean(runningBySession[activeTermId]) : false;
+  $: footerState = resolveFooterActionsState({
+    hasPendingDecision: activeHasPendingDecision,
+    stdoutTail: activeTail,
+    isCommandRunning: activeIsRunning,
+  });
+
+  function handleApprovePrompt() {
+    const tab = getActiveTab();
+    if (!tab) return;
+    const sessionId = tab.id;
+    writeTerminalIpc(sessionId, "y\r");
+    pendingDecisionsBySession = { ...pendingDecisionsBySession, [sessionId]: null };
+    outputTailBySession[sessionId] = "";
+    tab.termInstance?.focus();
+  }
+
+  function handleAbortCommand() {
+    const tab = getActiveTab();
+    if (!tab) return;
+    const sessionId = tab.id;
+    writeTerminalIpc(sessionId, "\x03");
+    runningBySession = { ...runningBySession, [sessionId]: false };
+    tab.termInstance?.focus();
+  }
+
+  async function handleConfirmAiLaunch(command: string) {
+    pendingAiLaunchId = null;
+    await injectToActiveTerminal(command + "\r");
+    const tab = getActiveTab();
+    if (tab) {
+      runningBySession = { ...runningBySession, [tab.id]: true };
+    }
+  }
 
   function handleDecisionSubmit(payload: {
     choice: string;
@@ -344,6 +391,9 @@
     const tab = getActiveTab();
     if (!tab || !tab.termInstance) return;
     tab.termInstance.clear();
+    outputTailBySession[tab.id] = "";
+    pendingDecisionsBySession = { ...pendingDecisionsBySession, [tab.id]: null };
+    runningBySession = { ...runningBySession, [tab.id]: false };
     writeTerminalIpc(tab.id, "\x0c").catch(() => {});
   }
 
@@ -765,6 +815,8 @@
             ...pendingDecisionsBySession,
             [id]: parsedDecision,
           };
+        } else if (detectPromptIdle(nextTail)) {
+          runningBySession = { ...runningBySession, [id]: false };
         }
 
         if (!visible) {
@@ -784,8 +836,14 @@
       });
 
       term.onData((data) => {
-        if (data.includes('\r') && pendingDecisionsBySession[id]) {
-          pendingDecisionsBySession = { ...pendingDecisionsBySession, [id]: null };
+        if (data.includes('\r')) {
+          if (pendingDecisionsBySession[id]) {
+            pendingDecisionsBySession = { ...pendingDecisionsBySession, [id]: null };
+          }
+          runningBySession = { ...runningBySession, [id]: true };
+        }
+        if (data === '\x03') {
+          runningBySession = { ...runningBySession, [id]: false };
         }
         writeTerminalIpc(id, data);
       });
@@ -1240,14 +1298,6 @@
             </button>
           {/if}
 
-          <button
-            class="action-btn"
-            title="Limpar tela (Clear)"
-            on:click={handleClearTerminal}
-          >
-            <Eraser size={13} />
-          </button>
-
           <div class="action-divider"></div>
 
           <!-- Alternar Orientação -->
@@ -1295,32 +1345,32 @@
           <span class="deck-label">CLIs:</span>
           <button
             class="deck-btn cli-claude"
-            title="Iniciar Claude Code (claude)"
-            on:click={() => injectToActiveTerminal('claude\r')}
+            title="Iniciar Claude Code (escolher Normal ou Full Permission)"
+            on:click={() => (pendingAiLaunchId = 'claude')}
           >
             <span class="dot claude"></span>
             <span>Claude</span>
           </button>
           <button
             class="deck-btn cli-agy"
-            title="Iniciar Antigravity CLI (agy)"
-            on:click={() => injectToActiveTerminal('agy\r')}
+            title="Iniciar Antigravity CLI (escolher Normal ou Full Permission)"
+            on:click={() => (pendingAiLaunchId = 'agy')}
           >
             <span class="dot agy"></span>
             <span>Antigravity</span>
           </button>
           <button
             class="deck-btn cli-muse"
-            title="Iniciar Muse Code (muse)"
-            on:click={() => injectToActiveTerminal('muse\r')}
+            title="Iniciar Muse Code (escolher Normal ou Full Permission)"
+            on:click={() => (pendingAiLaunchId = 'muse')}
           >
             <span class="dot muse"></span>
             <span>Muse</span>
           </button>
           <button
             class="deck-btn cli-codex"
-            title="Iniciar ChatGPT / OpenAI Codex (codex)"
-            on:click={() => injectToActiveTerminal('codex\r')}
+            title="Iniciar ChatGPT / OpenAI Codex (escolher Normal ou Full Permission)"
+            on:click={() => (pendingAiLaunchId = 'codex')}
           >
             <span class="dot codex"></span>
             <span>Codex</span>
@@ -1358,30 +1408,6 @@
               <span>Injetar Spec</span>
             </button>
           {/if}
-          <button
-            class="deck-btn quick-approve"
-            title="Aprovar prompt de confirmação no terminal (y)"
-            on:click={() => injectToActiveTerminal('y\r')}
-          >
-            <Check size={11} />
-            <span>Aprovar (y)</span>
-          </button>
-          <button
-            class="deck-btn quick-abort"
-            title="Abortar comando ou cancelar streaming (Ctrl+C)"
-            on:click={() => injectToActiveTerminal('\x03')}
-          >
-            <span class="sigint-label">^C</span>
-            <span>Abortar</span>
-          </button>
-          <button
-            class="deck-btn quick-clear"
-            title="Limpar terminal (clear)"
-            on:click={() => injectToActiveTerminal('clear\r')}
-          >
-            <Eraser size={11} />
-            <span>Limpar</span>
-          </button>
         </div>
       </div>
 
@@ -1407,9 +1433,54 @@
           ></div>
         {/each}
       </div>
+
+      <!-- Rodapé Contextual do Terminal -->
+      <div class="terminal-footer-bar">
+        <div class="footer-status">
+          {#if footerState.showAbort}
+            <span class="running-indicator">Em execução...</span>
+          {/if}
+        </div>
+        <div class="footer-actions">
+          {#if footerState.showApprove}
+            <button
+              class="deck-btn quick-approve"
+              title="Aprovar prompt de confirmação no terminal (y)"
+              on:click={handleApprovePrompt}
+            >
+              <Check size={11} />
+              <span>Aprovar (y)</span>
+            </button>
+          {/if}
+          {#if footerState.showAbort}
+            <button
+              class="deck-btn quick-abort"
+              title="Abortar comando ou cancelar streaming (Ctrl+C)"
+              on:click={handleAbortCommand}
+            >
+              <span class="sigint-label">^C</span>
+              <span>Abortar</span>
+            </button>
+          {/if}
+          <button
+            class="deck-btn quick-clear"
+            title="Limpar terminal (clear)"
+            on:click={handleClearTerminal}
+          >
+            <Eraser size={11} />
+            <span>Limpar</span>
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
+
+<AiLaunchModal
+  providerId={pendingAiLaunchId}
+  onSelectMode={handleConfirmAiLaunch}
+  onClose={() => (pendingAiLaunchId = null)}
+/>
 
 <style>
   .command-deck-bar {
@@ -1830,5 +1901,36 @@
 
   :global(.xterm .xterm-screen) {
     cursor: text;
+  }
+
+  .terminal-footer-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 28px;
+    padding: 0 10px;
+    background-color: var(--veu-bg-sidebar, #181825);
+    border-top: 1px solid var(--veu-border-color, #313244);
+    flex-shrink: 0;
+    user-select: none;
+  }
+
+  .footer-status {
+    display: flex;
+    align-items: center;
+    font-size: 11px;
+    color: var(--veu-text-muted, #a6adc8);
+  }
+
+  .running-indicator {
+    color: var(--veu-h2-color, #a6e3a1);
+    font-weight: 500;
+  }
+
+  .footer-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
   }
 </style>

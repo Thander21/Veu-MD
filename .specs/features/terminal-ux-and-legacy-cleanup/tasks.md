@@ -76,7 +76,7 @@ T5 → T6 → T7 → T8
 **Gate**: `npm run check; node scripts/test_terminal_ux_and_cleanup.mjs`
 **Done When**: `AiLaunchModal.svelte` renders Normal and Full Permission modes with exact commands and caution warning, passes `svelte-check`.
 
-### T3: [ ] Refactor `TerminalPanel.svelte` footer, contextual `Aprovar`/`Abortar`, and 4-AI modal integration
+### T3: [x] Refactor `TerminalPanel.svelte` footer, contextual `Aprovar`/`Abortar`, and 4-AI modal integration
 **Where**: `src/lib/components/TerminalPanel.svelte`
 **Depends on**: T2
 **Tests**: `scripts/test_terminal_ux_and_cleanup.mjs`
