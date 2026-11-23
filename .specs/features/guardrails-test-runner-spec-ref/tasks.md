@@ -254,8 +254,8 @@ Proof: run rust | test commands::guardrails_cmd::tests::test_spec_ref_enforced_v
 **C3** - `detect_test_runner` identifies `Cargo.toml`, `package.json` (skipping npm init placeholder), `pubspec.yaml`, and `pytest` (RUNNER-01, AC 1; Edge Cases)
 Proof: run rust | test commands::guardrails_cmd::tests::test_detect_test_runner_manifests ... ok
 
-**C4** - `start_guardrails_verification` runs in isolated child process, cancels previous run, handles 120s timeout without zombies, and cancels on project close (RUNNER-02, AC 2; RUNNER-03, AC 3; RUNNER-04, AC 4; RUNNER-05, AC 5)
-Proof: run unit | ✓ BL-004 backend runner isolation, timeout, and cancellation contracts verified
+**C4** - `execute_runner_with_timeout` runs in isolated child process, cancels previous run, and enforces timeout without zombies (RUNNER-02, AC 2; RUNNER-03, AC 3; RUNNER-04, AC 4; RUNNER-05, AC 5)
+Proof: run rust | test commands::guardrails_cmd::tests::test_runner_isolation_timeout_and_cancellation ... ok
 
 **C5** - `guardrailsStore`, `ActiveTaskBanner`, `StatusBar`, `GuardrailsModal`, and `App.svelte` wire badges, 2000ms debounce, 60-line failure formatting, and PTY `stdin` injection with fallback warning (TELEM-01, AC 1-2; TELEM-02, AC 3-4; TELEM-03, AC 5-6)
 Proof: run unit | ✓ BL-004 frontend store, UI telemetry, and PTY injection verified
@@ -265,5 +265,5 @@ Proof: run unit | ✓ BL-004 frontend store, UI telemetry, and PTY injection ver
 ## Handoff
 
 **Settled mid-build:** none
-**Dispatched:** none
+**Dispatched:** Verifier subagent at HEAD f06a95d
 **Walked:** none

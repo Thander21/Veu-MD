@@ -204,10 +204,11 @@ pub fn scan_spec_ref_in_diff(file_path: &str, diff_text: &str) -> Vec<SpecRefVio
                 }
                 // Consome o contexto recente para que um SPEC-REF não vaze para o próximo símbolo
                 recent_added_lines.clear();
-            }
-            recent_added_lines.push(added.to_string());
-            if recent_added_lines.len() > 4 {
-                recent_added_lines.remove(0);
+            } else {
+                recent_added_lines.push(added.to_string());
+                if recent_added_lines.len() > 4 {
+                    recent_added_lines.remove(0);
+                }
             }
             current_new_line = current_new_line.saturating_add(1);
         } else if !raw_line.starts_with('-') {
@@ -465,6 +466,126 @@ pub fn cancel_guardrails_verification(
     Ok(())
 }
 
+/// Executa um `DetectedTestRunner` em processo filho isolado com timeout e suporte a cancelamento via `procs_map`.
+/// SPEC-REF: RUNNER-02, RUNNER-03, RUNNER-04, RUNNER-05
+pub fn execute_runner_with_timeout(
+    procs_map: &Arc<Mutex<HashMap<String, u32>>>,
+    project_id: &str,
+    runner: &DetectedTestRunner,
+    working_dir: &Path,
+    timeout: Duration,
+) -> (String, Option<i32>, String, bool) {
+    let started = Instant::now();
+
+    // Cancela qualquer execução anterior do mesmo projeto antes de spawnar
+    if let Ok(mut map) = procs_map.lock() {
+        if let Some(prev_pid) = map.remove(project_id) {
+            kill_process_tree(prev_pid);
+        }
+    }
+
+    let mut cmd = new_hidden_command(&runner.program);
+    cmd.args(&runner.args)
+        .current_dir(working_dir)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+
+    let mut child = match cmd.spawn() {
+        Ok(c) => c,
+        Err(err) => {
+            return (
+                "failed".to_string(),
+                None,
+                format!("Falha ao iniciar runner: {}", err),
+                false,
+            );
+        }
+    };
+
+    let pid = child.id();
+    if let Ok(mut map) = procs_map.lock() {
+        map.insert(project_id.to_string(), pid);
+    }
+
+    let stdout_handle = read_pipe_to_string(child.stdout.take());
+    let stderr_handle = read_pipe_to_string(child.stderr.take());
+
+    let mut timed_out = false;
+    let mut cancelled = false;
+    let mut exit_code: Option<i32> = None;
+
+    loop {
+        let still_active = procs_map
+            .lock()
+            .map(|m| m.get(project_id).copied() == Some(pid))
+            .unwrap_or(false);
+
+        if !still_active {
+            cancelled = true;
+            kill_process_tree(pid);
+            let _ = child.wait();
+            break;
+        }
+
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                exit_code = status.code();
+                break;
+            }
+            Ok(None) => {
+                if started.elapsed() >= timeout {
+                    timed_out = true;
+                    kill_process_tree(pid);
+                    let _ = child.wait();
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            Err(_) => {
+                break;
+            }
+        }
+    }
+
+    if let Ok(mut map) = procs_map.lock() {
+        if map.get(project_id).copied() == Some(pid) {
+            map.remove(project_id);
+        }
+    }
+
+    if cancelled {
+        let _ = stdout_handle.join();
+        let _ = stderr_handle.join();
+        return ("cancelled".to_string(), None, String::new(), true);
+    }
+
+    let stdout_str = stdout_handle.join().unwrap_or_default();
+    let stderr_str = stderr_handle.join().unwrap_or_default();
+    let combined_output = if stderr_str.trim().is_empty() {
+        stdout_str
+    } else if stdout_str.trim().is_empty() {
+        stderr_str
+    } else {
+        format!("{}\n{}", stdout_str, stderr_str)
+    };
+
+    let test_status = if timed_out {
+        "timeout".to_string()
+    } else if exit_code == Some(0) {
+        "passed".to_string()
+    } else {
+        "failed".to_string()
+    };
+
+    let final_output = if timed_out {
+        format!("{}\n[TIMEOUT] Processo encerrado após limite de tempo.", combined_output)
+    } else {
+        combined_output
+    };
+
+    (test_status, exit_code, final_output, false)
+}
+
 /// Inicia verificação determinística (SPEC-REF + Test Runner) em processo filho isolado com timeout de 120s.
 /// SPEC-REF: RUNNER-02, RUNNER-03, RUNNER-04
 #[tauri::command]
@@ -476,14 +597,6 @@ pub fn start_guardrails_verification(
     has_locked_task: bool,
     locked_task_id: Option<String>,
 ) -> Result<(), String> {
-    // Cancela execução anterior do mesmo projeto antes de iniciar nova
-    {
-        let mut procs = state.guardrail_processes.lock().map_err(|e| e.to_string())?;
-        if let Some(prev_pid) = procs.remove(&project_id) {
-            kill_process_tree(prev_pid);
-        }
-    }
-
     let procs_map: Arc<Mutex<HashMap<String, u32>>> = Arc::clone(&state.guardrail_processes);
     let event_name = format!("guardrails-result-{}", project_id);
 
@@ -512,107 +625,17 @@ pub fn start_guardrails_verification(
             return;
         };
 
-        let mut cmd = new_hidden_command(&runner.program);
-        cmd.args(&runner.args)
-            .current_dir(&folder_path)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-
-        let mut child = match cmd.spawn() {
-            Ok(c) => c,
-            Err(err) => {
-                let (overall_status, spec_ref_mode) =
-                    resolve_overall_status(has_locked_task, &violations, "failed");
-                let result = GuardrailVerificationResult {
-                    project_id,
-                    overall_status,
-                    spec_ref_mode,
-                    spec_ref_violations: violations,
-                    spec_ref_note: spec_note,
-                    test_status: "failed".to_string(),
-                    test_command: Some(runner.command),
-                    test_exit_code: None,
-                    test_output: format!("Falha ao iniciar runner: {}", err),
-                    duration_ms: started.elapsed().as_millis() as u64,
-                };
-                let _ = app.emit(&event_name, result);
-                return;
-            }
-        };
-
-        let pid = child.id();
-        if let Ok(mut map) = procs_map.lock() {
-            map.insert(project_id.clone(), pid);
-        }
-
-        let stdout_handle = read_pipe_to_string(child.stdout.take());
-        let stderr_handle = read_pipe_to_string(child.stderr.take());
-
-        let timeout = Duration::from_secs(120);
-        let mut timed_out = false;
-        let mut cancelled = false;
-        let mut exit_code: Option<i32> = None;
-
-        loop {
-            let still_active = procs_map
-                .lock()
-                .map(|m| m.get(&project_id).copied() == Some(pid))
-                .unwrap_or(false);
-
-            if !still_active {
-                cancelled = true;
-                kill_process_tree(pid);
-                let _ = child.wait();
-                break;
-            }
-
-            match child.try_wait() {
-                Ok(Some(status)) => {
-                    exit_code = status.code();
-                    break;
-                }
-                Ok(None) => {
-                    if started.elapsed() >= timeout {
-                        timed_out = true;
-                        kill_process_tree(pid);
-                        let _ = child.wait();
-                        break;
-                    }
-                    std::thread::sleep(Duration::from_millis(100));
-                }
-                Err(_) => {
-                    break;
-                }
-            }
-        }
-
-        if let Ok(mut map) = procs_map.lock() {
-            if map.get(&project_id).copied() == Some(pid) {
-                map.remove(&project_id);
-            }
-        }
+        let (test_status, exit_code, test_output, cancelled) = execute_runner_with_timeout(
+            &procs_map,
+            &project_id,
+            &runner,
+            Path::new(&folder_path),
+            Duration::from_secs(120),
+        );
 
         if cancelled {
             return;
         }
-
-        let stdout_str = stdout_handle.join().unwrap_or_default();
-        let stderr_str = stderr_handle.join().unwrap_or_default();
-        let combined_output = if stderr_str.trim().is_empty() {
-            stdout_str
-        } else if stdout_str.trim().is_empty() {
-            stderr_str
-        } else {
-            format!("{}\n{}", stdout_str, stderr_str)
-        };
-
-        let test_status = if timed_out {
-            "timeout".to_string()
-        } else if exit_code == Some(0) {
-            "passed".to_string()
-        } else {
-            "failed".to_string()
-        };
 
         let (overall_status, spec_ref_mode) =
             resolve_overall_status(has_locked_task, &violations, &test_status);
@@ -626,11 +649,7 @@ pub fn start_guardrails_verification(
             test_status,
             test_command: Some(runner.command),
             test_exit_code: exit_code,
-            test_output: if timed_out {
-                format!("{}\n[TIMEOUT] Processo encerrado após 120 segundos.", combined_output)
-            } else {
-                combined_output
-            },
+            test_output,
             duration_ms: started.elapsed().as_millis() as u64,
         };
 
@@ -647,23 +666,150 @@ mod tests {
     #[test]
     fn test_spec_ref_detects_missing_and_present_tags() {
         let diff = "\
-@@ -1,2 +1,10 @@
+@@ -1,2 +1,22 @@
 +/// SPEC-REF: GUARD-01
 +pub fn documented_fn() {}
 +
 +pub fn undocumented_fn() {}
++pub struct InlineTagged {} // SPEC-REF: GUARD-01
++pub struct MissingStruct {}
++
++// SPEC-REF: window-3
++// line 2
++// line 3
++pub fn within_three_lines() {}
++
++// SPEC-REF: window-4
++// line 2
++// line 3
++// line 4
++pub fn outside_three_lines() {}
 +
 +export async function fetchAudit() {}
 +// SPEC-REF: GUARD-01
 +export function taggedExport() {}
++export interface MissingInterface {}
++export type MissingType = string;
 ";
         let rs_violations = scan_spec_ref_in_diff("src-tauri/src/demo.rs", diff);
-        assert_eq!(rs_violations.len(), 1);
-        assert_eq!(rs_violations[0].symbol, "pub fn undocumented_fn");
+        let rs_symbols: Vec<&str> = rs_violations.iter().map(|v| v.symbol.as_str()).collect();
+        assert_eq!(
+            rs_symbols,
+            vec![
+                "pub fn undocumented_fn",
+                "pub struct MissingStruct",
+                "pub fn outside_three_lines"
+            ]
+        );
 
         let ts_violations = scan_spec_ref_in_diff("src/lib/demo.ts", diff);
-        assert_eq!(ts_violations.len(), 1);
+        assert_eq!(ts_violations.len(), 3);
         assert_eq!(ts_violations[0].symbol, "export async function fetchAudit");
+        assert_eq!(ts_violations[1].symbol, "export interface MissingInterface");
+        assert_eq!(ts_violations[2].symbol, "export type MissingType");
+
+        let js_diff = "@@ -0,0 +1,2 @@\n+export class JsMissing {}\n";
+        assert_eq!(scan_spec_ref_in_diff("a.js", js_diff).len(), 1);
+        assert_eq!(scan_spec_ref_in_diff("Comp.svelte", js_diff).len(), 1);
+
+        let py_diff = "@@ -0,0 +1,3 @@\n+def _private_helper():\n+def public_handler():\n";
+        let py_violations = scan_spec_ref_in_diff("mod.py", py_diff);
+        assert_eq!(py_violations.len(), 1);
+        assert_eq!(py_violations[0].symbol, "def public_handler");
+
+        let dart_diff = "@@ -0,0 +1,3 @@\n+class _PrivateWidget {}\n+class PublicWidget {}\n";
+        let dart_violations = scan_spec_ref_in_diff("w.dart", dart_diff);
+        assert_eq!(dart_violations.len(), 1);
+        assert_eq!(dart_violations[0].symbol, "class PublicWidget");
+    }
+
+    #[test]
+    fn test_runner_isolation_timeout_and_cancellation() {
+        let procs_map: Arc<Mutex<HashMap<String, u32>>> = Arc::new(Mutex::new(HashMap::new()));
+        let cwd = std::env::temp_dir();
+
+        // 1. Execução com sucesso
+        let pass_runner = if cfg!(windows) {
+            DetectedTestRunner {
+                command: "cmd /C echo ok".to_string(),
+                program: "cmd".to_string(),
+                args: vec!["/C".to_string(), "echo".to_string(), "ok".to_string()],
+            }
+        } else {
+            DetectedTestRunner {
+                command: "echo ok".to_string(),
+                program: "echo".to_string(),
+                args: vec!["ok".to_string()],
+            }
+        };
+        let (status, code, out, cancelled) = execute_runner_with_timeout(
+            &procs_map,
+            "proj-pass",
+            &pass_runner,
+            &cwd,
+            Duration::from_secs(5),
+        );
+        assert_eq!(status, "passed");
+        assert_eq!(code, Some(0));
+        assert!(!cancelled);
+        assert!(out.contains("ok"));
+        assert!(procs_map.lock().unwrap().is_empty());
+
+        // 2. Timeout rígido encerra processo filho e retorna status "timeout"
+        let slow_runner = if cfg!(windows) {
+            DetectedTestRunner {
+                command: "ping timeout".to_string(),
+                program: "cmd".to_string(),
+                args: vec!["/C".to_string(), "ping -n 6 127.0.0.1 >nul".to_string()],
+            }
+        } else {
+            DetectedTestRunner {
+                command: "sleep 5".to_string(),
+                program: "sleep".to_string(),
+                args: vec!["5".to_string()],
+            }
+        };
+        let (t_status, _, t_out, t_cancelled) = execute_runner_with_timeout(
+            &procs_map,
+            "proj-timeout",
+            &slow_runner,
+            &cwd,
+            Duration::from_millis(200),
+        );
+        assert_eq!(t_status, "timeout");
+        assert!(!t_cancelled);
+        assert!(t_out.contains("[TIMEOUT]"));
+        assert!(procs_map.lock().unwrap().is_empty());
+
+        // 3. Cancelamento externo remove PID do mapa e aborta processo ativo
+        let cancel_map = Arc::clone(&procs_map);
+        let cancel_runner = slow_runner;
+        let handle = std::thread::spawn(move || {
+            execute_runner_with_timeout(
+                &cancel_map,
+                "proj-cancel",
+                &cancel_runner,
+                &cwd,
+                Duration::from_secs(10),
+            )
+        });
+        let wait_start = Instant::now();
+        while !procs_map.lock().unwrap().contains_key("proj-cancel") {
+            assert!(
+                wait_start.elapsed() < Duration::from_secs(3),
+                "Processo de teste não foi registrado no mapa de cancelamento a tempo"
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        {
+            let mut m = procs_map.lock().unwrap();
+            if let Some(pid) = m.remove("proj-cancel") {
+                kill_process_tree(pid);
+            }
+        }
+        let (c_status, _, _, c_cancelled) = handle.join().unwrap();
+        assert!(c_cancelled);
+        assert_eq!(c_status, "cancelled");
     }
 
     #[test]
