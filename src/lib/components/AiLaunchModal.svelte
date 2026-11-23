@@ -11,12 +11,13 @@
   function handleWindowKeydown(e: KeyboardEvent) {
     if (providerId && e.key === 'Escape') {
       e.preventDefault();
+      e.stopPropagation();
       onClose();
     }
   }
 </script>
 
-<svelte:window on:keydown={handleWindowKeydown} />
+<svelte:window on:keydown|capture={handleWindowKeydown} />
 
 {#if config}
   <div

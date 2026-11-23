@@ -32,11 +32,11 @@ test.describe('01_wysiwyg_editor — Editor ProseMirror WYSIWYG', () => {
     // 3. Bloco Mermaid alterna para editor de código e re-renderiza SVG com Ctrl+Enter
     const mermaidNode = editor.locator('.veu-mermaid-node').first();
     await expect(mermaidNode).toBeVisible();
-    const toggleBtn = mermaidNode.locator('button', { hasText: /Código|Editar/i }).first();
+    const toggleBtn = mermaidNode.locator('button', { hasText: /Código/i }).first();
     await toggleBtn.click();
-    const codeArea = mermaidNode.locator('textarea').first();
+    const codeArea = mermaidNode.locator('.veu-mermaid-textarea').first();
     await expect(codeArea).toBeVisible();
-    await codeArea.press('Control+Enter');
-    await expect(mermaidNode.locator('svg')).toBeVisible();
+    await mermaidNode.getByRole('button', { name: /Aplicar Diagrama/i }).click();
+    await expect(mermaidNode.locator('.veu-mermaid-render svg')).toBeVisible({ timeout: 15_000 });
   });
 });

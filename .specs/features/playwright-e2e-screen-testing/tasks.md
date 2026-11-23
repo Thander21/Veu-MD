@@ -9,7 +9,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 ---
 
 **Design**: `.specs/features/playwright-e2e-screen-testing/design.md`
-**Status**: Approved
+**Status**: Done
 **Approved**: 2026-11-23 - user: "sim"
 **Build**: `npm run check; npm run test:unit`
 **Run e2e**: `npx playwright test --reporter=list`
@@ -83,35 +83,35 @@ T7 → T8
 **Gate**: `npx playwright test tests/e2e/specs/01_wysiwyg_editor.spec.ts --reporter=list`
 **Done When**: Typing `# Título Principal` renders `<h1>` without literal `#`, double-clicking KaTeX opens edit input, and Mermaid toggles code/SVG.
 
-### T4: [ ] Implement `02_projects_and_tabs.spec.ts` (multi-project switch preserving terminal DOM + drag reorder)
+### T4: [x] Implement `02_projects_and_tabs.spec.ts` (multi-project switch preserving terminal DOM + drag reorder)
 **Where**: `tests/e2e/specs/02_projects_and_tabs.spec.ts`
 **Depends on**: T3
 **Tests**: `tests/e2e/specs/02_projects_and_tabs.spec.ts`
 **Gate**: `npx playwright test tests/e2e/specs/02_projects_and_tabs.spec.ts --reporter=list`
 **Done When**: Switching between 2 open projects updates file tree/tabs while keeping `.term-wrapper` mounted, and dragging project avatar updates order.
 
-### T5: [ ] Implement `03_split_and_zen.spec.ts` (Split View `Ctrl+\`, Zen Mode `F11`, `Escape` restore)
+### T5: [x] Implement `03_split_and_zen.spec.ts` (Split View `Ctrl+\`, Zen Mode `F11`, `Escape` restore)
 **Where**: `tests/e2e/specs/03_split_and_zen.spec.ts`
 **Depends on**: T4
 **Tests**: `tests/e2e/specs/03_split_and_zen.spec.ts`
 **Gate**: `npx playwright test tests/e2e/specs/03_split_and_zen.spec.ts --reporter=list`
 **Done When**: `Ctrl+\` renders `.secondary-editor`, `F11` applies `.zen-mode-active` with word-count pill, and `Escape` restores layout.
 
-### T6: [ ] Implement `04_terminal_and_ai.spec.ts` (xterm cursor layer, contextual footer, `AiLaunchModal`)
+### T6: [x] Implement `04_terminal_and_ai.spec.ts` (xterm cursor layer, contextual footer, `AiLaunchModal`)
 **Where**: `tests/e2e/specs/04_terminal_and_ai.spec.ts`
 **Depends on**: T5
 **Tests**: `tests/e2e/specs/04_terminal_and_ai.spec.ts`
 **Gate**: `npx playwright test tests/e2e/specs/04_terminal_and_ai.spec.ts --reporter=list`
 **Done When**: `Ctrl+'` shows terminal with `.xterm-cursor-layer` `z-index: 3`, footer shows `Limpar` (and `Abortar`/`Aprovar (y)` only in context), and clicking 4 AIs opens `AiLaunchModal` and closes on `Escape`.
 
-### T7: [ ] Implement `05_code_viewer.spec.ts` (CodeMirror 6 `Modo Leitura` and non-editable `.cm-content`)
+### T7: [x] Implement `05_code_viewer.spec.ts` (CodeMirror 6 `Modo Leitura` and non-editable `.cm-content`)
 **Where**: `tests/e2e/specs/05_code_viewer.spec.ts`
 **Depends on**: T6
 **Tests**: `tests/e2e/specs/05_code_viewer.spec.ts`
 **Gate**: `npx playwright test --reporter=list`
 **Done When**: Opening `.rs`/`.py`/`.yaml` renders `CodeViewer` with `Modo Leitura` and `.cm-content` `contenteditable="false"`, and full E2E suite passes.
 
-### T8: [ ] Update `BL-008` and `.specs/STATE.md` to mark Playwright E2E suite completed
+### T8: [x] Update `BL-008` and `.specs/STATE.md` to mark Playwright E2E suite completed
 **Where**: `.specs/backlog/BL-008-playwright-e2e-screen-testing.md`
 **Depends on**: T7
 **Tests**: none (documentation only; verified via build gate)

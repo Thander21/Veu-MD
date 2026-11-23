@@ -360,7 +360,7 @@
   - BL-007 & Higiene: Working tree consolidado, `proofs.md` no `.gitignore`, auditoria de 6 features legadas (`verification.md` PASS), e migração da proposta Playwright para `BL-008`
   - Validação completa: `npm run check` (0 erros), `npm run check:rust` (OK), `npm test` (29/29 suítes), `npm run test:rust` (9/9 testes)
 - **In-progress**: none
-- **Next step**: Iniciar `BL-006` (Marketing, Isca Web & Distribuição v1.0) ou `BL-008` (Playwright E2E) quando solicitado pelo usuário
+- **Next step**: Iniciar `BL-006` (Marketing, Isca Web & Distribuição v1.0) quando solicitado pelo usuário (`BL-008` Playwright E2E concluído com 5/5 testes verdes + `terminal-ux-and-legacy-cleanup` concluído)
 - **Blockers**: none
 - **Uncommitted files**: none
 - **Branch**: master

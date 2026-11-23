@@ -2,7 +2,7 @@
 
 **Assunto**: Qualidade & Automação Visual E2E  
 **Prioridade**: P2 (Média)  
-**Status**: Pronto para Spec  
+**Status**: Concluído (2026-11-23 — `.specs/features/playwright-e2e-screen-testing/`)  
 **Origem**: Migração da proposta não implementada `.specs/features/playwright-e2e-screen-testing/spec.md` (conforme `AD-042`)
 
 ---

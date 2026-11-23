@@ -142,14 +142,14 @@ O **Veu MD** possui testes unitários em Node.js para lógica pura e contratos e
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| E2E-01 | P1: Infraestrutura Playwright + Mock IPC | Design | Pending |
-| E2E-02 | P1: E2E-01 — Editor ProseMirror WYSIWYG | Design | Pending |
-| E2E-03 | P1: E2E-02 — Gerenciamento Multi-Projetos | Design | Pending |
-| E2E-04 | P1: E2E-03 — Split View e Modo Zen | Design | Pending |
-| E2E-05 | P1: E2E-04 — Terminal xterm, Rodapé e AiLaunchModal | Design | Pending |
-| E2E-06 | P2: E2E-05 — Leitor CodeMirror 6 | Design | Pending |
+| E2E-01 | P1: Infraestrutura Playwright + Mock IPC | Execute | Verified |
+| E2E-02 | P1: E2E-01 — Editor ProseMirror WYSIWYG | Execute | Verified |
+| E2E-03 | P1: E2E-02 — Gerenciamento Multi-Projetos | Execute | Verified |
+| E2E-04 | P1: E2E-03 — Split View e Modo Zen | Execute | Verified |
+| E2E-05 | P1: E2E-04 — Terminal xterm, Rodapé e AiLaunchModal | Execute | Verified |
+| E2E-06 | P2: E2E-05 — Leitor CodeMirror 6 | Execute | Verified |
 
-**Coverage:** 6 total, 0 mapped to tasks, 6 unmapped ⚠️
+**Coverage:** 6 total, 6 mapped to tasks, 0 unmapped ✓
 
 ---
 
