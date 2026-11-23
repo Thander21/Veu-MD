@@ -352,21 +352,16 @@
 
 ## Handoff
 
-- **Feature**: ai-chat-ux-and-robustness / .specs/features/ai-chat-ux-and-robustness/
-- **Phase / Task**: Phase 4: Execute / Verification Completed
+- **Feature**: Projeto Cockpit SDD (BL-001 a BL-005 + BL-007 concluídos)
+- **Phase / Task**: Concluído — 35/35 pastas em `.specs/features/` com 0 tarefas pendentes
 - **Completed**:
-  - AD-041 implementado e validado
-  - T01: Inserção Rica WYSIWYG no Editor e Label Contextual (AIFIX-01, AIFIX-06)
-  - T02: Transporte Seguro contra Limite de Linha de Comando Win32 via stdin (AIFIX-04)
-  - T03: Continuidade Conversacional Multi-Turno no Store para CLIs sem -c (AIFIX-02)
-  - T04: Chips de Ação Rápida Editorial no Empty State com auto-anexo de contexto (AIFIX-03)
-  - T05: Renderização Gráfica de Mermaid e KaTeX no Chat IA com alternância gráfica/código (AIFIX-05)
-  - T06: Suíte Automatizada de Testes de Regressão e Integração (`test_ai_chat_ux_and_robustness.mjs`)
-  - Suíte completa de testes: 23/23 suítes passando (100% de sucesso)
-  - Provas formais geradas em `proofs.md` (7 pass, 0 fail) e verificação aprovada em `verification.md` (`validate_verification.py` 0 erros)
-- **In-progress**: Concluído e pronto para novos comandos
-- **Next step**: Apresentar resumo executivo e aguardar direcionamento do usuário
+  - BL-004 (`guardrails-test-runner-spec-ref`): Porteiro `SPEC-REF`, test runner isolado com timeout 120s, telemetria e "Injetar Falha na CLI" (`verification.md` PASS)
+  - BL-005 (`adr-decision-capture-task-sync`): Parser de decisões no terminal, `TerminalDecisionCard`, escritor ADR em `spec.md`, sincronização `[x]` em `tasks.md` com guarda `isDirty` (`verification.md` PASS)
+  - BL-007 & Higiene de Backlog: Working tree consolidado e limpo, `proofs.md` no `.gitignore`, `.specs/backlog/` limpo mantendo apenas `BL-006`
+  - Validação completa: `npm run check` (0 erros), `npm run check:rust` (OK), `npm test` (29/29 suítes), `npm run test:rust` (9/9 testes)
+- **In-progress**: none
+- **Next step**: Iniciar `BL-006` (Estratégia de Marketing, Build in Public, Isca Web & manifestos de distribuição v1.0) quando solicitado pelo usuário
 - **Blockers**: none
-- **Uncommitted files**: .specs/features/ai-chat-ux-and-robustness/proofs.md, .specs/features/ai-chat-ux-and-robustness/verification.md, .specs/STATE.md
+- **Uncommitted files**: none
 - **Branch**: master
 
