@@ -12,6 +12,7 @@
   } from 'lucide-svelte';
   import katex from 'katex';
   import mermaid from 'mermaid';
+  import { VEU_MERMAID_CONFIG } from '../editor/mermaidNodeView';
 
   export let content: string = '';
   export let isStreaming: boolean = false;
@@ -43,12 +44,7 @@
   function initMermaid() {
     if (!mermaidInitialized) {
       try {
-        mermaid.initialize({
-          startOnLoad: false,
-          theme: 'dark',
-          securityLevel: 'strict',
-          fontFamily: 'Roboto, ui-sans-serif, system-ui, sans-serif'
-        });
+        mermaid.initialize(VEU_MERMAID_CONFIG);
         mermaidInitialized = true;
       } catch (e) {
         console.warn('Falha ao inicializar mermaid no Chat IA:', e);

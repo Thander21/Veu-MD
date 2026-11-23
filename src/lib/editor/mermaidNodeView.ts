@@ -2,16 +2,55 @@ import mermaid from 'mermaid';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 
+// Configuração harmonizada de tema escuro e contraste alto para diagramas Mermaid
+export const VEU_MERMAID_CONFIG = {
+  startOnLoad: false,
+  theme: 'base' as const,
+  themeVariables: {
+    darkMode: true,
+    fontFamily: "'Roboto', 'Inter', system-ui, -apple-system, sans-serif",
+    fontSize: '13px',
+    background: '#181825',
+    primaryColor: '#1e1e2e',
+    primaryTextColor: '#cdd6f4',
+    primaryBorderColor: '#cba6f7',
+    lineColor: '#89b4fa',
+    textColor: '#cdd6f4',
+    mainBkg: '#1e1e2e',
+    nodeBorder: '#89b4fa',
+    // Sequence diagram: caixas e textos de atores, linhas e mensagens
+    actorBkg: '#1e1e2e',
+    actorBorder: '#cba6f7',
+    actorTextColor: '#cdd6f4',
+    actorLineColor: '#585b70',
+    signalColor: '#89b4fa',
+    signalTextColor: '#cdd6f4',
+    labelBoxBkgColor: '#1e1e2e',
+    labelBoxBorderColor: '#cba6f7',
+    labelTextColor: '#cdd6f4',
+    loopTextColor: '#f5c2e7',
+    noteBkgColor: '#313244',
+    noteBorderColor: '#f9e2af',
+    noteTextColor: '#f9e2af',
+    activationBkgColor: '#45475a',
+    activationBorderColor: '#cba6f7',
+    sequenceNumberColor: '#11111b',
+    // Flowchart e subgrafos
+    nodeTextColor: '#cdd6f4',
+    clusterBkg: 'rgba(24, 24, 37, 0.75)',
+    clusterBorder: '#45475a',
+    titleColor: '#cba6f7',
+    edgeLabelBackground: '#1e1e2e',
+    classText: '#cdd6f4'
+  },
+  securityLevel: 'strict' as const
+};
+
 // Inicializa o engine Mermaid de modo desacoplado
 let mermaidInitialized = false;
 function initMermaid() {
   if (!mermaidInitialized) {
-    mermaid.initialize({
-      startOnLoad: false,
-      theme: 'dark',
-      securityLevel: 'strict',
-      fontFamily: 'Roboto, ui-sans-serif, system-ui, sans-serif'
-    });
+    mermaid.initialize(VEU_MERMAID_CONFIG);
     mermaidInitialized = true;
   }
 }

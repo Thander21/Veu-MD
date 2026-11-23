@@ -46,6 +46,18 @@ export const fsService = {
     await invoke('delete_entry', { path });
   },
 
+  async moveEntry(sourcePath: string, destinationFolder: string): Promise<string> {
+    return await invoke('move_entry', { sourcePath, destinationFolder });
+  },
+
+  async duplicateEntry(path: string): Promise<string> {
+    return await invoke('duplicate_entry', { path });
+  },
+
+  async revealInExplorer(path: string): Promise<void> {
+    await invoke('reveal_in_explorer', { path });
+  },
+
   async saveImageAsset(baseDir: string, filename: string, base64Data: string): Promise<string> {
     return await invoke('save_image_asset', { baseDir, filename, base64Data });
   },
@@ -56,5 +68,19 @@ export const fsService = {
 
   async unwatchFile(): Promise<void> {
     await invoke('unwatch_file');
+  },
+
+  async getWorkspaceDiff(folderPath: string): Promise<Array<{
+    path: string;
+    status: string;
+    additions: number;
+    deletions: number;
+    diff: string;
+  }>> {
+    return await invoke('get_workspace_diff', { folderPath });
+  },
+
+  async rollbackFileChanges(folderPath: string, filePath: string): Promise<void> {
+    await invoke('rollback_file_changes', { folderPath, filePath });
   }
 };

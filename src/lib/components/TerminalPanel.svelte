@@ -21,10 +21,17 @@
     CornerDownLeft,
     FlaskConical,
     BotMessageSquare,
+    Sparkles,
+    FileCode2,
+    Play,
+    Shield,
+    Lock
   } from "lucide-svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { listen, type UnlistenFn } from "@tauri-apps/api/event";
   import { subscribeTheme, getTheme } from "../theme/themeStore";
+  import { getCamaleaoXtermTheme } from "../theme/terminalTheme";
+  import { taskLockStore, type LockedTask } from "../stores/taskLockStore";
   import type { ThemeConfig } from "../types";
   import TerminalVeuPanel from "./TerminalVeuPanel.svelte";
   import {
@@ -39,12 +46,21 @@
   export let visible: boolean = false;
   export let currentFolderPath: string = "";
   export let hasActiveFile: boolean = true;
+  export let activeDocumentPath: string = "";
+  export let constitutionFilePath: string = "";
   export let orientation: "horizontal" | "vertical" = "horizontal";
   export let isMaximized: boolean = false;
   export let onClose: () => void;
   export let onInsertText: ((text: string) => void) | undefined = undefined;
   export let onOpenAiAssistant: ((command?: string) => void) | undefined =
     undefined;
+  export let onTerminalStatusChange:
+    | ((status: {
+        hasActiveSession: boolean;
+        sessionTitle: string;
+        attentionNeeded: boolean;
+      }) => void)
+    | undefined = undefined;
 
   interface TermTab {
     id: string;
@@ -318,43 +334,60 @@
   }
 
   function getXtermTheme(theme: ThemeConfig) {
-    const isDark = theme.isDark;
-    const bg = theme.bgApp || (isDark ? "#11111b" : "#ffffff");
-    const fg = theme.textColor || (isDark ? "#e2e8f0" : "#0f172a");
-    // Cursor sempre nítido, vibrante e com alto contraste contra o fundo
-    const accent =
-      theme.h1?.color ||
-      theme.link?.color ||
-      theme.h2?.color ||
-      (isDark ? "#cba6f7" : "#7c3aed");
-    const selBg = isDark
-      ? "rgba(203, 166, 247, 0.3)"
-      : "rgba(124, 58, 237, 0.25)";
+    return getCamaleaoXtermTheme(theme);
+  }
 
-    return {
-      background: bg,
-      foreground: fg,
-      cursor: accent,
-      cursorAccent: bg,
-      selectionBackground: selBg,
-      selectionForeground: isDark ? "#ffffff" : "#000000",
-      black: isDark ? "#1e293b" : "#0f172a",
-      red: isDark ? "#f87171" : "#dc2626",
-      green: isDark ? "#4ade80" : "#16a34a",
-      yellow: isDark ? "#facc15" : "#ca8a04",
-      blue: isDark ? "#60a5fa" : "#2563eb",
-      magenta: isDark ? "#c084fc" : "#9333ea",
-      cyan: isDark ? "#22d3ee" : "#0891b2",
-      white: isDark ? "#f8fafc" : "#f1f5f9",
-      brightBlack: isDark ? "#475569" : "#64748b",
-      brightRed: isDark ? "#fca5a5" : "#ef4444",
-      brightGreen: isDark ? "#86efac" : "#22c55e",
-      brightYellow: isDark ? "#fde047" : "#eab308",
-      brightBlue: isDark ? "#93c5fd" : "#3b82f6",
-      brightMagenta: isDark ? "#e9d5ff" : "#a855f7",
-      brightCyan: isDark ? "#67e8f9" : "#06b6d4",
-      brightWhite: isDark ? "#ffffff" : "#0f172a",
-    };
+  let attentionSessionIds: Set<string> = new Set();
+
+  function updateStatusNotify() {
+    if (onTerminalStatusChange) {
+      const activeTab = getActiveTab();
+      onTerminalStatusChange({
+        hasActiveSession: currentTabs.length > 0,
+        sessionTitle: activeTab?.title || (currentTabs.length > 0 ? "Terminal" : ""),
+        attentionNeeded: attentionSessionIds.size > 0,
+      });
+    }
+  }
+
+  $: if (visible) {
+    if (attentionSessionIds.size > 0) {
+      attentionSessionIds.clear();
+      attentionSessionIds = new Set(attentionSessionIds);
+      updateStatusNotify();
+    }
+  }
+
+  $: currentTabs, activeTermId, updateStatusNotify();
+
+  export function injectToActiveTerminal(text: string) {
+    const tab = getActiveTab();
+    if (!tab) return;
+    writeTerminalIpc(tab.id, text).catch(console.error);
+    if (tab.termInstance) {
+      tab.termInstance.focus();
+    }
+  }
+
+  function handleInjectActiveSpec() {
+    if (!activeDocumentPath) return;
+    let rel = activeDocumentPath;
+    if (currentFolderPath && activeDocumentPath.startsWith(currentFolderPath)) {
+      rel = activeDocumentPath.slice(currentFolderPath.length).replace(/^[/\\]+/, "");
+    }
+    rel = rel.replace(/\\/g, "/");
+    injectToActiveTerminal(`@${rel} `);
+  }
+
+  let activeLockedTask: LockedTask | null = null;
+  taskLockStore.subscribe((task) => {
+    activeLockedTask = task;
+  });
+
+  function handleInjectLockedTask() {
+    if (!activeLockedTask) return;
+    const prompt = taskLockStore.buildScopedPrompt(activeLockedTask);
+    injectToActiveTerminal(prompt);
   }
 
   function applyThemeToTerminals(theme: ThemeConfig) {
@@ -444,6 +477,7 @@
     projectActiveTermId = { ...projectActiveTermId };
 
     await tick();
+    await new Promise((r) => requestAnimationFrame(r));
     let container: HTMLDivElement | null | undefined = terminalContainers[id];
     let retries = 0;
     while ((!container || container.clientWidth === 0 || container.clientHeight === 0) && retries < 40) {
@@ -467,6 +501,7 @@
     }
     if (!container) {
       console.warn(`[Terminal] Container DOM não localizado para ${id}`);
+      allTabs = allTabs.filter((t) => t.id !== id);
       return;
     }
 
@@ -479,7 +514,6 @@
       cursorBlink: true,
       cursorStyle: 'block',
       cursorInactiveStyle: 'block',
-      cursorWidth: 2,
       smoothScrollDuration: 100,
       theme: termTheme,
       allowProposedApi: true,
@@ -634,10 +668,17 @@
     newTab.canvasAddon = canvas;
     newTab.webLinksAddon = webLinks;
     newTab.unicode11Addon = unicode11;
+    allTabs = [...allTabs];
 
     term.focus();
     container.addEventListener("click", () => {
       term.focus();
+      if (newTab.webglAddon) {
+        try {
+          newTab.webglAddon.clearTextureAtlas();
+        } catch {}
+      }
+      term.refresh(0, term.rows - 1);
     });
 
     container.addEventListener("contextmenu", async (ev) => {
@@ -665,10 +706,34 @@
     });
 
     try {
+      // Idle Hook & Bell Listener
+      term.onBell(() => {
+        if (!visible) {
+          attentionSessionIds.add(id);
+          attentionSessionIds = new Set(attentionSessionIds);
+          updateStatusNotify();
+        }
+      });
+
       // 1. Registra o listener IPC ANTES de disparar spawn_terminal,
       // garantindo que nenhum byte do banner ou prompt inicial seja perdido!
       newTab.unlisten = await listen(`term-output-${id}`, (event: any) => {
-        term.write(event.payload);
+        const payload = String(event.payload || "");
+        term.write(payload);
+        if (!visible) {
+          if (
+            payload.includes("[y/N]") ||
+            payload.includes("(y/n)") ||
+            payload.includes("[Y/n]") ||
+            payload.includes("(?/h)") ||
+            payload.includes("Confirmar?") ||
+            payload.includes("Aprovar?")
+          ) {
+            attentionSessionIds.add(id);
+            attentionSessionIds = new Set(attentionSessionIds);
+            updateStatusNotify();
+          }
+        }
       });
 
       term.onData((data) => {
@@ -695,14 +760,15 @@
         resizeTerminalIpc(id, term.cols, term.rows).catch(() => {});
       }
 
+      allTabs = [...allTabs];
       // 4. Garante foco imediato e refresh de layout em múltiplos estágios
-      setTimeout(() => fitAll(), 50);
-      setTimeout(() => fitAll(), 150);
-      setTimeout(() => fitAll(), 300);
+      setTimeout(() => fitAll(), 30);
+      setTimeout(() => fitAll(), 100);
+      setTimeout(() => fitAll(), 250);
       setTimeout(() => {
         fitAll();
         term.focus();
-      }, 500);
+      }, 450);
     } catch (err) {
       term.writeln(
         `\r\n\x1b[31mErro ao iniciar terminal nativo: ${err}\x1b[0m\r\n`,
@@ -823,7 +889,17 @@
     if (!visible || terminalEngine !== "xterm" || isSpawningSession) return;
     const pId = effectiveProjectId;
     const tabsForProj = allTabs.filter((t) => t.projectId === pId);
-    if (tabsForProj.length > 0) return;
+    if (tabsForProj.length > 0) {
+      if (!projectActiveTermId[pId] || !tabsForProj.some((t) => t.id === projectActiveTermId[pId])) {
+        projectActiveTermId[pId] = tabsForProj[0].id;
+        projectActiveTermId = { ...projectActiveTermId };
+      }
+      setTimeout(() => {
+        fitAll();
+        getActiveTab()?.termInstance?.focus();
+      }, 50);
+      return;
+    }
 
     isSpawningSession = true;
     try {
@@ -836,20 +912,17 @@
     }
   }
 
-  $: if (
-    visible &&
-    terminalEngine === "xterm" &&
-    currentTabs.length === 0
-  ) {
-    ensureSessionForActiveProject();
-  }
-
   let prevVisible = false;
-  $: if (visible && !prevVisible) {
+  let previousEffectiveProjectId = effectiveProjectId;
+
+  $: if (visible && terminalEngine === "xterm") {
+    const visibilityChanged = !prevVisible;
+    const projectChanged = effectiveProjectId !== previousEffectiveProjectId;
     prevVisible = true;
-    if (terminalEngine === "xterm") {
+    previousEffectiveProjectId = effectiveProjectId;
+
+    if (visibilityChanged || projectChanged || currentTabs.length === 0) {
       ensureSessionForActiveProject();
-      // Dispara re-ajustes adaptativos no retorno de visibilidade / cold start
       setTimeout(() => fitAll(), 30);
       setTimeout(() => fitAll(), 120);
       setTimeout(() => fitAll(), 250);
@@ -864,21 +937,6 @@
 
   $: if (visible && terminalEngine === "xterm" && activeTermId) {
     fitAll();
-  }
-
-  let previousEffectiveProjectId = effectiveProjectId;
-  $: if (effectiveProjectId !== previousEffectiveProjectId) {
-    previousEffectiveProjectId = effectiveProjectId;
-    if (visible && terminalEngine === "xterm") {
-      ensureSessionForActiveProject();
-      setTimeout(() => fitAll(), 30);
-      setTimeout(() => fitAll(), 120);
-      setTimeout(() => fitAll(), 250);
-      setTimeout(() => {
-        fitAll();
-        getActiveTab()?.termInstance?.focus();
-      }, 500);
-    }
   }
 
   function attachResizeObserver(node: HTMLDivElement) {
@@ -922,6 +980,23 @@
       applyThemeToTerminals(theme);
     });
 
+    // Sincroniza o xterm assim que as fontes web ('JetBrains Mono', etc.) terminarem de carregar
+    if (typeof document !== 'undefined' && (document as any).fonts) {
+      (document as any).fonts.ready.then(() => {
+        fitAll();
+        allTabs.forEach((t) => {
+          if (t.webglAddon) {
+            try {
+              t.webglAddon.clearTextureAtlas();
+            } catch {}
+          }
+          if (t.termInstance) {
+            t.termInstance.refresh(0, t.termInstance.rows - 1);
+          }
+        });
+      });
+    }
+
     if (visible && terminalEngine === "xterm") {
       // No cold start com terminal previamente aberto, assegura criação da sessão inicial
       ensureSessionForActiveProject();
@@ -932,8 +1007,20 @@
       setTimeout(() => fitAll(), 300);
       setTimeout(() => {
         fitAll();
-        getActiveTab()?.termInstance?.focus();
+        const inst = getActiveTab()?.termInstance;
+        if (inst) {
+          inst.focus();
+          inst.refresh(0, inst.rows - 1);
+        }
       }, 600);
+      // Rodada pós-descarte de splash screen para garantir visibilidade contínua do cursor
+      setTimeout(() => {
+        fitAll();
+        const tab = getActiveTab();
+        if (tab?.termInstance) {
+          tab.termInstance.refresh(0, tab.termInstance.rows - 1);
+        }
+      }, 950);
     }
   });
 
@@ -1049,11 +1136,12 @@
             <button
               class="engine-btn lab-btn"
               class:active={(terminalEngine as string) === "veu"}
-              title="Terminal Veu (VeuLab) — Leve, sequencial em blocos"
+              title="Terminal Veu (VeuLab) — Leve, sequencial em blocos [Em Desenvolvimento]"
               on:click={() => switchEngine("veu")}
             >
               <FlaskConical size={11} />
               <span>VeuLab</span>
+              <span class="dev-mini-tag">Dev</span>
             </button>
           </div>
 
@@ -1151,6 +1239,102 @@
         </div>
       </div>
 
+      <!-- Command Deck: Cockpit de Orquestração SDD e Ações Rápidas -->
+      <div class="command-deck-bar">
+        <div class="deck-group left">
+          <span class="deck-label">CLIs:</span>
+          <button
+            class="deck-btn cli-claude"
+            title="Iniciar Claude Code (claude)"
+            on:click={() => injectToActiveTerminal('claude\r')}
+          >
+            <span class="dot claude"></span>
+            <span>Claude</span>
+          </button>
+          <button
+            class="deck-btn cli-agy"
+            title="Iniciar Antigravity CLI (agy)"
+            on:click={() => injectToActiveTerminal('agy\r')}
+          >
+            <span class="dot agy"></span>
+            <span>Antigravity</span>
+          </button>
+          <button
+            class="deck-btn cli-muse"
+            title="Iniciar Muse Code (muse)"
+            on:click={() => injectToActiveTerminal('muse\r')}
+          >
+            <span class="dot muse"></span>
+            <span>Muse</span>
+          </button>
+          <button
+            class="deck-btn cli-codex"
+            title="Iniciar ChatGPT / OpenAI Codex (codex)"
+            on:click={() => injectToActiveTerminal('codex\r')}
+          >
+            <span class="dot codex"></span>
+            <span>Codex</span>
+          </button>
+        </div>
+
+        <div class="deck-group right">
+          {#if constitutionFilePath}
+            <button
+              class="deck-btn sdd-rules"
+              title={`Injetar regras/constituição do projeto (@${constitutionFilePath}) no prompt`}
+              on:click={() => injectToActiveTerminal(`@${constitutionFilePath} `)}
+            >
+              <Shield size={11} />
+              <span>Injetar Regras</span>
+            </button>
+          {/if}
+          {#if activeLockedTask}
+            <button
+              class="deck-btn sdd-task-lock"
+              title={`Injetar prompt da tarefa travada [${activeLockedTask.id}] com escopo de arquivos`}
+              on:click={handleInjectLockedTask}
+            >
+              <Lock size={11} />
+              <span>Executar [{activeLockedTask.id}]</span>
+            </button>
+          {/if}
+          {#if activeDocumentPath}
+            <button
+              class="deck-btn sdd-spec"
+              title="Injetar referência da especificação ativa no prompt (@...)"
+              on:click={handleInjectActiveSpec}
+            >
+              <FileCode2 size={11} />
+              <span>Injetar Spec</span>
+            </button>
+          {/if}
+          <button
+            class="deck-btn quick-approve"
+            title="Aprovar prompt de confirmação no terminal (y)"
+            on:click={() => injectToActiveTerminal('y\r')}
+          >
+            <Check size={11} />
+            <span>Aprovar (y)</span>
+          </button>
+          <button
+            class="deck-btn quick-abort"
+            title="Abortar comando ou cancelar streaming (Ctrl+C)"
+            on:click={() => injectToActiveTerminal('\x03')}
+          >
+            <span class="sigint-label">^C</span>
+            <span>Abortar</span>
+          </button>
+          <button
+            class="deck-btn quick-clear"
+            title="Limpar terminal (clear)"
+            on:click={() => injectToActiveTerminal('clear\r')}
+          >
+            <Eraser size={11} />
+            <span>Limpar</span>
+          </button>
+        </div>
+      </div>
+
       <!-- Área de Visualização do xterm.js (Persistente em todos os projetos) -->
       <div
         class="terminal-content"
@@ -1172,6 +1356,136 @@
 </div>
 
 <style>
+  .command-deck-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 28px;
+    background-color: var(--veu-bg-sidebar, #181825);
+    border-bottom: 1px solid var(--veu-border-color, #313244);
+    padding: 0 8px;
+    gap: 6px;
+    user-select: none;
+    flex-shrink: 0;
+    font-size: 11px;
+    overflow-x: auto;
+  }
+
+  .deck-group {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .deck-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--veu-text-color);
+    opacity: 0.55;
+    margin-right: 2px;
+  }
+
+  .deck-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 3px;
+    border: 1px solid var(--veu-border-color, #313244);
+    background-color: var(--veu-bg-app, #11111b);
+    color: var(--veu-text-color, #cdd6f4);
+    font-size: 10.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.12s, border-color 0.12s, transform 0.08s;
+    white-space: nowrap;
+  }
+
+  .deck-btn:hover {
+    background-color: var(--veu-active-item-bg, #45475a);
+    border-color: var(--veu-h1-color, #cba6f7);
+    color: #ffffff;
+  }
+
+  .deck-btn:active {
+    transform: translateY(1px);
+  }
+
+  .deck-btn .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+  }
+
+  .dot.claude { background-color: #d97706; }
+  .dot.agy { background-color: #a855f7; }
+  .dot.muse { background-color: #3b82f6; }
+  .dot.codex { background-color: #10b981; }
+
+  .deck-btn.sdd-rules {
+    border-color: #38bdf8;
+    color: #7dd3fc;
+  }
+
+  .deck-btn.sdd-rules:hover {
+    background-color: #0369a1;
+    color: #ffffff;
+  }
+
+  .deck-btn.sdd-task-lock {
+    border-color: #f5c2e7;
+    color: #f5c2e7;
+    animation: taskBtnGlow 1.8s infinite alternate ease-in-out;
+  }
+
+  @keyframes taskBtnGlow {
+    from {
+      box-shadow: 0 0 2px rgba(245, 194, 231, 0.2);
+    }
+    to {
+      box-shadow: 0 0 8px rgba(245, 194, 231, 0.6);
+    }
+  }
+
+  .deck-btn.sdd-task-lock:hover {
+    background-color: #f5c2e7;
+    color: #11111b;
+  }
+
+  .deck-btn.sdd-spec {
+    border-color: var(--veu-h1-color, #cba6f7);
+    color: var(--veu-h1-color, #cba6f7);
+  }
+
+  .deck-btn.quick-approve {
+    border-color: #10b981;
+    color: #34d399;
+  }
+
+  .deck-btn.quick-approve:hover {
+    background-color: #065f46;
+    color: #ffffff;
+  }
+
+  .deck-btn.quick-abort {
+    border-color: #ef4444;
+    color: #f87171;
+  }
+
+  .deck-btn.quick-abort:hover {
+    background-color: #991b1b;
+    color: #ffffff;
+  }
+
+  .sigint-label {
+    font-weight: 700;
+    font-size: 10px;
+    font-family: monospace;
+  }
+
   .terminal-root {
     display: contents;
   }
@@ -1433,12 +1747,29 @@
     color: var(--veu-h1-color);
   }
 
+  .dev-mini-tag {
+    font-size: 8.5px;
+    font-weight: 600;
+    padding: 0 4px;
+    border-radius: 3px;
+    background: rgba(203, 166, 247, 0.2);
+    color: var(--veu-h1-color, #cba6f7);
+    border: 1px solid rgba(203, 166, 247, 0.3);
+    letter-spacing: 0.2px;
+    margin-left: 2px;
+  }
+
   :global(.xterm) {
     padding: 2px;
   }
 
   :global(.xterm .xterm-cursor-layer) {
     z-index: 3 !important;
+  }
+
+  :global(.xterm .xterm-cursor) {
+    opacity: 1 !important;
+    visibility: visible !important;
   }
 
   :global(.xterm .xterm-screen) {

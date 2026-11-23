@@ -31,6 +31,58 @@
   export let onCreateInFolder: (folderPath: string, isDir: boolean) => void;
   export let onOpenTerminalInFolder: (path: string) => void;
   export let onCopyContext: ((node: FileNode) => void) | undefined = undefined;
+  export let onOpenAiWithFile: ((node: FileNode) => void) | undefined = undefined;
+  export let onDuplicateEntry: ((path: string) => void) | undefined = undefined;
+  export let onMoveEntry: ((sourcePath: string, targetFolderPath: string) => void) | undefined = undefined;
+  export let onContextMenu: ((e: MouseEvent, node: FileNode) => void) | undefined = undefined;
+
+  let isDragOver = false;
+
+  function handleDragStart(e: DragEvent) {
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', node.path);
+      e.dataTransfer.setData('application/x-veu-node-path', node.path);
+      e.dataTransfer.setData('application/x-veu-is-dir', node.is_dir ? 'true' : 'false');
+    }
+  }
+
+  function handleDragOver(e: DragEvent) {
+    if (!node.is_dir) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.dataTransfer) {
+      e.dataTransfer.dropEffect = 'move';
+    }
+    isDragOver = true;
+  }
+
+  function handleDragLeave(e: DragEvent) {
+    isDragOver = false;
+  }
+
+  function handleDrop(e: DragEvent) {
+    if (!node.is_dir) return;
+    e.preventDefault();
+    e.stopPropagation();
+    isDragOver = false;
+    const sourcePath = e.dataTransfer?.getData('application/x-veu-node-path') || e.dataTransfer?.getData('text/plain');
+    if (sourcePath && sourcePath !== node.path && onMoveEntry) {
+      onMoveEntry(sourcePath, node.path);
+    }
+  }
+
+  function handleNodeKeyDown(e: KeyboardEvent) {
+    if (e.key === 'F2') {
+      e.preventDefault();
+      e.stopPropagation();
+      onRenameEntry(node.path, node.name);
+    } else if (e.key === 'Delete') {
+      e.preventDefault();
+      e.stopPropagation();
+      onDeleteEntry(node.path, node.name, node.is_dir);
+    }
+  }
 
   const IMAGE_EXTENSIONS = new Set([
     'png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'bmp', 'ico'
@@ -104,12 +156,21 @@
   {#if node.is_dir}
     <div
       class="node folder"
+      class:drop-target={isDragOver}
       style="padding-left: {level * 14 + 8}px;"
       role="button"
       tabindex="0"
+      draggable="true"
+      on:dragstart={handleDragStart}
+      on:dragover={handleDragOver}
+      on:dragleave={handleDragLeave}
+      on:drop={handleDrop}
       on:click={() => onToggleFolder(node.path)}
-      on:keydown={(e) => e.key === 'Enter' && onToggleFolder(node.path)}
-      on:contextmenu|preventDefault|stopPropagation={() => onCopyContext && onCopyContext(node)}
+      on:keydown={(e) => {
+        if (e.key === 'Enter') onToggleFolder(node.path);
+        else handleNodeKeyDown(e);
+      }}
+      on:contextmenu|preventDefault|stopPropagation={(e) => onContextMenu ? onContextMenu(e, node) : onCopyContext && onCopyContext(node)}
     >
       <span class="chevron">
         {#if expandedFolders[node.path]}
@@ -131,8 +192,11 @@
       <span class="node-actions" role="toolbar" tabindex="-1" on:click|stopPropagation on:keydown|stopPropagation>
         <button
           class="item-act-btn"
-          title="Copiar pasta como Contexto de IA"
-          on:click={() => onCopyContext && onCopyContext(node)}
+          title="Abrir no Assistente IA com Contexto da Pasta"
+          on:click={() => {
+            if (onOpenAiWithFile) onOpenAiWithFile(node);
+            else if (onCopyContext) onCopyContext(node);
+          }}
         >
           <Sparkles size={12} color="#cba6f7" />
         </button>
@@ -189,6 +253,10 @@
             {onCreateInFolder}
             {onOpenTerminalInFolder}
             {onCopyContext}
+            {onOpenAiWithFile}
+            {onDuplicateEntry}
+            {onMoveEntry}
+            {onContextMenu}
           />
         {/each}
       </div>
@@ -200,9 +268,14 @@
       style="padding-left: {level * 14 + 22}px;"
       role="button"
       tabindex="0"
+      draggable="true"
+      on:dragstart={handleDragStart}
       on:click={() => isViewable(node.extension) && onOpenFile(node.path, node.name)}
-      on:keydown={(e) => e.key === 'Enter' && isViewable(node.extension) && onOpenFile(node.path, node.name)}
-      on:contextmenu|preventDefault|stopPropagation={() => isViewable(node.extension) && !BINARY_EXTENSIONS.has((node.extension || '').toLowerCase()) && onCopyContext && onCopyContext(node)}
+      on:keydown={(e) => {
+        if (e.key === 'Enter') isViewable(node.extension) && onOpenFile(node.path, node.name);
+        else handleNodeKeyDown(e);
+      }}
+      on:contextmenu|preventDefault|stopPropagation={(e) => onContextMenu ? onContextMenu(e, node) : onCopyContext && onCopyContext(node)}
     >
       <svelte:component
         this={getFileIcon(node.extension)}
@@ -216,8 +289,11 @@
         {#if isViewable(node.extension) && !BINARY_EXTENSIONS.has((node.extension || '').toLowerCase())}
           <button
             class="item-act-btn"
-            title="Copiar como Contexto de IA"
-            on:click={() => onCopyContext && onCopyContext(node)}
+            title="Abrir no Assistente IA com Contexto"
+            on:click={() => {
+              if (onOpenAiWithFile) onOpenAiWithFile(node);
+              else if (onCopyContext) onCopyContext(node);
+            }}
           >
             <Sparkles size={12} color="#cba6f7" />
           </button>
@@ -265,6 +341,12 @@
 
   .node:hover {
     background-color: var(--veu-active-item-bg);
+  }
+
+  .node.folder.drop-target {
+    background-color: rgba(203, 166, 247, 0.22) !important;
+    outline: 1.5px dashed var(--veu-h1-color, #cba6f7);
+    outline-offset: -1px;
   }
 
   .node.disabled {

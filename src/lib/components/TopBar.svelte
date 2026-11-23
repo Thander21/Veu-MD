@@ -18,7 +18,6 @@
     Undo,
     Redo,
     Palette,
-    TerminalSquare,
     Save,
     Printer,
     Copy,
@@ -63,6 +62,8 @@
   export let onToggleTypewriterMode: (() => void) | undefined = undefined;
   export let focusMode: boolean = false;
   export let onToggleFocusMode: (() => void) | undefined = undefined;
+  export let diffFileCount: number = 0;
+  export let onOpenAuditDiff: (() => void) | undefined = undefined;
 
   let currentHeading = 'p';
   let copiedHtmlNotice = false;
@@ -405,6 +406,17 @@
       </button>
     {/if}
 
+    {#if diffFileCount > 0 && onOpenAuditDiff}
+      <button
+        class="btn icon-btn audit-diff-btn"
+        title={`Auditar ${diffFileCount} arquivo(s) modificado(s) pelo agente de IA (Ghost Diff)`}
+        on:click={onOpenAuditDiff}
+      >
+        <span class="audit-icon">⚖️</span>
+        <span>Diff ({diffFileCount})</span>
+      </button>
+    {/if}
+
     <button
       class="btn icon-btn"
       class:active={themeSettingsOpen}
@@ -419,17 +431,36 @@
       <button
         class="btn icon-btn"
         class:active={aiAssistantOpen}
-        title="Chat IA • Antigravity / agy (Ctrl+L)"
+        title="Chat IA • Antigravity / agy (Ctrl+L) [Em Desenvolvimento]"
         on:click={onToggleAiAssistant}
       >
         <BotMessageSquare size={17} />
         <span>Chat IA</span>
+        <span class="badge-dev">Em Dev</span>
       </button>
     {/if}
   </div>
 </header>
 
 <style>
+  .audit-diff-btn {
+    border: 1px solid var(--veu-h1-color, #cba6f7);
+    background-color: rgba(203, 166, 247, 0.12);
+    color: var(--veu-h1-color, #cba6f7);
+    font-weight: 600;
+    gap: 5px;
+    padding: 0 8px;
+  }
+
+  .audit-diff-btn:hover {
+    background-color: var(--veu-h1-color, #cba6f7);
+    color: #11111b;
+  }
+
+  .audit-icon {
+    font-size: 13px;
+  }
+
   .topbar {
     display: flex;
     align-items: center;
@@ -550,6 +581,18 @@
     font-size: 13px;
     outline: none;
     cursor: pointer;
+  }
+  .badge-dev {
+    font-size: 9px;
+    padding: 1px 4px;
+    border-radius: 3px;
+    background: rgba(203, 166, 247, 0.18);
+    color: var(--veu-h1-color, #cba6f7);
+    border: 1px solid rgba(203, 166, 247, 0.3);
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    margin-left: 3px;
   }
 </style>
 

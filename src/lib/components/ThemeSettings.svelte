@@ -59,6 +59,8 @@
     downloadAnchor.remove();
   }
 
+  let importStatus: { text: string; error: boolean } | null = null;
+
   function importThemeJson(event: Event) {
     const target = event.target as HTMLInputElement;
     if (target.files && target.files[0]) {
@@ -68,8 +70,11 @@
           const parsed = JSON.parse(e.target?.result as string);
           theme = parsed;
           setTheme(theme);
+          importStatus = { text: 'Tema importado com sucesso!', error: false };
+          setTimeout(() => (importStatus = null), 3000);
         } catch (err) {
-          alert('Arquivo de tema inválido!');
+          importStatus = { text: 'Arquivo de tema JSON inválido!', error: true };
+          setTimeout(() => (importStatus = null), 4000);
         }
       };
       reader.readAsText(target.files[0]);
@@ -88,6 +93,12 @@
         <X size={15} />
       </button>
     </div>
+
+    {#if importStatus}
+      <div class="import-status-banner" class:error={importStatus.error}>
+        {importStatus.text}
+      </div>
+    {/if}
 
     <div class="drawer-body">
       <!-- Seletor de Temas Base (Dropdown) -->
@@ -345,6 +356,21 @@
     font-size: 13px;
     font-weight: 600;
     color: var(--veu-text-color);
+  }
+
+  .import-status-banner {
+    padding: 8px 16px;
+    font-size: 12px;
+    font-weight: 500;
+    background-color: rgba(166, 227, 161, 0.15);
+    color: #a6e3a1;
+    border-bottom: 1px solid rgba(166, 227, 161, 0.25);
+  }
+
+  .import-status-banner.error {
+    background-color: rgba(243, 139, 168, 0.15);
+    color: #f38ba8;
+    border-bottom-color: rgba(243, 139, 168, 0.25);
   }
 
   .close-btn {

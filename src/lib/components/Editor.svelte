@@ -38,6 +38,14 @@
   let slashTrigger: '#' | '/' = '/';
   let slashCoords = { top: 0, left: 0 };
 
+  function serializePlainText(doc: any): string {
+    const lines: string[] = [];
+    doc.forEach((node: any) => {
+      lines.push(node.textContent);
+    });
+    return lines.join('\n\n');
+  }
+
   function handleSelection(view: EditorView) {
     const { state } = view;
     const { from, to, empty } = state.selection;
@@ -143,11 +151,11 @@
         }
 
         if (transaction.docChanged) {
-          // Serializa de volta para Markdown limpo (.md)
-          const newMarkdown = isMarkdown
+          // Serializa de volta para Markdown limpo (.md) ou Texto Puro (.txt)
+          const newContent = isMarkdown
             ? veuMarkdownSerializer.serialize(newState.doc)
-            : newState.doc.textContent;
-          onChange(newMarkdown);
+            : serializePlainText(newState.doc);
+          onChange(newContent);
         }
       },
       handlePaste(view, event) {
@@ -221,7 +229,18 @@
 
   onMount(() => {
     initEditor();
+    if (editorView) {
+      setTimeout(() => {
+        try { editorView?.focus(); } catch {}
+      }, 50);
+    }
   });
+
+  export function focus() {
+    try {
+      editorView?.focus();
+    } catch {}
+  }
 
   onDestroy(() => {
     if (editorView) {

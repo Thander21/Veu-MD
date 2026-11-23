@@ -186,13 +186,24 @@ body {
   margin-bottom: 1.15em;
 }
 .ProseMirror li {
-  margin-bottom: 0.4em;
+  margin-bottom: 0.35em;
+  line-height: var(--veu-line-height);
+}
+.ProseMirror li > p {
+  margin-bottom: 0.25em;
+}
+.ProseMirror li > p:last-child {
+  margin-bottom: 0;
 }
 .ProseMirror ul li::marker {
   color: var(--veu-bullet-color);
 }
 
-/* Checklists (Task Lists) */
+/* Checklists (Task Lists) sem duplicidade de bullet */
+.ProseMirror li:has(.veu-task-checkbox) {
+  list-style: none !important;
+  margin-left: -1.2em;
+}
 .ProseMirror ul[data-type="taskList"] {
   list-style: none;
   padding-left: 0.5em;
@@ -217,22 +228,42 @@ body {
   display: none !important;
 }
 
-/* Tabelas */
+/* Imagens no Editor (Contenção Fluida) */
+.veu-editor-image {
+  max-width: 100% !important;
+  height: auto !important;
+  border-radius: 6px;
+  margin: 1.2em auto;
+  display: block;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+/* Tabelas Refinadas */
 .ProseMirror table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   margin: 1.5em 0;
   border: 1px solid var(--veu-table-border);
-  table-layout: fixed;
+  border-radius: 6px;
+  overflow: hidden;
 }
 .ProseMirror th, .ProseMirror td {
-  border: 1px solid var(--veu-table-border);
-  padding: 0.6em 0.8em;
+  border-right: 1px solid var(--veu-table-border);
+  border-bottom: 1px solid var(--veu-table-border);
+  padding: 0.65em 0.9em;
   text-align: left;
+}
+.ProseMirror th:last-child, .ProseMirror td:last-child {
+  border-right: none;
+}
+.ProseMirror tr:last-child td {
+  border-bottom: none;
 }
 .ProseMirror th {
   background-color: var(--veu-table-header-bg);
   font-weight: 600;
+  color: var(--veu-h2-color);
 }
 
 /* Linha Divisória */
@@ -435,6 +466,140 @@ body {
   font-size: 13px;
   color: #6c7086;
   font-style: italic;
+}
+
+/* ========================================================
+   Refinamento e Correção de Diagramas Mermaid (Flowchart & Sequence)
+   Elimina caixas brancas estouradas e textos pretos ilegíveis
+   ======================================================== */
+.veu-mermaid-render svg,
+.ai-mermaid-render svg {
+  color: var(--veu-text-color, #cdd6f4);
+  font-family: var(--veu-font-family, 'Roboto', sans-serif);
+}
+
+/* Sequence Diagram: Atores (Engenheiro, Host, Hooks, etc.) */
+.veu-mermaid-render svg .actor,
+.ai-mermaid-render svg .actor,
+.veu-mermaid-render svg rect[class*="actor"],
+.ai-mermaid-render svg rect[class*="actor"] {
+  stroke: var(--veu-h1-color, #cba6f7) !important;
+  fill: #1e1e2e !important;
+  stroke-width: 1.5px !important;
+  rx: 6px;
+  ry: 6px;
+}
+
+.veu-mermaid-render svg text.actor,
+.ai-mermaid-render svg text.actor,
+.veu-mermaid-render svg text.actor > tspan,
+.ai-mermaid-render svg text.actor > tspan {
+  fill: var(--veu-text-color, #cdd6f4) !important;
+  font-weight: 600 !important;
+  font-size: 12.5px !important;
+}
+
+.veu-mermaid-render svg .actor-line,
+.ai-mermaid-render svg .actor-line,
+.veu-mermaid-render svg line[class*="actor-line"] {
+  stroke: #585b70 !important;
+  stroke-width: 1.5px !important;
+  stroke-dasharray: 4 4 !important;
+}
+
+/* Sequence Diagram: Mensagens, Chamadas e Textos (Sempre Nítidos) */
+.veu-mermaid-render svg .messageText,
+.ai-mermaid-render svg .messageText,
+.veu-mermaid-render svg text[class*="messageText"] {
+  fill: var(--veu-text-color, #cdd6f4) !important;
+  stroke: none !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+}
+
+.veu-mermaid-render svg .messageLine0,
+.veu-mermaid-render svg .messageLine1,
+.ai-mermaid-render svg .messageLine0,
+.ai-mermaid-render svg .messageLine1 {
+  stroke: var(--veu-h2-color, #89b4fa) !important;
+  stroke-width: 1.5px !important;
+}
+
+/* Sequence Diagram: Loops e Blocos de Agente */
+.veu-mermaid-render svg .labelBox,
+.ai-mermaid-render svg .labelBox {
+  stroke: var(--veu-h1-color, #cba6f7) !important;
+  fill: rgba(203, 166, 247, 0.08) !important;
+  stroke-dasharray: 3 3 !important;
+  rx: 4px;
+}
+
+.veu-mermaid-render svg .labelText,
+.ai-mermaid-render svg .labelText,
+.veu-mermaid-render svg .loopText,
+.ai-mermaid-render svg .loopText {
+  fill: var(--veu-h1-color, #cba6f7) !important;
+  font-weight: 600 !important;
+  font-size: 12px !important;
+}
+
+/* Flowchart & State: Nós e Caixas */
+.veu-mermaid-render svg .node rect,
+.veu-mermaid-render svg .node polygon,
+.veu-mermaid-render svg .node circle,
+.ai-mermaid-render svg .node rect,
+.ai-mermaid-render svg .node polygon,
+.ai-mermaid-render svg .node circle {
+  fill: #1e1e2e !important;
+  stroke: var(--veu-h2-color, #89b4fa) !important;
+  stroke-width: 1.5px !important;
+  rx: 6px;
+  ry: 6px;
+}
+
+.veu-mermaid-render svg .node .label,
+.ai-mermaid-render svg .node .label,
+.veu-mermaid-render svg .node text,
+.ai-mermaid-render svg .node text {
+  fill: var(--veu-text-color, #cdd6f4) !important;
+  font-weight: 500 !important;
+  font-size: 12.5px !important;
+}
+
+/* Flowchart: Subgrafos / Clusters (Context Forking, Progressive Disclosure, etc.) */
+.veu-mermaid-render svg .cluster rect,
+.ai-mermaid-render svg .cluster rect {
+  fill: rgba(24, 24, 37, 0.85) !important;
+  stroke: #45475a !important;
+  stroke-width: 1.5px !important;
+  stroke-dasharray: 4 4 !important;
+  rx: 8px;
+  ry: 8px;
+}
+
+.veu-mermaid-render svg .cluster-label span,
+.ai-mermaid-render svg .cluster-label span,
+.veu-mermaid-render svg .cluster text,
+.ai-mermaid-render svg .cluster text {
+  fill: var(--veu-h1-color, #cba6f7) !important;
+  color: var(--veu-h1-color, #cba6f7) !important;
+  font-weight: 700 !important;
+  font-size: 13.5px !important;
+}
+
+.veu-mermaid-render svg .edgePaths path,
+.ai-mermaid-render svg .edgePaths path {
+  stroke: var(--veu-h2-color, #89b4fa) !important;
+  stroke-width: 1.5px !important;
+}
+
+.veu-mermaid-render svg .edgeLabel,
+.ai-mermaid-render svg .edgeLabel {
+  background-color: #1e1e2e !important;
+  color: var(--veu-text-color, #cdd6f4) !important;
+  fill: var(--veu-text-color, #cdd6f4) !important;
+  border-radius: 4px;
+  padding: 1px 4px;
 }
 
 /* Estilos para Exportação PDF e Impressão (Ctrl + P) */

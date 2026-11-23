@@ -20,19 +20,24 @@
     ListTree,
     FolderX,
     X,
-    TerminalSquare,
     Sparkles,
-    Link2
+    Link2,
+    Lock,
+    Unlock
   } from 'lucide-svelte';
   import FileTreeNode from './FileTreeNode.svelte';
+  import FileContextMenu from './FileContextMenu.svelte';
   import VeuMdIcon from './VeuMdIcon.svelte';
   import type { FileNode, HeadingItem } from '../types';
   import type { BacklinkItem } from '../utils/backlinkScanner';
+  import { extractTasksFromMarkdown, taskLockStore, type LockedTask } from '../stores/taskLockStore';
 
   export let fileTree: FileNode[] = [];
   export let currentFolderPath: string = '';
   export let headings: HeadingItem[] = [];
   export let backlinks: BacklinkItem[] = [];
+  export let activeDocumentContent: string = '';
+  export let activeDocumentPath: string = '';
   export let onOpenFile: (path: string, name: string) => void;
   export let onOpenFolder: () => void = () => {};
   export let onCloseFolder: () => void = () => {};
@@ -45,15 +50,62 @@
   export let onRenameEntry: (path: string, currentName: string) => void = () => {};
   export let onCreateInFolder: (folderPath: string, isDir: boolean) => void = () => {};
   export let onCopyContext: ((node: FileNode) => void) | undefined = undefined;
+  export let onOpenAiWithFile: ((node: FileNode) => void) | undefined = undefined;
+  export let onDuplicateEntry: ((path: string) => void) | undefined = undefined;
+  export let onMoveEntry: ((sourcePath: string, targetFolderPath: string) => void) | undefined = undefined;
   export let onOpenTemplates: (() => void) | undefined = undefined;
   export let onQuickOpen: (() => void) | undefined = undefined;
   export let onGlobalSearch: (() => void) | undefined = undefined;
-  export let terminalOpen: boolean = false;
-  export let onToggleTerminal: () => void = () => {};
 
   let activeTab: 'explorer' | 'outline' = 'explorer';
   let searchQuery = '';
   let expandedFolders: Record<string, boolean> = {};
+  let isRefreshing: boolean = false;
+  let contextMenu: { x: number; y: number; node: FileNode } | null = null;
+  let isRootDragOver = false;
+  let activeLockedTask: LockedTask | null = null;
+  taskLockStore.subscribe((val) => {
+    activeLockedTask = val;
+  });
+  $: documentTasks = extractTasksFromMarkdown(activeDocumentContent, activeDocumentPath);
+
+  function handleRootDragOver(e: DragEvent) {
+    if (!currentFolderPath) return;
+    e.preventDefault();
+    if (e.dataTransfer) {
+      e.dataTransfer.dropEffect = 'move';
+    }
+    isRootDragOver = true;
+  }
+
+  function handleRootDragLeave(e: DragEvent) {
+    if (e.currentTarget === e.target) {
+      isRootDragOver = false;
+    }
+  }
+
+  function handleRootDrop(e: DragEvent) {
+    e.preventDefault();
+    isRootDragOver = false;
+    if (!currentFolderPath) return;
+    const sourcePath = e.dataTransfer?.getData('application/x-veu-node-path') || e.dataTransfer?.getData('text/plain');
+    if (!sourcePath || !onMoveEntry) return;
+    onMoveEntry(sourcePath, currentFolderPath);
+  }
+
+  async function handleRefreshClick() {
+    if (isRefreshing) return;
+    isRefreshing = true;
+    try {
+      if (onRefreshTree) {
+        await onRefreshTree();
+      }
+    } finally {
+      setTimeout(() => {
+        isRefreshing = false;
+      }, 550);
+    }
+  }
 
   // Redimensionamento interativo da barra lateral (180px a 600px)
   let sidebarWidth = 260;
@@ -157,32 +209,20 @@
   }
 
   $: displayedTree = filterTree(fileTree, searchQuery);
+
+  let prevFolderPath = currentFolderPath;
+  $: if (currentFolderPath !== prevFolderPath) {
+    prevFolderPath = currentFolderPath;
+    searchQuery = '';
+    expandedFolders = {};
+  }
 </script>
 
 <aside class="sidebar" style="width: {sidebarWidth}px;">
   <!-- Cabeçalho de Ponta a Ponta do Sidebar -->
   <div class="sidebar-top-header">
     <div class="header-left">
-      <button
-        class="header-action-btn switch-project-btn"
-        title={currentFolderPath ? "Trocar Projeto Aberto" : "Abrir Projeto"}
-        on:click={onOpenFolder}
-        aria-label="Trocar Projeto"
-      >
-        <FolderOpen size={14} />
-        <span class="btn-text">Trocar Projeto</span>
-      </button>
-
-      <button
-        class="header-action-btn terminal-btn"
-        class:active={terminalOpen}
-        title="Terminal Integrado (Ctrl+')"
-        on:click={onToggleTerminal}
-        aria-label="Terminal Integrado"
-      >
-        <TerminalSquare size={14} />
-        <span class="btn-text">Terminal</span>
-      </button>
+      <span class="explorer-brand-title">Workspace</span>
     </div>
 
     <div class="header-right">
@@ -248,8 +288,16 @@
           <button class="action-btn" title="Nova Pasta" on:click={onCreateFolder}>
             <FolderPlus size={14} />
           </button>
-          <button class="action-btn" title="Atualizar Árvore" on:click={onRefreshTree}>
-            <RefreshCw size={13} />
+          <button
+            class="action-btn"
+            class:is-refreshing={isRefreshing}
+            title={isRefreshing ? "Atualizando..." : "Atualizar Árvore"}
+            on:click={handleRefreshClick}
+            disabled={isRefreshing}
+          >
+            <span class="refresh-icon" class:spin-animation={isRefreshing}>
+              <RefreshCw size={13} />
+            </span>
           </button>
           <button class="action-btn close-folder-btn" title="Fechar Projeto" on:click={onCloseFolder}>
             <X size={14} />
@@ -281,7 +329,15 @@
       </div>
 
       <!-- Lista em Árvore -->
-      <div class="tree-container">
+      <div
+        class="tree-container"
+        class:drop-target={isRootDragOver}
+        on:dragover={handleRootDragOver}
+        on:dragleave={handleRootDragLeave}
+        on:drop={handleRootDrop}
+        role="region"
+        aria-label="Árvore de arquivos"
+      >
         {#if displayedTree.length === 0}
           <div class="empty-state">
             <span>Nenhum arquivo encontrado</span>
@@ -299,10 +355,38 @@
               {onCreateInFolder}
               {onOpenTerminalInFolder}
               {onCopyContext}
+              {onOpenAiWithFile}
+              {onDuplicateEntry}
+              {onMoveEntry}
+              onContextMenu={(e, node) => (contextMenu = { x: e.clientX, y: e.clientY, node })}
             />
           {/each}
         {/if}
       </div>
+
+      {#if contextMenu}
+        <FileContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          node={contextMenu.node}
+          {currentFolderPath}
+          onClose={() => (contextMenu = null)}
+          {onOpenFile}
+          {onCreateInFolder}
+          {onRenameEntry}
+          {onDeleteEntry}
+          onDuplicateEntry={(path) => {
+            if (onDuplicateEntry) onDuplicateEntry(path);
+          }}
+          {onOpenTerminalInFolder}
+          onCopyContext={(node) => {
+            if (onCopyContext) onCopyContext(node);
+          }}
+          onOpenAiWithFile={(node) => {
+            if (onOpenAiWithFile) onOpenAiWithFile(node);
+          }}
+        />
+      {/if}
   {/if}
 {:else}
   <!-- Sumário do Documento Aberto -->
@@ -324,6 +408,46 @@
             <span class="h-text">{h.text || 'Sem título'}</span>
           </div>
         {/each}
+      {/if}
+
+      <!-- Seção de Tarefas SDD para Active Task Lock (BL-002) -->
+      {#if documentTasks.length > 0}
+        <div class="outline-header backlinks-section-title">
+          <Lock size={12} />
+          <span>Tarefas SDD ({documentTasks.length})</span>
+        </div>
+        <div class="tasks-lock-list">
+          {#each documentTasks as task}
+            {@const isLockedHere = activeLockedTask?.id === task.id && activeLockedTask?.title === task.title}
+            <div class="task-lock-item" class:is-locked={isLockedHere}>
+              <div class="task-lock-info">
+                <span class="task-lock-id">{task.id}</span>
+                <span class="task-lock-title" title={task.title}>{task.title}</span>
+              </div>
+              <button
+                type="button"
+                class="task-lock-btn"
+                class:locked={isLockedHere}
+                title={isLockedHere ? 'Destravar foco da tarefa' : 'Travar foco nesta tarefa (Active Task Lock)'}
+                on:click={() => {
+                  if (isLockedHere) {
+                    taskLockStore.unlockTask();
+                  } else {
+                    taskLockStore.lockTask(task);
+                  }
+                }}
+              >
+                {#if isLockedHere}
+                  <Unlock size={11} />
+                  <span>Destravar</span>
+                {:else}
+                  <Lock size={11} />
+                  <span>Travar</span>
+                {/if}
+              </button>
+            </div>
+          {/each}
+        </div>
       {/if}
 
       <!-- Seção de Conexões Reversas / Backlinks (WIKI-04) -->
@@ -422,6 +546,16 @@
     gap: 4px;
   }
 
+  .explorer-brand-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--veu-h1-color, #cba6f7);
+    padding-left: 4px;
+    opacity: 0.9;
+  }
+
   .header-action-btn {
     display: inline-flex;
     align-items: center;
@@ -446,21 +580,9 @@
     color: var(--veu-h1-color);
   }
 
-  .header-action-btn.active {
-    opacity: 1;
-    color: var(--veu-h1-color);
-    background-color: var(--veu-active-item-bg);
-    border: 1px solid var(--veu-h1-color);
-  }
-
   .header-action-btn:disabled {
     opacity: 0.35;
     cursor: not-allowed;
-  }
-
-  .header-action-btn .btn-text {
-    font-size: 11.5px;
-    white-space: nowrap;
   }
 
   .sidebar-tabs {
@@ -534,6 +656,32 @@
   .action-btn:hover {
     background-color: var(--veu-active-item-bg);
     opacity: 1;
+  }
+
+  .refresh-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.2s ease;
+  }
+
+  .refresh-icon.spin-animation {
+    animation: spinRefresh 0.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  @keyframes spinRefresh {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .action-btn.is-refreshing {
+    opacity: 1;
+    color: var(--veu-h1-color, #cba6f7);
+    cursor: wait;
   }
 
   .action-btn.close-folder-btn {
@@ -622,6 +770,13 @@
     flex: 1;
     overflow-y: auto;
     padding: 4px 0;
+    transition: background-color 0.15s ease, outline-color 0.15s ease;
+  }
+
+  .tree-container.drop-target {
+    outline: 2px dashed var(--veu-h1-color, #cba6f7);
+    outline-offset: -4px;
+    background-color: var(--veu-active-item-bg, rgba(203, 166, 247, 0.05));
   }
 
   .empty-state {
@@ -712,6 +867,76 @@
   .backlink-card:hover {
     background-color: var(--veu-active-item-bg);
     border-color: rgba(203, 166, 247, 0.2);
+  }
+
+  .tasks-lock-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 0 8px 10px 8px;
+  }
+
+  .task-lock-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--veu-border-color);
+    background-color: rgba(0, 0, 0, 0.12);
+  }
+
+  .task-lock-item.is-locked {
+    border-color: var(--veu-h1-color, #cba6f7);
+    background-color: rgba(203, 166, 247, 0.1);
+  }
+
+  .task-lock-info {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .task-lock-id {
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 1px 4px;
+    border-radius: 3px;
+    background-color: var(--veu-active-item-bg);
+    color: var(--veu-h1-color, #cba6f7);
+    flex-shrink: 0;
+  }
+
+  .task-lock-title {
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .task-lock-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 3px;
+    border: 1px solid var(--veu-h1-color, #cba6f7);
+    background: transparent;
+    color: var(--veu-h1-color, #cba6f7);
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .task-lock-btn:hover,
+  .task-lock-btn.locked {
+    background-color: var(--veu-h1-color, #cba6f7);
+    color: #11111b;
   }
 
   .backlink-card-header {

@@ -19,14 +19,29 @@ pub struct SearchMatch {
 pub fn read_dir_tree(path: String) -> Result<Vec<FileNode>, String> {
     let root = Path::new(&path);
     if !root.exists() {
-        return Err(format!("Caminho não existe: {}", path));
+        // Tolerância de até 100ms caso o disco esteja acordando de suspensão/spin-down
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        if !root.exists() {
+            return Err(format!("Caminho não existe: {}", path));
+        }
     }
-    scan_directory(root)
+    scan_directory_with_depth(root, 0, 25)
 }
 
-fn scan_directory(dir: &Path) -> Result<Vec<FileNode>, String> {
+fn scan_directory_with_depth(dir: &Path, depth: usize, max_depth: usize) -> Result<Vec<FileNode>, String> {
     let mut entries = Vec::new();
-    let read_dir = fs::read_dir(dir).map_err(|e| e.to_string())?;
+    let read_dir = match fs::read_dir(dir) {
+        Ok(rd) => rd,
+        Err(e) => {
+            if depth == 0 {
+                // Se falhou no diretório raiz, tenta mais uma vez com breve delay (disco acordando)
+                std::thread::sleep(std::time::Duration::from_millis(80));
+                fs::read_dir(dir).map_err(|e2| e2.to_string())?
+            } else {
+                return Err(e.to_string());
+            }
+        }
+    };
 
     let mut dirs_list = Vec::new();
     let mut files_list = Vec::new();
@@ -35,7 +50,14 @@ fn scan_directory(dir: &Path) -> Result<Vec<FileNode>, String> {
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().to_string();
 
-        if name == ".git" || name == "node_modules" || name == "target" || name == ".DS_Store" || name == "Thumbs.db" {
+        if name == ".git"
+            || name == "node_modules"
+            || name == "target"
+            || name == ".DS_Store"
+            || name == "Thumbs.db"
+            || name == "$RECYCLE.BIN"
+            || name == "System Volume Information"
+        {
             continue;
         }
 
@@ -46,16 +68,26 @@ fn scan_directory(dir: &Path) -> Result<Vec<FileNode>, String> {
             path.extension().and_then(|s| s.to_str()).map(|s| s.to_lowercase())
         };
 
+        let children = if is_dir {
+            if depth >= max_depth {
+                Some(Vec::new())
+            } else {
+                // Resiliência: se uma subpasta for inacessível ou falhar, preserva as demais pastas
+                match scan_directory_with_depth(&path, depth + 1, max_depth) {
+                    Ok(sub_nodes) => Some(sub_nodes),
+                    Err(_) => Some(Vec::new()),
+                }
+            }
+        } else {
+            None
+        };
+
         let node = FileNode {
             name,
             path: path.to_string_lossy().to_string(),
             is_dir,
             extension,
-            children: if is_dir {
-                Some(scan_directory(&path)?)
-            } else {
-                None
-            },
+            children,
         };
 
         if is_dir {
@@ -202,6 +234,141 @@ pub fn save_image_asset(base_dir: String, filename: String, base64_data: String)
     fs::write(&target_path, bytes).map_err(|e| format!("Erro ao salvar imagem binária: {}", e))?;
 
     Ok(format!("./assets/{}", safe_filename))
+}
+
+fn strip_unc_path(p: &Path) -> String {
+    let s = p.to_string_lossy().to_string();
+    if let Some(stripped) = s.strip_prefix(r"\\?\") {
+        stripped.to_string()
+    } else {
+        s
+    }
+}
+
+#[tauri::command]
+pub fn move_entry(source_path: String, destination_folder: String) -> Result<String, String> {
+    let source = Path::new(&source_path);
+    if !source.exists() {
+        return Err(format!("Origem não existe: {}", source_path));
+    }
+    let dest_folder = Path::new(&destination_folder);
+    if !dest_folder.exists() || !dest_folder.is_dir() {
+        return Err(format!("Pasta de destino inválida: {}", destination_folder));
+    }
+
+    let source_canonical = source.canonicalize().map_err(|e| e.to_string())?;
+    let dest_canonical = dest_folder.canonicalize().map_err(|e| e.to_string())?;
+
+    // Prevenção de movimentação circular (ex: mover pasta para dentro de si mesma ou de uma subpasta)
+    if source_canonical.is_dir() && dest_canonical.starts_with(&source_canonical) {
+        return Err("Não é permitido mover uma pasta para dentro de si mesma ou de suas subpastas".to_string());
+    }
+
+    let file_name = source_canonical
+        .file_name()
+        .ok_or_else(|| "Nome de arquivo/pasta inválido".to_string())?;
+    let target_path = dest_canonical.join(file_name);
+
+    if target_path.exists() {
+        return Err(format!("Já existe um item com o nome {:?} na pasta de destino", file_name.to_string_lossy()));
+    }
+
+    fs::rename(&source_canonical, &target_path).map_err(|e| format!("Erro ao mover item: {}", e))?;
+    Ok(strip_unc_path(&target_path))
+}
+
+fn copy_dir_all(src: &Path, dst: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(dst)?;
+    for entry in fs::read_dir(src)? {
+        let entry = entry?;
+        let ty = entry.file_type()?;
+        let dest_child = dst.join(entry.file_name());
+        if ty.is_dir() {
+            copy_dir_all(&entry.path(), &dest_child)?;
+        } else {
+            fs::copy(entry.path(), dest_child)?;
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn duplicate_entry(path: String) -> Result<String, String> {
+    let src = Path::new(&path);
+    if !src.exists() {
+        return Err(format!("Item não existe: {}", path));
+    }
+
+    let parent = src.parent().ok_or_else(|| "Diretório pai inválido".to_string())?;
+    let file_stem = src.file_stem().and_then(|s| s.to_str()).unwrap_or("arquivo");
+    let ext = src.extension().and_then(|s| s.to_str()).unwrap_or("");
+
+    let mut counter = 1;
+    let mut new_path: PathBuf;
+    loop {
+        let suffix = if counter == 1 {
+            "_copia".to_string()
+        } else {
+            format!("_copia_{}", counter)
+        };
+
+        let new_file_name = if ext.is_empty() {
+            format!("{}{}", file_stem, suffix)
+        } else {
+            format!("{}{}.{}", file_stem, suffix, ext)
+        };
+
+        new_path = parent.join(&new_file_name);
+        if !new_path.exists() {
+            break;
+        }
+        counter += 1;
+    }
+
+    if src.is_dir() {
+        copy_dir_all(src, &new_path).map_err(|e| format!("Erro ao duplicar diretório: {}", e))?;
+    } else {
+        fs::copy(src, &new_path).map_err(|e| format!("Erro ao duplicar arquivo: {}", e))?;
+    }
+
+    Ok(strip_unc_path(&new_path))
+}
+
+#[tauri::command]
+pub fn reveal_in_explorer(path: String) -> Result<(), String> {
+    let target = Path::new(&path);
+    if !target.exists() {
+        return Err(format!("Caminho não existe: {}", path));
+    }
+
+    #[cfg(windows)]
+    {
+        let clean_path = path.replace('/', "\\");
+        std::process::Command::new("explorer.exe")
+            .arg(format!("/select,{}", clean_path))
+            .spawn()
+            .map_err(|e| format!("Erro ao abrir Explorer do Windows: {}", e))?;
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg("-R")
+            .arg(&path)
+            .spawn()
+            .map_err(|e| format!("Erro ao revelar no Finder: {}", e))?;
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        let open_dir = if target.is_dir() { target } else { target.parent().unwrap_or(target) };
+        std::process::Command::new("xdg-open")
+            .arg(open_dir)
+            .spawn()
+            .map_err(|e| format!("Erro ao abrir gerenciador de arquivos: {}", e))?;
+    }
+
+    Ok(())
 }
 
 #[tauri::command]
@@ -379,6 +546,157 @@ fn collect_search_files(
             }
         }
     }
+    Ok(())
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct FileDiffEntry {
+    pub path: String,
+    pub status: String,
+    pub additions: usize,
+    pub deletions: usize,
+    pub diff: String,
+}
+
+fn new_git_command(root: &Path) -> std::process::Command {
+    let mut cmd = std::process::Command::new("git");
+    cmd.current_dir(root);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
+    }
+    cmd
+}
+
+#[tauri::command]
+pub fn get_workspace_diff(folder_path: String) -> Result<Vec<FileDiffEntry>, String> {
+    let root = Path::new(&folder_path);
+    if !root.exists() || !root.is_dir() {
+        return Ok(Vec::new());
+    }
+
+    let status_output = new_git_command(root)
+        .args(["status", "--porcelain", "-uall"])
+        .output();
+
+    let output = match status_output {
+        Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).to_string(),
+        _ => return Ok(Vec::new()),
+    };
+
+    let mut entries = Vec::new();
+
+    for line in output.lines() {
+        if line.len() < 4 {
+            continue;
+        }
+        let (status_code, raw_path) = line.split_at(3);
+        let status_code = status_code.trim();
+        let cleaned = raw_path.trim().replace('"', "");
+        let rel_path = if let Some((_, new_p)) = cleaned.split_once(" -> ") {
+            new_p.to_string()
+        } else {
+            cleaned
+        };
+
+        let status = match status_code {
+            "M" | "MM" | "AM" => "modified",
+            "A" => "added",
+            "D" => "deleted",
+            "??" => "untracked",
+            _ => "modified",
+        };
+
+        let mut additions = 0;
+        let mut deletions = 0;
+        let mut diff_text = String::new();
+
+        if status == "untracked" {
+            let full_path = root.join(&rel_path);
+            if let Ok(bytes) = fs::read(&full_path) {
+                let content = String::from_utf8_lossy(&bytes);
+                let line_count = content.lines().count();
+                additions = line_count;
+                let mut synth = format!("@@ -0,0 +1,{} @@\n", line_count);
+                for l in content.lines() {
+                    synth.push('+');
+                    synth.push_str(l);
+                    synth.push('\n');
+                }
+                diff_text = synth;
+            }
+        } else {
+            let diff_cmd = new_git_command(root)
+                .args(["diff", "HEAD", "--", &rel_path])
+                .output();
+
+            if let Ok(diff_out) = diff_cmd {
+                let raw_diff = String::from_utf8_lossy(&diff_out.stdout).to_string();
+                if raw_diff.is_empty() {
+                    let unstaged = new_git_command(root)
+                        .args(["diff", "--", &rel_path])
+                        .output();
+                    if let Ok(u_out) = unstaged {
+                        diff_text = String::from_utf8_lossy(&u_out.stdout).to_string();
+                    }
+                } else {
+                    diff_text = raw_diff;
+                }
+
+                for l in diff_text.lines() {
+                    if l.starts_with('+') && !l.starts_with("+++") {
+                        additions += 1;
+                    } else if l.starts_with('-') && !l.starts_with("---") {
+                        deletions += 1;
+                    }
+                }
+            }
+        }
+
+        entries.push(FileDiffEntry {
+            path: rel_path,
+            status: status.to_string(),
+            additions,
+            deletions,
+            diff: diff_text,
+        });
+    }
+
+    Ok(entries)
+}
+
+#[tauri::command]
+pub fn rollback_file_changes(folder_path: String, file_path: String) -> Result<(), String> {
+    let root = Path::new(&folder_path);
+    if !root.exists() || !root.is_dir() {
+        return Err(format!("Diretório inválido: {}", folder_path));
+    }
+
+    let full_target = root.join(&file_path);
+
+    let checkout = new_git_command(root)
+        .args(["checkout", "HEAD", "--", &file_path])
+        .output();
+
+    if let Ok(out) = checkout {
+        if out.status.success() {
+            return Ok(());
+        }
+    }
+
+    let _ = new_git_command(root)
+        .args(["clean", "-f", "--", &file_path])
+        .output();
+
+    if full_target.exists() {
+        if full_target.is_file() {
+            fs::remove_file(&full_target).map_err(|e| format!("Erro ao remover arquivo: {}", e))?;
+        } else if full_target.is_dir() {
+            fs::remove_dir_all(&full_target).map_err(|e| format!("Erro ao remover pasta: {}", e))?;
+        }
+    }
+
     Ok(())
 }
 

@@ -75,11 +75,12 @@ assert(
 
 console.log('✓ PASSOU: Realce sintático padrão e numeração de linhas no CodeMirror 6 (CODE-03)');
 
-// 3. Validação do Modo de Leitura Formatada e Ações de UX (CODE-04)
+// 3. Validação do Modo de Edição/Leitura Formatada e Ações de UX (CODE-04)
 assert(
-  codeViewerContent.includes('EditorState.readOnly.of(true)') &&
-  codeViewerContent.includes('EditorView.editable.of(false)'),
-  'CodeViewer.svelte deve configurar o CodeMirror 6 estritamente em modo read-only formatado'
+  (codeViewerContent.includes('EditorState.readOnly.of(true)') ||
+   codeViewerContent.includes('EditorView.updateListener.of')) &&
+  codeViewerContent.includes('onContentChange'),
+  'CodeViewer.svelte deve sincronizar conteúdo formatado e edições com onContentChange'
 );
 
 assert(

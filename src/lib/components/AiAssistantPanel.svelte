@@ -492,6 +492,7 @@
           </button>
           <div class="title-meta">
             <span class="main-title">Chat IA</span>
+            <span class="dev-tag" title="Módulo em fase de desenvolvimento">Em Desenvolvimento</span>
             <div class="provider-select-wrap">
               <select
                 class="provider-select"
@@ -1011,6 +1012,19 @@
     display: flex;
     align-items: center;
     gap: 6px;
+  }
+
+  .dev-tag {
+    font-size: 9.5px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: rgba(203, 166, 247, 0.16);
+    color: var(--veu-h1-color, #cba6f7);
+    border: 1px solid rgba(203, 166, 247, 0.3);
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+    user-select: none;
   }
 
   .provider-select-wrap {

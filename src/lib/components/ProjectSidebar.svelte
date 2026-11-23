@@ -37,6 +37,12 @@
     if (e.dataTransfer) {
       e.dataTransfer.effectAllowed = 'move';
       e.dataTransfer.setData('text/plain', String(index));
+      try {
+        const target = (e.currentTarget as HTMLElement) || (e.target as HTMLElement);
+        if (target) {
+          e.dataTransfer.setDragImage(target, 20, 20);
+        }
+      } catch {}
     }
   }
 
@@ -373,12 +379,14 @@
     align-items: center;
     justify-content: center;
     transition: transform 0.15s ease, opacity 0.15s ease;
+    user-select: none;
+    -webkit-user-drag: element;
   }
 
   .project-tab-item.is-dragging {
     opacity: 0.35;
     transform: scale(0.9);
-    cursor: grabbing;
+    cursor: grabbing !important;
   }
 
   .project-tab-item.drag-target::before {
@@ -402,12 +410,17 @@
     border: 2px solid transparent;
     padding: 0;
     cursor: pointer;
+    user-select: none;
     display: flex;
     align-items: center;
     justify-content: center;
     transition:
       transform 0.15s ease,
       border-color 0.15s ease;
+  }
+
+  .project-avatar-btn:active {
+    cursor: grabbing;
   }
 
   .project-avatar-btn:hover {

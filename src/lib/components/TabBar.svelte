@@ -9,22 +9,23 @@
   export let onCloseTab: (id: string) => void;
 
   function getTabIcon(tab: TabItem) {
-    if (tab.isMarkdown) return VeuMdIcon;
     const lower = (tab.title || '').toLowerCase();
     const ext = lower.split('.').pop() || '';
+    if (ext === 'txt' || ext === 'log') return FileText;
+    if (tab.isMarkdown || ext === 'md' || ext === 'markdown') return VeuMdIcon;
     if (tab.isImage || ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'bmp', 'ico'].includes(ext)) return Image;
     if (ext === 'html' || ext === 'htm') return FileCode;
     if (ext === 'json' || ext === 'jsonc') return FileJson;
     if (['css', 'scss', 'sass', 'less'].includes(ext)) return FileCode;
     if (['js', 'jsx', 'ts', 'tsx', 'mjs', 'cjs', 'mts', 'cts'].includes(ext)) return FileCode2;
-    if (['txt', 'log'].includes(ext)) return FileText;
     return FileQuestion;
   }
 
   function getTabIconColor(tab: TabItem): string {
-    if (tab.isMarkdown) return '#ab47bc';
     const lower = (tab.title || '').toLowerCase();
     const ext = lower.split('.').pop() || '';
+    if (ext === 'txt' || ext === 'log') return '#94a3b8';
+    if (tab.isMarkdown || ext === 'md' || ext === 'markdown') return '#ab47bc';
     if (tab.isImage || ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'bmp', 'ico'].includes(ext)) return '#a78bfa';
     if (ext === 'html' || ext === 'htm') return '#f97316';
     if (ext === 'json' || ext === 'jsonc') return '#facc15';

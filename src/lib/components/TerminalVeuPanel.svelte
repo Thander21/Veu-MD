@@ -873,9 +873,10 @@
     <!-- Barra Superior do Terminal Veu -->
     <div class="terminal-bar">
       <div class="term-tabs">
-        <div class="veu-badge" title="Terminal Veu — Leve, Sequencial e Formatado">
+        <div class="veu-badge" title="Terminal Veu (VeuLab) — Leve, Sequencial e Editorial [Em Desenvolvimento]">
           <TerminalSquare size={13} class="icon-accent" />
-          <span class="badge-title">Terminal Veu</span>
+          <span class="badge-title">Terminal Veu (VeuLab)</span>
+          <span class="dev-tag">Em Desenvolvimento</span>
         </div>
 
         {#each currentTabs as t (t.id)}
@@ -925,11 +926,12 @@
             <button
               class="engine-btn lab-btn"
               class:active={terminalEngine === 'veu'}
-              title="Terminal Veu (VeuLab) — Leve, sequencial e editorial"
+              title="Terminal Veu (VeuLab) — Leve, sequencial e editorial [Em Desenvolvimento]"
               on:click={() => onSwitchEngine && onSwitchEngine('veu')}
             >
               <FlaskConical size={11} />
               <span>VeuLab</span>
+              <span class="dev-mini-tag">Dev</span>
             </button>
           </div>
 
@@ -1247,6 +1249,28 @@
     color: var(--veu-h2-color);
     font-size: 11px;
     font-weight: 600;
+  }
+
+  .dev-tag {
+    font-size: 9px;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: rgba(203, 166, 247, 0.2);
+    color: var(--veu-h1-color, #cba6f7);
+    border: 1px solid rgba(203, 166, 247, 0.3);
+    margin-left: 2px;
+  }
+
+  .dev-mini-tag {
+    font-size: 8.5px;
+    font-weight: 600;
+    padding: 0 4px;
+    border-radius: 3px;
+    background: rgba(203, 166, 247, 0.2);
+    color: var(--veu-h1-color, #cba6f7);
+    border: 1px solid rgba(203, 166, 247, 0.3);
+    margin-left: 2px;
   }
 
   .term-tab {

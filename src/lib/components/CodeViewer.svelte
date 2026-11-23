@@ -145,8 +145,15 @@
         oneDark,
         syntaxHighlighting(oneDarkHighlightStyle, { fallback: true }),
         langExt,
-        EditorState.readOnly.of(true),
-        EditorView.editable.of(false),
+        EditorView.updateListener.of((update) => {
+          if (update.docChanged) {
+            const val = update.state.doc.toString();
+            content = val;
+            if (onContentChange) {
+              onContentChange(val);
+            }
+          }
+        }),
         EditorView.lineWrapping
       ]
     });
@@ -155,6 +162,18 @@
       state,
       parent: containerEl
     });
+
+    setTimeout(() => {
+      try {
+        view?.focus();
+      } catch {}
+    }, 50);
+  }
+
+  export function focus() {
+    try {
+      view?.focus();
+    } catch {}
   }
 
   async function handleCopy() {
