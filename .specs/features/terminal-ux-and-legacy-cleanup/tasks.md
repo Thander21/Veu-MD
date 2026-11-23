@@ -69,7 +69,7 @@ T5 → T6 → T7 → T8
 **Gate**: `node scripts/test_terminal_ux_and_cleanup.mjs`
 **Done When**: `terminalContext.ts` exports all 4 AI launch configs (`claude`, `agy`, `muse`, `codex`) and contextual footer state helpers, and all unit tests pass.
 
-### T2: [ ] Create `AiLaunchModal.svelte` for Normal vs Full Permission selection
+### T2: [x] Create `AiLaunchModal.svelte` for Normal vs Full Permission selection
 **Where**: `src/lib/components/AiLaunchModal.svelte`
 **Depends on**: T1
 **Tests**: `scripts/test_terminal_ux_and_cleanup.mjs`

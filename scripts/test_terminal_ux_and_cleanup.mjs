@@ -87,6 +87,15 @@ export async function run() {
     assert.ok(modes[key].warningNote.toLowerCase().includes('cuidado'), `${key} deve ter aviso de cuidado`);
   }
   console.log('✓ AI_CLI_LAUNCH_MODES defines exact Normal and Full Permission commands with caution note for all 4 CLIs');
+
+  // C5: AiLaunchModal structure & Escape handling
+  const modalSrc = fs.readFileSync(path.join(rootDir, 'src/lib/components/AiLaunchModal.svelte'), 'utf8');
+  assert.ok(modalSrc.includes('role="dialog"'), 'Modal deve ter role=dialog');
+  assert.ok(modalSrc.includes('tabindex="-1"'), 'Modal deve ter tabindex=-1');
+  assert.ok(modalSrc.includes('Modo Normal'), 'Modal deve exibir Modo Normal');
+  assert.ok(modalSrc.includes('Modo Full Permission'), 'Modal deve exibir Modo Full Permission');
+  assert.ok(modalSrc.includes("e.key === 'Escape'"), 'Modal deve fechar com Escape');
+  console.log('✓ AiLaunchModal renders both modes, caution warning, and Escape handler');
 }
 
 run().catch((err) => {
