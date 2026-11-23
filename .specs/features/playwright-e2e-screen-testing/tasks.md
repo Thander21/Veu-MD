@@ -76,7 +76,7 @@ T7 → T8
 **Gate**: `npm run check`
 **Done When**: `mockIpc.ts` intercepts Tauri v2 `invoke`, `transformCallback`, `plugin:event`, `fs_cmd`, `pty_cmd`, and `theme_cmd` in memory without unhandled page errors.
 
-### T3: [ ] Implement `01_wysiwyg_editor.spec.ts` (WYSIWYG heading, KaTeX edit, Mermaid toggle)
+### T3: [x] Implement `01_wysiwyg_editor.spec.ts` (WYSIWYG heading, KaTeX edit, Mermaid toggle)
 **Where**: `tests/e2e/specs/01_wysiwyg_editor.spec.ts`
 **Depends on**: T2
 **Tests**: `tests/e2e/specs/01_wysiwyg_editor.spec.ts`

@@ -343,7 +343,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
 
   // Alterna o foco para outro projeto aberto
   async function switchToProject(targetId: string, saveCurrent = true) {
-    if (isSwitchingProject || (targetId === activeProjectId && openProjects.some((p) => p.id === targetId))) {
+    if (isSwitchingProject || (saveCurrent && targetId === activeProjectId && openProjects.some((p) => p.id === targetId))) {
       return;
     }
 

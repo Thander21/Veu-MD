@@ -8,6 +8,9 @@ export interface MockIpcOptions {
 export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
   const projects = createSampleProjects(Boolean(options.twoProjects));
 
+  await page.route('https://fonts.googleapis.com/**', (route) => route.abort());
+  await page.route('https://fonts.gstatic.com/**', (route) => route.abort());
+
   await page.addInitScript(
     ({ initialProjects, initialTrees, initialFiles }) => {
       localStorage.setItem('veu_open_projects', JSON.stringify(initialProjects));
