@@ -566,17 +566,5 @@
     outline: none;
     cursor: pointer;
   }
-  .badge-dev {
-    font-size: 9px;
-    padding: 1px 4px;
-    border-radius: 3px;
-    background: rgba(203, 166, 247, 0.18);
-    color: var(--veu-h1-color, #cba6f7);
-    border: 1px solid rgba(203, 166, 247, 0.3);
-    font-weight: 600;
-    letter-spacing: 0.3px;
-    text-transform: uppercase;
-    margin-left: 3px;
-  }
 </style>
 
