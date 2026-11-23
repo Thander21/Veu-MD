@@ -69,7 +69,7 @@ T7 → T8
 **Gate**: `npm run check`
 **Done When**: `@playwright/test` and Chromium are installed, `playwright.config.ts` targets `http://localhost:1420` at `1280x800`, and `package.json` has `test:e2e`, `test:e2e:ui`, and `test:e2e:headed`.
 
-### T2: [ ] Create `sampleWorkspace.ts` and `mockIpc.ts` simulating Tauri v2 `window.__TAURI_INTERNALS__`
+### T2: [x] Create `sampleWorkspace.ts` and `mockIpc.ts` simulating Tauri v2 `window.__TAURI_INTERNALS__`
 **Where**: `tests/e2e/fixtures/mockIpc.ts`
 **Depends on**: T1
 **Tests**: `tests/e2e/specs/01_wysiwyg_editor.spec.ts`
