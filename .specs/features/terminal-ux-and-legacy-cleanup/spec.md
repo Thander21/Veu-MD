@@ -123,14 +123,14 @@ O painel de terminal atual exibe os botões `Aprovar`, `Abortar` e `Limpar` no t
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| TERM-01 | P1: Rodapé Contextual do Terminal | Design | Pending |
-| TERM-02 | P1: Rodapé Contextual do Terminal | Design | Pending |
-| TERM-03 | P1: Correção de Cores e Cursor Piscante | Design | Pending |
-| TERM-04 | P1: Escolha Normal vs Full Permission para as 4 IAs | Design | Pending |
-| CLEAN-01 | P2: Limpeza Completa de VeuLab e Chat IA | Design | Pending |
-| DOC-01 | P2: Limpeza Completa de VeuLab e Chat IA | Design | Pending |
+| TERM-01 | P1: Rodapé Contextual do Terminal | Execute | Verified |
+| TERM-02 | P1: Rodapé Contextual do Terminal | Execute | Verified |
+| TERM-03 | P1: Correção de Cores e Cursor Piscante | Execute | Verified |
+| TERM-04 | P1: Escolha Normal vs Full Permission para as 4 IAs | Execute | Verified |
+| CLEAN-01 | P2: Limpeza Completa de VeuLab e Chat IA | Execute | Verified |
+| DOC-01 | P2: Limpeza Completa de VeuLab e Chat IA | Execute | Verified |
 
-**Coverage:** 6 total, 0 mapped to tasks, 6 unmapped ⚠️
+**Coverage:** 6 total, 6 mapped to tasks, 0 unmapped ✓
 
 ---
 

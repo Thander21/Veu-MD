@@ -14,51 +14,39 @@ O **Veu MD** é um editor de Markdown e texto puro focado em alta velocidade, le
 
   * A experiência visual deve ser fluida e direta, idêntica a processadores de texto ricos (Word/Pages).
 
-* **Terminal Veu & xterm — Convivência Dual-Engine (xterm Padrão):**
+* **Terminal xterm.js Único & Rodapé Contextual:**
 
-  * O terminal adota o **`@xterm/xterm` (v5.5.0)** como motor padrão de produção, garantindo compatibilidade integral com CLIs interativos (`agy`, `muse`), modo raw, PSReadLine e seleção nativa. O **Terminal Veu (VeuLab)** com fluxo sequencial editorial em blocos permanece em modo de convivência dual-engine acessível via alternador na UI.
+  * O terminal adota exclusivamente o **`@xterm/xterm` (v5.5.0)** como motor de produção, garantindo compatibilidade integral com CLIs interativos (`agy`, `claude`, `muse`, `codex`), modo raw, PSReadLine e seleção nativa.
 
-  * **Controle Total & Não-Interceptação de CLIs**: O terminal **NUNCA** deve interceptar, sequestrar ou redirecionar comandos de terminal (como `agy`, `claude`, `muse`, scripts ou subcomandos como `agy --add`) para gavetas de chat. O usuário possui controle total do PTY com streaming e parada via `Ctrl+C`.
+  * **Controle Total & Não-Interceptação de CLIs**: O terminal **NUNCA** deve interceptar, sequestrar ou redirecionar comandos de terminal para gavetas externas. O usuário possui controle total do PTY com streaming e parada via `Ctrl+C`.
 
-  * **Normalização de ConPTY no Windows**: Retornos de carro (`\r`) e sequências de controle de cursor no VeuLab devem ser processados via `resolveCarriageReturns` para evitar texto sobreposto e ecos duplicados de comandos.
+  * **Seleção Normal vs Full Permission para as 4 IAs**: Ao clicar em qualquer uma das 4 CLIs no Command Deck (`Claude`, `Antigravity`, `Muse`, `Codex`), o sistema **DEVE** exibir `AiLaunchModal` solicitando escolha entre **Modo Normal** e **Modo Full Permission** com o comando específico (`claude --dangerously-skip-permissions`, `agy --dangerously-skip-permissions`, `muse --yolo`, `codex --dangerously-bypass-approvals-and-sandbox`) e aviso explícito de cuidado.
+
+  * **Rodapé Contextual (`Aprovar`, `Abortar`, `Limpar`)**: Os botões `Aprovar (y)`, `Abortar (^C)` e `Limpar` residem na barra inferior do terminal. `Aprovar` só é exibido quando há prompt de confirmação ou decisão pendente; `Abortar` só é exibido enquanto um comando estiver em execução antes do retorno ao prompt.
 
   * **Configuração do xterm para Windows ConPTY**:
 
     * O parâmetro `convertEol: false` é **estritamente obrigatório** ao usar ConPTY (`portable-pty`). ConPTY já gerencia quebras CRLF; ativar `convertEol: true` corrompe o cálculo de coordenadas de cursor em CLIs como `agy` e `muse`.
 
-    * Declarar `windowsPty: { backend: 'conpty', buildNumber: 22000 }`, `cursorBlink: true` e `cursorStyle: 'block'`.
+    * Declarar `windowsPty: { backend: 'conpty', buildNumber: 22000 }`, `cursorBlink: true`, `cursorStyle: 'block'` e `cursorInactiveStyle: 'block'`.
 
-    * **Sincronização Imediata de Dimensões**: Imediatamente após invocar `spawnTerminalIpc`, o frontend deve emitir `resizeTerminalIpc(id, term.cols, term.rows)`, impedindo que o ConPTY permaneça preso no grid fallback de 80×24.
+    * **Sincronização Imediata de Dimensões e Primeira Abertura**: Imediatamente após invocar `spawnTerminalIpc`, o frontend deve emitir `resizeTerminalIpc(id, term.cols, term.rows)` e executar `syncTerminalVisuals` (tema ativo, `clearTextureAtlas()`, `refresh()`, `focus()` e re-sincronização após `document.fonts.ready`), garantindo cores e cursor piscante visíveis desde a primeira abertura.
 
     * **Inversão de Escuta IPC para Evitar Perda de Cold Start**: O listener IPC `listen('term-output-${id}')` **DEVE** ser obrigatoriamente registrado no frontend *antes* de invocar `spawnTerminalIpc`, garantindo que os bytes iniciais do banner e do prompt do shell emitidos pelo ConPTY não sejam descartados em inicializações rápidas.
 
     * **Visibilidade Contínua do Cursor xterm**: Declarar `cursorInactiveStyle: 'block'`, `cursorBlink: true`, `cursorStyle: 'block'` e a sobreposição CSS `:global(.xterm .xterm-cursor-layer) { z-index: 3 !important; }`, impedindo que o cursor se torne invisível quando o painel perde o foco para o editor de texto.
 
-    * **Resiliência WebGL e Fallback DOM**: Ao utilizar `@xterm/addon-webgl`, registrar listener de `onContextLoss` com descarte gracioso para fallback automático ao renderizador DOM, impedindo que quedas de contexto na GPU congelem o terminal.
-
-  * **Cold Start Imediato**: A inicialização do shell e seu banner inicial nunca devem ser descartados quando a lista de blocos estiver vazia; ao abrir o painel, a sessão deve estar pronta e o prompt imediatamente focado.
-
-  * O prompt de entrada é interativo e editável com seleção nativa por mouse, navegação por histórico com setas (`ArrowUp`/`ArrowDown`) e clique livre para mover o cursor, posicionado ao final da linha do tempo quando a sessão está ociosa.
-
-  * Durante a execução de um comando, a interface exibe streaming contínuo da saída com status, botão **Parar (`Ctrl+C`)** e ação de escape para liberar o prompt caso o processo silencie sem retorno padronizado.
+    * **Resiliência WebGL e Fallback DOM**: Ao utilizar `@xterm/addon-webgl`, registrar listener de `onContextLoss` com descarte gracioso para fallback automático ao renderizador Canvas/DOM, impedindo que quedas de contexto na GPU congelem o terminal.
 
   * **Eliminação de Processos Zumbis (Win32 ConPTY)**: Toda sessão `TerminalSession` no Rust deve reter o handle do processo filho (`child`). Ao invocar `kill_terminal` (fechamento explícito de projeto), o processo deve ser encerrado com `child.kill()`, impedindo processos órfãos consumindo CPU e memória no Windows.
-
-  * **Convivência Dual-Engine sem Desmontagem DOM**:
-
-    * O alternador de motores de terminal (`terminalEngine`: 'veu' vs 'xterm') **NUNCA** deve desmontar componentes através de blocos condicionais como `{#if terminalEngine === 'veu'}`.
-
-    * Ambos os motores devem permanecer montados simultaneamente no DOM, alternados estritamente via classes CSS de visibilidade (`.hidden` / `display: none`), preservando histórico, timelines e garantindo que `closeProjectTerminals` localize as referências para encerrar PTYs no backend.
 
   * **Ciclo de Vida de Encerramento Natural do PTY**:
 
     * Ao receber EOF na leitura contínua (ex: comando `exit` digitado pelo usuário ou término de script), a thread Rust no `pty_cmd.rs` deve remover a sessão de `AppState.terminals` e emitir o evento `term-exit-{termId}` com o exit code, liberando a memória do backend e desarmando o streaming no frontend.
 
-* **Barra Lateral Direita Acoplada do Chat IA vs Gaveta Fixa de Temas:**
+* **Gaveta Fixa de Temas (`ThemeSettings`):**
 
-  * O **Chat IA (`AiAssistantPanel`)** atua como uma barra lateral direita acoplada (`position: relative; height: 100%; flex-shrink: 0;`) inserida diretamente no fluxo de `.workspace` ao lado de `.center-stage`. Isso assegura que o palco central e o editor ProseMirror contraiam proporcionalmente quando o chat estiver aberto, impedindo terminantemente que o chat flutue ou sobreponha o texto do documento em edição. Possui alça interativa de redimensionamento (`.sidebar-resize-handle`) e cabeçalho alinhado a 44px com a `TopBar`.
-
-  * Painéis de configuração rápida e transitória como **`ThemeSettings`** permanecem como gavetas fixas flutuantes (`position: fixed; right: 0; top: 44px; bottom: 24px; z-index: 40;`), pois são diálogos de ajuste estético pontual e não barras laterais de trabalho contínuo.
+  * Painéis de configuração rápida e transitória como **`ThemeSettings`** permanecem como gavetas fixas flutuantes (`position: fixed; right: 0; top: 44px; bottom: 24px; z-index: 40;`), pois são diálogos de ajuste estético pontual.
 
 * **Anti-Loop Reativo em Svelte 5:**
 
@@ -135,27 +123,6 @@ O **Veu MD** é um editor de Markdown e texto puro focado em alta velocidade, le
   * Todos os nós de arquivos Markdown (`.md`, `.markdown`) na árvore lateral (`FileTreeNode`), na barra lateral (`Sidebar`) e na barra de abas (`TabBar`) **DEVEM** renderizar o componente canônico `VeuMdIcon`.
 
   * O ícone segue a estética oficial do *Material Icon Theme* do VS Code (fundo roxo `#ab47bc` com cantos arredondados e os glifos brancos `M` e `↓`). É estritamente proibido substituir este ícone por logotipos com a letra "V" de Veu ou ícones genéricos de texto puro.
-
-* **Comportamento e Retração da Gaveta do Chat IA:**
-
-  * Ao abrir a gaveta lateral do Chat IA (`AiAssistantPanel`), o botão disparador externo na barra superior (`TopBar`) **DEVE** ser ocultado (`{#if !aiAssistantOpen}`).
-
-  * O ícone do assistente posicionado no canto superior esquerdo do cabeçalho da gaveta atua obrigatoriamente como ação direta de retração (`on:click={onClose}`), permitindo recolher a gaveta sem depender unicamente do botão `X`.
-
-* **Persistência de Sessão de Chat IA Multi-Projeto & Terminal Duplo (Monitor vs Avulso):**
-
-  * **Persistência e Continuidade em Background**: O estado de execução e histórico de conversas do Chat IA é desacoplado da vida do componente através de `aiChatStore.ts`. Ao mudar de projeto na árvore lateral ou fechar a barra do chat, as requisições ativas (`run_ai_prompt`) **NUNCA** devem ser canceladas ou ter seus buffers zerados; a geração continua em background e é re-exibida instantaneamente ao retornar ao projeto de origem.
-
-  * **Segregação de Terminais para IA**: O Chat IA provê dois fluxos distintos de terminal:
-    1. **"Terminal Avulso"**: Inicializa uma aba interativa padrão do PTY com o CLI selecionado (`agy`, `claude`, etc.) para uso manual, independente e livre do usuário.
-    2. **"Acompanhar no Terminal" (Monitor IA)**: Abre a aba dedicada `Monitor IA (${cliTool})` no xterm, espelhando em tempo real tudo o que é enviado e recebido pelo Chat IA (prompts, tool calls, logs, saídas stdout/stderr e status).
-    3. **Terminal Externo**: Suporte à abertura opcional de janela externa no Windows Terminal / PowerShell via `open_external_terminal`.
-
-* **Foco Editorial da Tela Inicial do Chat IA:**
-
-  * O estado vazio (`messages.length === 0`) do Chat IA deve exibir exclusivamente o cabeçalho editorial de boas-vindas e os chips de ação rápida focados na assistência à escrita (*Revisar clareza e estilo*, *Resumo em 3 tópicos*, *Estruturar novos tópicos*, *Introdução envolvente*).
-
-  * **NUNCA** insira cards intrusivos de execução de linha de comando ("Iniciar Normal" ou "Permissão Total") na tela inicial de chat; tais ações pertencem exclusivamente ao `TerminalPanel` ou às visões de Wizard/Configurações (`AiSettingsView`).
 
 * **Performance de Temas via GPU:**
 
@@ -249,7 +216,7 @@ O **Veu MD** é um editor de Markdown e texto puro focado em alta velocidade, le
 | --- | --- | --- |
 | **Frontend UI** | **Svelte 5 + TypeScript + Vite** | Interface cirúrgica reativa, sistema de abas, explorer e painéis com zero Virtual DOM |
 | **Editor Core** | **ProseMirror Core Puro** | Schema customizado, serializador bidirecional Markdown GFM, menus flutuantes e inline |
-| **Terminal** | **Terminal Veu + portable-pty Rust** | Terminal sequencial, editorial e leve contextualizado na pasta ativa |
+| **Terminal** | **xterm.js v5.5.0 + portable-pty Rust** | Terminal interativo único contextualizado na pasta ativa com rodapé contextual e 4 CLIs |
 | **Desktop / Core** | **Tauri v2 + Rust 2021** | IPC seguro, manipulação de arquivos, PTY nativo (`portable-pty`), watcher (`notify`) |
 | **Mobile** | **Tauri v2 Mobile (Android)** | Wrapper nativo mobile para Android via NDK/Gradle |
 

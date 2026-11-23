@@ -9,7 +9,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 ---
 
 **Design**: `.specs/features/terminal-ux-and-legacy-cleanup/design.md`
-**Status**: Approved
+**Status**: Done
 **Approved**: 2026-11-23 - user: "sim aprovado"
 **Build**: `npm run check; npm run build; npm run test:unit`
 **Run unit**: `node scripts/test_terminal_ux_and_cleanup.mjs`
@@ -111,7 +111,7 @@ T5 → T6 → T7 → T8
 **Gate**: `npm run check; npm run build; npm run test:unit`
 **Done When**: Obsolete VeuLab/Chat IA test entries are removed from `run_all_tests.mjs`, `test_terminal_ux_and_cleanup.mjs` is registered, and `npm run test:unit` passes 100%.
 
-### T8: [ ] Update `AGENTS.md` and `.specs/STATE.md` to reflect xterm-only terminal and Chat IA/VeuLab removal
+### T8: [x] Update `AGENTS.md` and `.specs/STATE.md` to reflect xterm-only terminal and Chat IA/VeuLab removal
 **Where**: `AGENTS.md`
 **Depends on**: T7
 **Tests**: none (documentation only; verified via build gate)

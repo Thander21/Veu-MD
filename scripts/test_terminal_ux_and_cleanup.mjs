@@ -129,6 +129,13 @@ export async function run() {
   assert.ok(!appSrc.includes('AiAssistantPanel'), 'App.svelte não deve referenciar AiAssistantPanel');
   assert.ok(!appSrc.includes('aiAssistantOpen'), 'App.svelte não deve ter aiAssistantOpen');
   console.log('✓ Obsolete VeuLab and Chat IA files and triggers are absent');
+
+  // C7: AGENTS.md updated
+  const agentsMd = fs.readFileSync(path.join(rootDir, 'AGENTS.md'), 'utf8');
+  assert.ok(!agentsMd.includes('VeuLab'), 'AGENTS.md não deve mais documentar VeuLab');
+  assert.ok(!agentsMd.includes('AiAssistantPanel'), 'AGENTS.md não deve mais documentar AiAssistantPanel');
+  assert.ok(agentsMd.includes('Terminal xterm.js Único'), 'AGENTS.md deve documentar terminal xterm.js único');
+  console.log('✓ AGENTS.md reflects xterm-only terminal without VeuLab or Chat IA');
 }
 
 run().catch((err) => {
