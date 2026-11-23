@@ -1,4 +1,11 @@
-# SPEC: Suíte de Testes de Uso de Tela E2E (Playwright + Tauri v2)
+# Backlog Item: BL-008 — Suíte de Testes de Uso de Tela E2E (Playwright + Tauri v2)
+
+**Assunto**: Qualidade & Automação Visual E2E  
+**Prioridade**: P2 (Média)  
+**Status**: Pronto para Spec  
+**Origem**: Migração da proposta não implementada `.specs/features/playwright-e2e-screen-testing/spec.md` (conforme `AD-042`)
+
+---
 
 ## 1. Visão Geral e Objetivo
 
@@ -75,61 +82,7 @@ playwright.config.ts          # Configuração do Vite dev server e viewport 128
 
 ---
 
-## 5. Exemplo de Implementação de Teste Playwright
-
-```ts
-// tests/e2e/specs/01_wysiwyg_editor.spec.ts
-import { test, expect } from '@playwright/test';
-import { setupMockIpc } from '../fixtures/mockIpc';
-
-test.describe('E2E-SCREEN-01: ProseMirror WYSIWYG Invariants', () => {
-  test.beforeEach(async ({ page }) => {
-    await setupMockIpc(page);
-    await page.goto('http://localhost:1420');
-    await expect(page.locator('.app-layout')).toBeVisible();
-  });
-
-  test('digitação direta estilo Word sem caracteres Markdown brutos', async ({ page }) => {
-    const editor = page.locator('.ProseMirror');
-    await editor.click();
-    
-    // Digita comando de título
-    await page.keyboard.type('# Título de Teste');
-    await page.keyboard.press('Enter');
-
-    // Validação de nó rico no DOM
-    const heading = editor.locator('h1');
-    await expect(heading).toHaveText('Título de Teste');
-
-    // Validação inegociável do AGENTS.md: ausência de caracteres brutos
-    const rawText = await editor.innerText();
-    expect(rawText).not.toContain('#');
-    expect(rawText).not.toContain('**');
-  });
-
-  test('inserção e edição de fórmula matemática LaTeX KaTeX', async ({ page }) => {
-    const sigmaBtn = page.locator('button[title*="Fórmula Matemática"]');
-    await sigmaBtn.click();
-
-    const mathNode = page.locator('.veu-math-inline').first();
-    await expect(mathNode).toBeVisible();
-
-    // Clique para entrar em modo de edição
-    await mathNode.click();
-    const input = mathNode.locator('input');
-    await expect(input).toBeVisible();
-    await input.fill('\\alpha + \\beta');
-    await input.press('Enter');
-
-    // Render KaTeX ativo
-    await expect(mathNode.locator('.katex')).toBeVisible();
-  });
-});
-```
-
----
-
-## 6. Procedimento de Instalação e Execução
+## 5. Procedimento de Instalação e Execução
 
 1. **Instalação das dependências de desenvolvimento**:
    ```bash
