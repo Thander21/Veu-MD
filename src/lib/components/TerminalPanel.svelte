@@ -475,13 +475,27 @@
     injectToActiveTerminal(prompt);
   }
 
+  function syncTerminalVisuals(tab: TermTab) {
+    if (!tab.termInstance) return;
+    const termTheme = getXtermTheme(currentThemeConfig || getTheme());
+    tab.termInstance.options.theme = termTheme;
+    tab.termInstance.options.cursorBlink = true;
+    tab.termInstance.options.cursorStyle = "block";
+    tab.termInstance.options.cursorInactiveStyle = "block";
+    if (tab.webglAddon) {
+      try {
+        tab.webglAddon.clearTextureAtlas();
+      } catch {}
+    }
+    if (tab.termInstance.rows > 0) {
+      tab.termInstance.refresh(0, tab.termInstance.rows - 1);
+    }
+  }
+
   function applyThemeToTerminals(theme: ThemeConfig) {
     currentThemeConfig = theme;
-    const termTheme = getXtermTheme(theme);
     allTabs.forEach((t) => {
-      if (t.termInstance) {
-        t.termInstance.options.theme = termTheme;
-      }
+      syncTerminalVisuals(t);
     });
   }
 
@@ -506,13 +520,7 @@
                   t.termInstance.rows,
                 ).catch(() => {});
               }
-              if (t.webglAddon) {
-                try {
-                  t.webglAddon.clearTextureAtlas();
-                } catch {}
-              }
-              // Força o redesenho imediato do buffer e reposiciona scroll para evitar tela congelada ou em branco
-              t.termInstance.refresh(0, t.termInstance.rows - 1);
+              syncTerminalVisuals(t);
               t.termInstance.scrollToBottom();
             } catch {
               // container em transição
@@ -755,7 +763,14 @@
     newTab.unicode11Addon = unicode11;
     allTabs = [...allTabs];
 
+    syncTerminalVisuals(newTab);
     term.focus();
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        syncTerminalVisuals(newTab);
+        if (visible) term.focus();
+      }).catch(() => {});
+    }
     container.addEventListener("click", () => {
       term.focus();
       if (newTab.webglAddon) {

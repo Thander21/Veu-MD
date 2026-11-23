@@ -96,6 +96,14 @@ export async function run() {
   assert.ok(modalSrc.includes('Modo Full Permission'), 'Modal deve exibir Modo Full Permission');
   assert.ok(modalSrc.includes("e.key === 'Escape'"), 'Modal deve fechar com Escape');
   console.log('✓ AiLaunchModal renders both modes, caution warning, and Escape handler');
+
+  // C3: First-open terminal syncs theme, WebGL atlas, refresh, and blinking cursor focus
+  const termPanelSrc = fs.readFileSync(path.join(rootDir, 'src/lib/components/TerminalPanel.svelte'), 'utf8');
+  assert.ok(termPanelSrc.includes('syncTerminalVisuals'), 'TerminalPanel deve ter syncTerminalVisuals');
+  assert.ok(termPanelSrc.includes('clearTextureAtlas()'), 'TerminalPanel deve limpar texture atlas WebGL');
+  assert.ok(termPanelSrc.includes('cursorBlink = true'), 'TerminalPanel deve reforçar cursorBlink');
+  assert.ok(termPanelSrc.includes('document.fonts?.ready'), 'TerminalPanel deve re-sincronizar após fontes carregarem');
+  console.log('✓ TerminalPanel syncs theme, WebGL atlas, refresh, and focus on first open');
 }
 
 run().catch((err) => {

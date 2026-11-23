@@ -83,7 +83,7 @@ T5 → T6 → T7 → T8
 **Gate**: `npm run check; node scripts/test_terminal_ux_and_cleanup.mjs`
 **Done When**: `Aprovar`, `Abortar`, and `Limpar` live in the bottom footer bar, `Aprovar`/`Abortar` use `resolveFooterActionsState`, duplicate top `Limpar` is removed, and clicking any of the 4 AI buttons opens `AiLaunchModal`.
 
-### T4: [ ] Fix `TerminalPanel.svelte` first-open theme colors and blinking cursor initialization
+### T4: [x] Fix `TerminalPanel.svelte` first-open theme colors and blinking cursor initialization
 **Where**: `src/lib/components/TerminalPanel.svelte`
 **Depends on**: T3
 **Tests**: `scripts/test_terminal_ux_and_cleanup.mjs`
