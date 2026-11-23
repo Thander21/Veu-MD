@@ -53,3 +53,7 @@ desktop.ini
 
 # SDD ephemeral proof logs
 .specs/features/*/proofs.md
+
+# Playwright E2E reports
+playwright-report/
+test-results/
