@@ -15,6 +15,4 @@
 
 ## Findings
 
-| Finding | Evidence | Fix | Closed |
-| --- | --- | --- | --- |
-| None - probed `parseTerminalDecisionPrompt` (`1) ...` without question line, `[Y/n]`, short `Ok?`) and `appendAdrToSpecMarkdown`/`markTaskCompletedInMarkdown` (empty spec, middle-section insert, bold colon `**T1:**` with CRLF); all passed at `fe52550` | | | |
+None - probed `parseTerminalDecisionPrompt` (`1) ...` without question line, `[Y/n]`, short `Ok?`) and `appendAdrToSpecMarkdown`/`markTaskCompletedInMarkdown` (empty spec, middle-section insert, bold colon `**T1:**` with CRLF); all passed at `fe52550`.
