@@ -1,0 +1,95 @@
+import { strict as assert } from 'assert';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import ts from 'typescript';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const rootDir = path.resolve(__dirname, '..');
+
+function loadTsModule(relPath, deps = {}) {
+  const fullPath = path.join(rootDir, relPath);
+  const rawTs = fs.readFileSync(fullPath, 'utf8');
+  const transpiled = ts.transpileModule(rawTs, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2020,
+    },
+  }).outputText;
+
+  const moduleObj = { exports: {} };
+  const customRequire = (id) => {
+    if (deps[id]) return deps[id];
+    return {};
+  };
+  const fn = new Function('require', 'module', 'exports', transpiled);
+  fn(customRequire, moduleObj, moduleObj.exports);
+  return moduleObj.exports;
+}
+
+export async function run() {
+  const adrUtils = loadTsModule('src/lib/utils/adrAndChecklist.ts');
+  const termCtx = loadTsModule('src/lib/utils/terminalContext.ts', {
+    './adrAndChecklist': adrUtils,
+  });
+
+  // C1: Contextual footer rules
+  const idleState = termCtx.resolveFooterActionsState({
+    hasPendingDecision: false,
+    stdoutTail: 'PS W:\\_Projetos\\V.E.U. MD> ',
+    isCommandRunning: false,
+  });
+  assert.equal(idleState.showApprove, false, 'Aprovar deve ficar oculto quando ocioso');
+  assert.equal(idleState.showAbort, false, 'Abortar deve ficar oculto quando ocioso');
+  assert.equal(idleState.showClear, true, 'Limpar deve permanecer visível no rodapé');
+
+  const runningState = termCtx.resolveFooterActionsState({
+    hasPendingDecision: false,
+    stdoutTail: 'Compiling crate v1.0.0...',
+    isCommandRunning: true,
+  });
+  assert.equal(runningState.showApprove, false, 'Aprovar oculto sem prompt de confirmação');
+  assert.equal(runningState.showAbort, true, 'Abortar visível enquanto comando roda');
+
+  const confirmState = termCtx.resolveFooterActionsState({
+    hasPendingDecision: false,
+    stdoutTail: '\x1b[33mDeseja continuar? [y/N]\x1b[0m',
+    isCommandRunning: true,
+  });
+  assert.equal(confirmState.showApprove, true, 'Aprovar visível quando há [y/N]');
+  assert.equal(confirmState.showAbort, true, 'Abortar visível durante execução');
+
+  const pendingDecState = termCtx.resolveFooterActionsState({
+    hasPendingDecision: true,
+    stdoutTail: '',
+    isCommandRunning: false,
+  });
+  assert.equal(pendingDecState.showApprove, true, 'Aprovar visível com decisão pendente');
+
+  assert.equal(termCtx.detectPromptIdle('PS W:\\Projetos\\Veu> '), true);
+  assert.equal(termCtx.detectPromptIdle('user@host:~/repo$ '), true);
+  assert.equal(termCtx.detectPromptIdle('Running build step 2/5...'), false);
+  console.log('✓ resolveFooterActionsState hides Aprovar/Abortar when idle and shows each only in context');
+
+  // C4: 4 AI CLIs launch configs
+  const modes = termCtx.AI_CLI_LAUNCH_MODES;
+  assert.deepEqual(Object.keys(modes).sort(), ['agy', 'claude', 'codex', 'muse']);
+  assert.equal(modes.claude.normalCmd, 'claude');
+  assert.equal(modes.claude.fullPermissionCmd, 'claude --dangerously-skip-permissions');
+  assert.equal(modes.agy.normalCmd, 'agy');
+  assert.equal(modes.agy.fullPermissionCmd, 'agy --dangerously-skip-permissions');
+  assert.equal(modes.muse.normalCmd, 'muse');
+  assert.equal(modes.muse.fullPermissionCmd, 'muse --yolo');
+  assert.equal(modes.codex.normalCmd, 'codex');
+  assert.equal(modes.codex.fullPermissionCmd, 'codex --dangerously-bypass-approvals-and-sandbox');
+  for (const key of ['claude', 'agy', 'muse', 'codex']) {
+    assert.ok(modes[key].warningNote.toLowerCase().includes('cuidado'), `${key} deve ter aviso de cuidado`);
+  }
+  console.log('✓ AI_CLI_LAUNCH_MODES defines exact Normal and Full Permission commands with caution note for all 4 CLIs');
+}
+
+run().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
