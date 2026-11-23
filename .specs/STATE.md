@@ -353,14 +353,14 @@
 ## Handoff
 
 - **Feature**: Projeto Cockpit SDD (BL-001 a BL-005 + BL-007 concluídos)
-- **Phase / Task**: Concluído — 35/35 pastas em `.specs/features/` com 0 tarefas pendentes
+- **Phase / Task**: Concluído — 34/34 pastas em `.specs/features/` implementadas e verificadas (`PASS`)
 - **Completed**:
   - BL-004 (`guardrails-test-runner-spec-ref`): Porteiro `SPEC-REF`, test runner isolado com timeout 120s, telemetria e "Injetar Falha na CLI" (`verification.md` PASS)
   - BL-005 (`adr-decision-capture-task-sync`): Parser de decisões no terminal, `TerminalDecisionCard`, escritor ADR em `spec.md`, sincronização `[x]` em `tasks.md` com guarda `isDirty` (`verification.md` PASS)
-  - BL-007 & Higiene de Backlog: Working tree consolidado e limpo, `proofs.md` no `.gitignore`, `.specs/backlog/` limpo mantendo apenas `BL-006`
+  - BL-007 & Higiene: Working tree consolidado, `proofs.md` no `.gitignore`, auditoria de 6 features legadas (`verification.md` PASS), e migração da proposta Playwright para `BL-008`
   - Validação completa: `npm run check` (0 erros), `npm run check:rust` (OK), `npm test` (29/29 suítes), `npm run test:rust` (9/9 testes)
 - **In-progress**: none
-- **Next step**: Iniciar `BL-006` (Estratégia de Marketing, Build in Public, Isca Web & manifestos de distribuição v1.0) quando solicitado pelo usuário
+- **Next step**: Iniciar `BL-006` (Marketing, Isca Web & Distribuição v1.0) ou `BL-008` (Playwright E2E) quando solicitado pelo usuário
 - **Blockers**: none
 - **Uncommitted files**: none
 - **Branch**: master
