@@ -102,10 +102,10 @@ T7 → T8
 
 **Done when**:
 
-- [ ] Previous verification PID for the same `project_id` is killed before spawning a new run
-- [ ] Child process exceeding 120s is terminated via process-tree kill and emits `test_status: "timeout"`
-- [ ] `start_guardrails_verification` and `cancel_guardrails_verification` registered in `lib.rs`
-- [ ] Gate check passes: `npm run check:rust && npm run test:rust`
+- [x] Previous verification PID for the same `project_id` is killed before spawning a new run
+- [x] Child process exceeding 120s is terminated via process-tree kill and emits `test_status: "timeout"`
+- [x] `start_guardrails_verification` and `cancel_guardrails_verification` registered in `lib.rs`
+- [x] Gate check passes: `npm run check:rust && npm run test:rust`
 
 **Tests**: unit
 **Gate**: build

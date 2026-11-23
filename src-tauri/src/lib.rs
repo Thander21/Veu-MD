@@ -4,6 +4,7 @@ pub mod utils;
 
 use commands::ai_cmd::*;
 use commands::fs_cmd::*;
+use commands::guardrails_cmd::*;
 use commands::pty_cmd::*;
 use commands::theme_cmd::*;
 use commands::watcher_cmd::*;
@@ -23,6 +24,11 @@ pub fn run() {
             create_entry,
             rename_entry,
             delete_entry,
+            move_entry,
+            duplicate_entry,
+            reveal_in_explorer,
+            get_workspace_diff,
+            rollback_file_changes,
             save_image_asset,
             search_in_files,
             spawn_terminal,
@@ -36,7 +42,9 @@ pub fn run() {
             load_custom_themes,
             run_ai_prompt,
             cancel_ai_prompt,
-            check_ai_tools
+            check_ai_tools,
+            start_guardrails_verification,
+            cancel_guardrails_verification
         ])
         .run(tauri::generate_context!())
         .expect("Erro ao iniciar aplicativo Veu MD");

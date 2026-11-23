@@ -1,7 +1,13 @@
+use crate::state::AppState;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::fs;
+use std::io::Read;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Emitter, State};
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct SpecRefViolation {
@@ -416,6 +422,222 @@ pub fn scan_workspace_spec_ref(folder_path: &str) -> (Vec<SpecRefViolation>, Opt
     }
 
     (all_violations, None)
+}
+
+fn kill_process_tree(pid: u32) {
+    #[cfg(windows)]
+    {
+        let mut kill_cmd = new_hidden_command("taskkill");
+        kill_cmd.args(["/F", "/T", "/PID", &pid.to_string()]);
+        let _ = kill_cmd.output();
+    }
+    #[cfg(not(windows))]
+    {
+        let mut kill_cmd = Command::new("kill");
+        kill_cmd.args(["-9", &pid.to_string()]);
+        let _ = kill_cmd.output();
+    }
+}
+
+fn read_pipe_to_string<R: Read + Send + 'static>(pipe: Option<R>) -> std::thread::JoinHandle<String> {
+    std::thread::spawn(move || {
+        let mut buf = String::new();
+        if let Some(mut r) = pipe {
+            let mut bytes = Vec::new();
+            let _ = r.read_to_end(&mut bytes);
+            buf = String::from_utf8_lossy(&bytes).to_string();
+        }
+        buf
+    })
+}
+
+/// Cancela qualquer verificação de guardrails em andamento para o projeto informado.
+/// SPEC-REF: RUNNER-04, RUNNER-05
+#[tauri::command]
+pub fn cancel_guardrails_verification(
+    state: State<'_, AppState>,
+    project_id: String,
+) -> Result<(), String> {
+    let mut procs = state.guardrail_processes.lock().map_err(|e| e.to_string())?;
+    if let Some(pid) = procs.remove(&project_id) {
+        kill_process_tree(pid);
+    }
+    Ok(())
+}
+
+/// Inicia verificação determinística (SPEC-REF + Test Runner) em processo filho isolado com timeout de 120s.
+/// SPEC-REF: RUNNER-02, RUNNER-03, RUNNER-04
+#[tauri::command]
+pub fn start_guardrails_verification(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    project_id: String,
+    folder_path: String,
+    has_locked_task: bool,
+    locked_task_id: Option<String>,
+) -> Result<(), String> {
+    // Cancela execução anterior do mesmo projeto antes de iniciar nova
+    {
+        let mut procs = state.guardrail_processes.lock().map_err(|e| e.to_string())?;
+        if let Some(prev_pid) = procs.remove(&project_id) {
+            kill_process_tree(prev_pid);
+        }
+    }
+
+    let procs_map: Arc<Mutex<HashMap<String, u32>>> = Arc::clone(&state.guardrail_processes);
+    let event_name = format!("guardrails-result-{}", project_id);
+
+    std::thread::spawn(move || {
+        let started = Instant::now();
+        let _ = &locked_task_id;
+        let (violations, spec_note) = scan_workspace_spec_ref(&folder_path);
+        let runner = detect_test_runner(Path::new(&folder_path));
+
+        let Some(runner) = runner else {
+            let (overall_status, spec_ref_mode) =
+                resolve_overall_status(has_locked_task, &violations, "not_detected");
+            let result = GuardrailVerificationResult {
+                project_id,
+                overall_status,
+                spec_ref_mode,
+                spec_ref_violations: violations,
+                spec_ref_note: spec_note,
+                test_status: "not_detected".to_string(),
+                test_command: None,
+                test_exit_code: None,
+                test_output: String::new(),
+                duration_ms: started.elapsed().as_millis() as u64,
+            };
+            let _ = app.emit(&event_name, result);
+            return;
+        };
+
+        let mut cmd = new_hidden_command(&runner.program);
+        cmd.args(&runner.args)
+            .current_dir(&folder_path)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+
+        let mut child = match cmd.spawn() {
+            Ok(c) => c,
+            Err(err) => {
+                let (overall_status, spec_ref_mode) =
+                    resolve_overall_status(has_locked_task, &violations, "failed");
+                let result = GuardrailVerificationResult {
+                    project_id,
+                    overall_status,
+                    spec_ref_mode,
+                    spec_ref_violations: violations,
+                    spec_ref_note: spec_note,
+                    test_status: "failed".to_string(),
+                    test_command: Some(runner.command),
+                    test_exit_code: None,
+                    test_output: format!("Falha ao iniciar runner: {}", err),
+                    duration_ms: started.elapsed().as_millis() as u64,
+                };
+                let _ = app.emit(&event_name, result);
+                return;
+            }
+        };
+
+        let pid = child.id();
+        if let Ok(mut map) = procs_map.lock() {
+            map.insert(project_id.clone(), pid);
+        }
+
+        let stdout_handle = read_pipe_to_string(child.stdout.take());
+        let stderr_handle = read_pipe_to_string(child.stderr.take());
+
+        let timeout = Duration::from_secs(120);
+        let mut timed_out = false;
+        let mut cancelled = false;
+        let mut exit_code: Option<i32> = None;
+
+        loop {
+            let still_active = procs_map
+                .lock()
+                .map(|m| m.get(&project_id).copied() == Some(pid))
+                .unwrap_or(false);
+
+            if !still_active {
+                cancelled = true;
+                kill_process_tree(pid);
+                let _ = child.wait();
+                break;
+            }
+
+            match child.try_wait() {
+                Ok(Some(status)) => {
+                    exit_code = status.code();
+                    break;
+                }
+                Ok(None) => {
+                    if started.elapsed() >= timeout {
+                        timed_out = true;
+                        kill_process_tree(pid);
+                        let _ = child.wait();
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(100));
+                }
+                Err(_) => {
+                    break;
+                }
+            }
+        }
+
+        if let Ok(mut map) = procs_map.lock() {
+            if map.get(&project_id).copied() == Some(pid) {
+                map.remove(&project_id);
+            }
+        }
+
+        if cancelled {
+            return;
+        }
+
+        let stdout_str = stdout_handle.join().unwrap_or_default();
+        let stderr_str = stderr_handle.join().unwrap_or_default();
+        let combined_output = if stderr_str.trim().is_empty() {
+            stdout_str
+        } else if stdout_str.trim().is_empty() {
+            stderr_str
+        } else {
+            format!("{}\n{}", stdout_str, stderr_str)
+        };
+
+        let test_status = if timed_out {
+            "timeout".to_string()
+        } else if exit_code == Some(0) {
+            "passed".to_string()
+        } else {
+            "failed".to_string()
+        };
+
+        let (overall_status, spec_ref_mode) =
+            resolve_overall_status(has_locked_task, &violations, &test_status);
+
+        let result = GuardrailVerificationResult {
+            project_id,
+            overall_status,
+            spec_ref_mode,
+            spec_ref_violations: violations,
+            spec_ref_note: spec_note,
+            test_status,
+            test_command: Some(runner.command),
+            test_exit_code: exit_code,
+            test_output: if timed_out {
+                format!("{}\n[TIMEOUT] Processo encerrado após 120 segundos.", combined_output)
+            } else {
+                combined_output
+            },
+            duration_ms: started.elapsed().as_millis() as u64,
+        };
+
+        let _ = app.emit(&event_name, result);
+    });
+
+    Ok(())
 }
 
 #[cfg(test)]
