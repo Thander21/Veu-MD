@@ -124,9 +124,9 @@ T7 → T8
 
 **Done when**:
 
-- [ ] `SpecRefViolation` and `GuardrailVerificationResult` exported from `src/types/ipc.ts`
-- [ ] `guardrailsService.ts` wraps `start_guardrails_verification` and `cancel_guardrails_verification` via `ipcInvoke`
-- [ ] Gate check passes: `npm run check`
+- [x] `SpecRefViolation` and `GuardrailVerificationResult` exported from `src/types/ipc.ts`
+- [x] `guardrailsService.ts` wraps `start_guardrails_verification` and `cancel_guardrails_verification` via `ipcInvoke`
+- [x] Gate check passes: `npm run check`
 
 **Tests**: none
 **Gate**: build
