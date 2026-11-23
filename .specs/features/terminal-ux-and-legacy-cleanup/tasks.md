@@ -104,7 +104,7 @@ T5 → T6 → T7 → T8
 **Gate**: `npm run check; node scripts/test_terminal_ux_and_cleanup.mjs`
 **Done When**: `AiAssistantPanel.svelte`, `AiMessageRenderer.svelte`, `AiWizardView.svelte`, `AiSettingsView.svelte`, `aiChatStore.ts`, `aiProviders.ts` are removed and all triggers (`aiAssistantOpen`, `Ctrl+L`, Chat/Wizard buttons) are removed from `App.svelte`, `TopBar.svelte`, `ProjectSidebar.svelte`, and `TerminalPanel.svelte`.
 
-### T7: [ ] Sync `scripts/run_all_tests.mjs` with removed VeuLab/Chat IA suites and new test suite
+### T7: [x] Sync `scripts/run_all_tests.mjs` with removed VeuLab/Chat IA suites and new test suite
 **Where**: `scripts/run_all_tests.mjs`
 **Depends on**: T6
 **Tests**: `scripts/test_terminal_ux_and_cleanup.mjs`

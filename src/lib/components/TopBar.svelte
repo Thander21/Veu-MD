@@ -353,7 +353,7 @@
     </button>
   </div>
 
-  <!-- Grupo Direito: Temas & Chat IA -->
+  <!-- Grupo Direito: Temas & Cores -->
   <div class="group right-group">
     {#if onToggleSplit}
       <button

@@ -38,17 +38,17 @@ export async function run() {
   assert.ok(terminalPanelSource.includes('getCamaleaoXtermTheme'), 'TerminalPanel deve importar e utilizar getCamaleaoXtermTheme');
   assert.ok(terminalPanelSource.includes('command-deck-bar'), 'TerminalPanel deve renderizar o Command Deck');
 
-  // Validar botões de CLIs: Claude, Antigravity, Muse e Codex
-  assert.ok(terminalPanelSource.includes("injectToActiveTerminal('claude\\r')"), 'Command Deck deve suportar iniciar Claude Code');
-  assert.ok(terminalPanelSource.includes("injectToActiveTerminal('agy\\r')"), 'Command Deck deve suportar iniciar Antigravity CLI');
-  assert.ok(terminalPanelSource.includes("injectToActiveTerminal('muse\\r')"), 'Command Deck deve suportar iniciar Muse Code');
-  assert.ok(terminalPanelSource.includes("injectToActiveTerminal('codex\\r')"), 'Command Deck deve suportar iniciar OpenAI/ChatGPT Codex');
+  // Validar botões de CLIs: Claude, Antigravity, Muse e Codex (via AiLaunchModal)
+  assert.ok(terminalPanelSource.includes("pendingAiLaunchId = 'claude'"), 'Command Deck deve suportar iniciar Claude Code');
+  assert.ok(terminalPanelSource.includes("pendingAiLaunchId = 'agy'"), 'Command Deck deve suportar iniciar Antigravity CLI');
+  assert.ok(terminalPanelSource.includes("pendingAiLaunchId = 'muse'"), 'Command Deck deve suportar iniciar Muse Code');
+  assert.ok(terminalPanelSource.includes("pendingAiLaunchId = 'codex'"), 'Command Deck deve suportar iniciar OpenAI/ChatGPT Codex');
 
-  // Validar ações de SDD, aprovação e controle
+  // Validar ações de SDD, aprovação e controle (rodapé contextual)
   assert.ok(terminalPanelSource.includes('handleInjectActiveSpec'), 'Command Deck deve suportar injeção de spec ativa');
-  assert.ok(terminalPanelSource.includes("injectToActiveTerminal('y\\r')"), 'Command Deck deve conter botão Aprovar (y)');
-  assert.ok(terminalPanelSource.includes("injectToActiveTerminal('\\x03')"), 'Command Deck deve conter botão Abortar (Ctrl+C)');
-  assert.ok(terminalPanelSource.includes("injectToActiveTerminal('clear\\r')"), 'Command Deck deve conter botão Limpar (clear)');
+  assert.ok(terminalPanelSource.includes('handleApprovePrompt'), 'Rodapé deve conter botão Aprovar (y)');
+  assert.ok(terminalPanelSource.includes('handleAbortCommand'), 'Rodapé deve conter botão Abortar (Ctrl+C)');
+  assert.ok(terminalPanelSource.includes('handleClearTerminal'), 'Rodapé deve conter botão Limpar');
 
   // Validar Idle Hook & Bell listener
   assert.ok(terminalPanelSource.includes('term.onBell'), 'TerminalPanel deve escutar term.onBell');

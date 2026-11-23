@@ -131,9 +131,8 @@ assert(
 );
 
 assert(
-  menuContent.includes('Copiar como Contexto de IA') &&
-  menuContent.includes('Perguntar ao Chat IA'),
-  'FileContextMenu deve disponibilizar ações explícitas de IA com feedback (AI-01)'
+  menuContent.includes('Copiar como Contexto de IA'),
+  'FileContextMenu deve disponibilizar ação de copiar como contexto de IA (AI-01)'
 );
 
 assert(

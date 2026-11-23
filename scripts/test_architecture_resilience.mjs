@@ -26,23 +26,19 @@ assert(
 );
 console.log('✓ PASSOU: Isolamento de auto-save por aba e flush atômico no ciclo de vida (ARC-01, ARC-02, ARC-03)');
 
-// 2. Validação da Convivência Dual-Engine do Terminal via CSS display (ARC-04)
+// 2. Validação da Continuidade do Terminal xterm.js no DOM (ARC-04)
 const termPanelPath = join(process.cwd(), 'src', 'lib', 'components', 'TerminalPanel.svelte');
 const termPanelContent = readFileSync(termPanelPath, 'utf8');
 
 assert(
-  !termPanelContent.includes('{#if terminalEngine === \'veu\'}'),
-  'TerminalPanel não deve mais destruir o Terminal Veu com bloco condicional {#if}'
+  termPanelContent.includes('class="xterm-engine-wrapper"'),
+  'TerminalPanel deve manter o contêiner único do xterm.js no DOM'
 );
 assert(
-  termPanelContent.includes('class="xterm-engine-wrapper" class:hidden={terminalEngine !== \'xterm\'}'),
-  'TerminalPanel deve reter o contêiner do xterm no DOM alternado via classe CSS .hidden'
+  termPanelContent.includes('class:hidden={!visible}'),
+  'TerminalPanel deve alternar visibilidade via classe CSS .hidden sem desmontar o DOM'
 );
-assert(
-  termPanelContent.includes('visible={visible && terminalEngine === \'veu\'}'),
-  'TerminalPanel deve repassar visibilidade estrita ao TerminalVeuPanel'
-);
-console.log('✓ PASSOU: Preservação de contêineres DOM e continuidade dual-engine do terminal (ARC-04)');
+console.log('✓ PASSOU: Preservação de contêineres DOM e continuidade do terminal xterm.js (ARC-04)');
 
 // 3. Validação de Encerramento Natural do PTY e Limpeza de Sessão (ARC-05)
 const ptyCmdPath = join(process.cwd(), 'src-tauri', 'src', 'commands', 'pty_cmd.rs');
