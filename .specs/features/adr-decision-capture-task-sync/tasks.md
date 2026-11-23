@@ -156,10 +156,10 @@ T3 → T4 → T5 → T6
 
 **Done when**:
 
-- [ ] `spec.md` receives `## Decisões Tomadas` entry when `!isDirty`; warns without overwriting when `isDirty`
-- [ ] `tasks.md` updates `- [ ]` to `- [x]` when `!isDirty`; warns without overwriting when `isDirty`
-- [ ] Next pending `- [ ]` task is extracted and prepared after completion
-- [ ] Gate check passes: `npm run check`
+- [x] `spec.md` receives `## Decisões Tomadas` entry when `!isDirty`; warns without overwriting when `isDirty`
+- [x] `tasks.md` updates `- [ ]` to `- [x]` when `!isDirty`; warns without overwriting when `isDirty`
+- [x] Next pending `- [ ]` task is extracted and prepared after completion
+- [x] Gate check passes: `npm run check`
 
 **Tests**: none
 **Gate**: build

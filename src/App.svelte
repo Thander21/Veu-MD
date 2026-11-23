@@ -27,9 +27,14 @@
   import AuditDiffModal from './lib/components/AuditDiffModal.svelte';
   import GuardrailsModal from './lib/components/GuardrailsModal.svelte';
   import { findConstitutionFile } from './lib/services/constitutionService';
-  import { taskLockStore } from './lib/stores/taskLockStore';
+  import { taskLockStore, extractTasksFromMarkdown, type LockedTask } from './lib/stores/taskLockStore';
   import { diffAuditStore } from './lib/stores/diffAuditStore';
   import { guardrailsStore, formatFailureForCli } from './lib/stores/guardrailsStore';
+  import {
+    appendAdrToSpecMarkdown,
+    markTaskCompletedInMarkdown,
+    resolveSiblingSpecPath
+  } from './lib/utils/adrAndChecklist';
   import { formatDocument } from './lib/utils/codeFormatter';
   import type { DocumentTemplate } from './lib/utils/templateRegistry';
   import { scanBacklinksForFile, type BacklinkItem } from './lib/utils/backlinkScanner';
@@ -1009,6 +1014,104 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     }, 120);
   }
 
+  async function handleTerminalDecisionSubmit(payload: {
+    choice: string;
+    rationale: string;
+    question: string;
+  }) {
+    const specPath = resolveSiblingSpecPath(
+      $taskLockStore?.sourceFilePath,
+      tabs.map((t) => t.path)
+    );
+    if (!specPath) {
+      statusNotification = 'Resposta enviada ao PTY (nenhuma spec.md vinculada para ADR).';
+      setTimeout(() => (statusNotification = ''), 4000);
+      return;
+    }
+
+    const openTab = tabs.find((t) => t.path === specPath);
+    if (openTab && openTab.isDirty) {
+      statusNotification =
+        'spec.md possui edições não salvas; ADR não gravado automaticamente para evitar sobrescrita.';
+      setTimeout(() => (statusNotification = ''), 5000);
+      return;
+    }
+
+    try {
+      const currentRaw = await fsService.readTextFile(specPath);
+      const updatedRaw = appendAdrToSpecMarkdown(currentRaw, {
+        question: payload.question,
+        choice: payload.choice,
+        rationale: payload.rationale
+      });
+      await fsService.writeTextFile(specPath, updatedRaw);
+
+      if (openTab && !openTab.isDirty) {
+        const parsed = extractFrontmatter(updatedRaw);
+        openTab.frontmatter = parsed.frontmatter;
+        openTab.content = parsed.body;
+        tabs = [...tabs];
+      }
+
+      statusNotification = 'Decisão ADR gravada em spec.md.';
+      setTimeout(() => (statusNotification = ''), 4000);
+    } catch (err) {
+      console.error('Erro ao persistir ADR em spec.md:', err);
+      statusNotification = 'Erro ao gravar ADR em spec.md.';
+      setTimeout(() => (statusNotification = ''), 4000);
+    }
+  }
+
+  async function handleCompleteLockedTask(task: LockedTask) {
+    if (!task.sourceFilePath) {
+      statusNotification = `Tarefa ${task.id} concluída.`;
+      setTimeout(() => (statusNotification = ''), 3500);
+      return;
+    }
+
+    const tasksPath = task.sourceFilePath;
+    const openTab = tabs.find((t) => t.path === tasksPath);
+    if (openTab && openTab.isDirty) {
+      statusNotification =
+        'tasks.md possui edições não salvas; salve o arquivo antes de sincronizar [x].';
+      setTimeout(() => (statusNotification = ''), 5000);
+      return;
+    }
+
+    try {
+      const currentRaw = await fsService.readTextFile(tasksPath);
+      const { updated, changed } = markTaskCompletedInMarkdown(
+        currentRaw,
+        task.id,
+        task.title
+      );
+
+      if (changed) {
+        await fsService.writeTextFile(tasksPath, updated);
+        if (openTab && !openTab.isDirty) {
+          const parsed = extractFrontmatter(updated);
+          openTab.frontmatter = parsed.frontmatter;
+          openTab.content = parsed.body;
+          tabs = [...tabs];
+        }
+      }
+
+      const pendingTasks = extractTasksFromMarkdown(changed ? updated : currentRaw, tasksPath);
+      if (pendingTasks.length > 0) {
+        const nextTask = pendingTasks[0];
+        taskLockStore.lockTask(nextTask);
+        statusNotification = `${task.id} concluída [x]. Próxima tarefa preparada: ${nextTask.id} — ${nextTask.title}`;
+      } else {
+        statusNotification = `${task.id} concluída [x] em tasks.md. Nenhuma tarefa pendente restante.`;
+      }
+      setTimeout(() => (statusNotification = ''), 5500);
+    } catch (err) {
+      console.error('Erro ao sincronizar checklist em tasks.md:', err);
+      statusNotification = 'Erro ao atualizar checklist em tasks.md.';
+      setTimeout(() => (statusNotification = ''), 4000);
+    }
+  }
+
   function handleSendTaskToTerminal(prompt: string) {
     terminalOpen = true;
     setTimeout(() => {
@@ -1848,6 +1951,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       <!-- Active Task Banner: Vigilância e Foco SDD -->
       <ActiveTaskBanner
         onSendTaskToTerminal={handleSendTaskToTerminal}
+        onCompleteTask={handleCompleteLockedTask}
         guardrailStatus={activeGuardrailStatus}
         onOpenGuardrails={() => (guardrailsModalOpen = true)}
       />
@@ -2039,6 +2143,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
           bind:isMaximized={terminalMaximized}
           onInsertText={handleInsertTerminalText}
           onOpenAiAssistant={handleOpenAiAssistant}
+          onSubmitDecision={handleTerminalDecisionSubmit}
           onTerminalStatusChange={(st) => (terminalSessionStatus = st)}
           onClose={() => (terminalOpen = false)}
         />
@@ -2124,6 +2229,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     bind:visible={auditModalOpen}
     {currentFolderPath}
     onClose={() => (auditModalOpen = false)}
+    onApproveAndCompleteTask={handleCompleteLockedTask}
     onRollbackSuccess={async () => {
       await refreshFileTree();
       statusNotification = 'Arquivo revertido com sucesso (Rollback).';
