@@ -145,10 +145,10 @@ T7 → T8
 
 **Done when**:
 
-- [ ] `guardrailsStore` tracks per-project `status`, `spec_ref_violations`, `test_status`, and `test_output`
-- [ ] `scheduleVerification` debounces 2000ms per project and passes `hasLockedTask` / `lockedTaskId`
-- [ ] `formatFailureForCli` formats `SPEC-REF` violations and last 60 lines of test output
-- [ ] Gate check passes: `npm run check`
+- [x] `guardrailsStore` tracks per-project `status`, `spec_ref_violations`, `test_status`, and `test_output`
+- [x] `scheduleVerification` debounces 2000ms per project and passes `hasLockedTask` / `lockedTaskId`
+- [x] `formatFailureForCli` formats `SPEC-REF` violations and last 60 lines of test output
+- [x] Gate check passes: `npm run check`
 
 **Tests**: none
 **Gate**: build
