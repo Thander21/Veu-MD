@@ -34,7 +34,8 @@ const testSuites = [
   { name: 'Terminal Camaleão, Command Deck & Idle Hook', script: 'scripts/test_terminal_camaleao_command_deck.mjs' },
   { name: 'SDD Context Injection & Active Task Lock', script: 'scripts/test_sdd_context_injection_task_lock.mjs' },
   { name: 'File Watcher, Snapshots & Ghost Diff', script: 'scripts/test_filewatcher_ghost_diff_audit_panel.mjs' },
-  { name: 'Guardrails Determinísticos, SPEC-REF & Runner de Testes', script: 'scripts/test_guardrails_test_runner_spec_ref.mjs' }
+  { name: 'Guardrails Determinísticos, SPEC-REF & Runner de Testes', script: 'scripts/test_guardrails_test_runner_spec_ref.mjs' },
+  { name: 'Captura de Decisões (ADR) & Sincronização de Checklists', script: 'scripts/test_adr_decision_capture_task_sync.mjs' }
 ];
 
 console.log('🚀 Executando Suíte Completa de Testes Automatizados (Modo Fail-Fast)\n');

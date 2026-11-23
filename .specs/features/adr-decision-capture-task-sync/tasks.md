@@ -9,7 +9,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 ---
 
 **Design**: `.specs/features/adr-decision-capture-task-sync/design.md`
-**Status**: In Progress
+**Status**: Done
 **Approved**: 2026-11-23 - user: "sim"
 **Build**: `npm run check; npm test`
 **Run unit**: `node scripts/test_adr_decision_capture_task_sync.mjs`
@@ -178,9 +178,9 @@ T3 → T4 → T5 → T6
 
 **Done when**:
 
-- [ ] Transpiles and executes `parseTerminalDecisionPrompt`, `appendAdrToSpecMarkdown`, `markTaskCompletedInMarkdown`, and `resolveSiblingSpecPath`
-- [ ] Verifies UI/App wiring and `isDirty` protection
-- [ ] Registered in `scripts/run_all_tests.mjs` and `npm run check && npm test` passes
+- [x] Transpiles and executes `parseTerminalDecisionPrompt`, `appendAdrToSpecMarkdown`, `markTaskCompletedInMarkdown`, and `resolveSiblingSpecPath`
+- [x] Verifies UI/App wiring and `isDirty` protection
+- [x] Registered in `scripts/run_all_tests.mjs` and `npm run check && npm test` passes
 
 **Tests**: integration
 **Gate**: full
