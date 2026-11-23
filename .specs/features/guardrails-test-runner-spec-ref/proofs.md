@@ -1,7 +1,7 @@
 # guardrails-test-runner-spec-ref proofs
 
-**HEAD**: 0ffa620
-**Tree**: dirty - package.json, scripts/test_code_viewer.mjs, scripts/test_wiki_links.mjs, src-tauri/Cargo.lock, src-tauri/Cargo.toml
+**HEAD**: 6ad8c49
+**Tree**: clean
 **Shell**: C:/Program Files/Git\bin\bash.exe
 **Result**: 9 pass, 0 fail
 
@@ -33,7 +33,7 @@ running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.84s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.28s
      Running unittests src\lib.rs (src-tauri\target\debug\deps\veu_md_lib-c8bd1b8441e31281.exe)
      Running unittests src\main.rs (src-tauri\target\debug\deps\veu_md-17e5a07cc1d3af9b.exe)
    Doc-tests veu_md_lib
