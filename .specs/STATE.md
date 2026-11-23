@@ -341,10 +341,10 @@
 ---
 
 ### AD-042
-- **Decision**: Sempre gerar arquivo dedicado de backlog (`BL-XXX-*.md`) em `.specs/backlog/` e registrá-lo em `.specs/backlog/BACKLOG.md` para quaisquer pendências, erros residuais ou bloqueios identificados fora do escopo da tarefa atual.
+- **Decision**: Sempre gerar arquivo dedicado de backlog (`BL-XXX-*.md`) em `.specs/backlog/` para quaisquer pendências, erros residuais ou bloqueios identificados fora do escopo da tarefa atual.
 - **Reason**: Evita que falhas não-bloqueantes (como working tree sujo herdado de ciclos anteriores ou débitos técnicos descobertos durante `validate_verification.py`) sejam esquecidas apenas no histórico do chat.
 - **Trade-off**: Adiciona um arquivo Markdown pequeno por pendência identificada, mantendo rastreabilidade contínua no backlog.
-- **Scope**: .specs/backlog/BACKLOG.md, .specs/backlog/BL-*.md, .specs/STATE.md.
+- **Scope**: .specs/backlog/BL-*.md, .specs/STATE.md.
 - **Date**: 2026-11-23
 - **Status**: active
 

@@ -3,7 +3,14 @@
 **Assunto**: Distribuição, Posicionamento & GTM (Go-to-Market)  
 **Prioridade**: P2 (Média)  
 **Status**: Pronto para Spec  
-**Origem**: Relatório de Marketing e Distribuição (`.specs/Novo(a) Documento de Texto.md`)
+**Dependências**: Nenhuma (núcleo técnico BL-001 a BL-005 e BL-007 já implementado em `.specs/features/`)  
+**Origem**: Relatório de Marketing e Distribuição (`.specs/Novo(a) Documento de Texto.md`) e posicionamento estratégico do Cockpit SDD
+
+---
+
+## 0. Posicionamento Estratégico (Consolidado)
+
+O **Véu MD** mantém seu núcleo nativo ultraleve em Rust (~5 MB de RAM) e rejeita o modelo de IDE pesada (estilo VS Code) ou wrapper de chat com SDKs proprietários embutidos. O produto se posiciona como um **Cockpit de Auditoria e Orquestração SDD (Spec-Driven Development)**, servindo de ponte determinística entre o humano, as especificações Markdown e os agentes de CLI no xterm (Claude Code, Antigravity, Codex, Aider, Ollama).
 
 ---
 
