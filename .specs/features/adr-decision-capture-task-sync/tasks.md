@@ -93,9 +93,9 @@ T3 → T4 → T5 → T6
 
 **Done when**:
 
-- [ ] Renders question, option buttons, rationale/custom input, and dismiss button
-- [ ] Calls `onSubmit` with chosen value + rationale and `onDismiss` without touching PTY
-- [ ] Gate check passes: `npm run check`
+- [x] Renders question, option buttons, rationale/custom input, and dismiss button
+- [x] Calls `onSubmit` with chosen value + rationale and `onDismiss` without touching PTY
+- [x] Gate check passes: `npm run check`
 
 **Tests**: none
 **Gate**: build
