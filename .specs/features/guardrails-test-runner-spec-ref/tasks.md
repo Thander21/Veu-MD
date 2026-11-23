@@ -210,10 +210,10 @@ T7 → T8
 
 **Done when**:
 
-- [ ] `file-changed-externally` triggers `guardrailsStore.scheduleVerification`
-- [ ] `closeProject` calls `guardrailsStore.cancelProject` and IPC `cancel_guardrails_verification`
-- [ ] `handleInjectFailureToCli` writes formatted failure to active terminal `stdin` or shows clear status warning if no PTY is active
-- [ ] Gate check passes: `npm run check`
+- [x] `file-changed-externally` triggers `guardrailsStore.scheduleVerification`
+- [x] `closeProject` calls `guardrailsStore.cancelProject` and IPC `cancel_guardrails_verification`
+- [x] `handleInjectFailureToCli` writes formatted failure to active terminal `stdin` or shows clear status warning if no PTY is active
+- [x] Gate check passes: `npm run check`
 
 **Tests**: none
 **Gate**: build

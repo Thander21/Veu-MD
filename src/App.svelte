@@ -2,6 +2,7 @@
   import { onMount, onDestroy, tick } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+  import { getCurrentWindow } from '@tauri-apps/api/window';
   import { open } from '@tauri-apps/plugin-dialog';
   import { Columns, Rows, X, Minimize2 } from 'lucide-svelte';
   import TopBar from './lib/components/TopBar.svelte';
@@ -21,6 +22,14 @@
   import GlobalSearchModal from './lib/components/GlobalSearchModal.svelte';
   import TemplateModal from './lib/components/TemplateModal.svelte';
   import CloudSyncModal from './lib/components/CloudSyncModal.svelte';
+  import VeuModal, { type ModalType } from './lib/components/VeuModal.svelte';
+  import ActiveTaskBanner from './lib/components/ActiveTaskBanner.svelte';
+  import AuditDiffModal from './lib/components/AuditDiffModal.svelte';
+  import GuardrailsModal from './lib/components/GuardrailsModal.svelte';
+  import { findConstitutionFile } from './lib/services/constitutionService';
+  import { taskLockStore } from './lib/stores/taskLockStore';
+  import { diffAuditStore } from './lib/stores/diffAuditStore';
+  import { guardrailsStore, formatFailureForCli } from './lib/stores/guardrailsStore';
   import { formatDocument } from './lib/utils/codeFormatter';
   import type { DocumentTemplate } from './lib/utils/templateRegistry';
   import { scanBacklinksForFile, type BacklinkItem } from './lib/utils/backlinkScanner';
@@ -52,6 +61,7 @@
   // Estados principais do projeto ativo inicial
   let currentFolderPath: string = initialActiveProject?.folderPath || '';
   let fileTree: FileNode[] = [];
+  const projectFileTrees = new Map<string, FileNode[]>();
   let tabs: TabItem[] = [];
   let activeTabId: string | null = null;
   let headings: HeadingItem[] = [];
@@ -76,6 +86,7 @@
   let terminalOpen = initialTerminalState.open;
   let terminalOrientation: 'horizontal' | 'vertical' = initialTerminalState.orientation;
   let terminalMaximized: boolean = initialTerminalState.maximized;
+  let terminalSessionStatus = { hasActiveSession: false, sessionTitle: '', attentionNeeded: false };
   let findReplaceOpen = false;
   let findReplaceShowReplace = false;
   let smartPasteSanitizeAi = true;
@@ -83,6 +94,11 @@
   let globalSearchVisible = false;
   let templateModalOpen = false;
   let cloudSyncModalOpen = false;
+  let auditModalOpen = false;
+
+  $: if (currentFolderPath) {
+    diffAuditStore.refresh(currentFolderPath);
+  }
 
   // Estados de Split View (Edição Lado a Lado)
   let splitActive = false;
@@ -135,6 +151,131 @@
   let editorRef: any = null;
   let terminalPanelRef: TerminalPanel | null = null;
   let aiPanelRef: any = null;
+
+  // Estados do Modal Universal (substitui prompt, confirm e alert nativos do browser)
+  let modalVisible: boolean = false;
+  let modalType: ModalType = 'confirm';
+  let modalTitle: string = '';
+  let modalMessage: string = '';
+  let modalDefaultValue: string = '';
+  let modalPlaceholder: string = '';
+  let modalConfirmText: string = 'Confirmar';
+  let modalCancelText: string = 'Cancelar';
+  let modalDanger: boolean = false;
+  let modalIconType: 'file' | 'folder' | 'edit' | 'warning' | 'info' | 'question' = 'question';
+  let modalResolve: ((val: any) => void) | null = null;
+
+  function openPromptModal(options: {
+    title: string;
+    message?: string;
+    defaultValue?: string;
+    placeholder?: string;
+    confirmText?: string;
+    cancelText?: string;
+    iconType?: 'file' | 'folder' | 'edit' | 'question';
+  }): Promise<string | null> {
+    return new Promise((resolve) => {
+      modalType = 'prompt';
+      modalTitle = options.title;
+      modalMessage = options.message || '';
+      modalDefaultValue = options.defaultValue || '';
+      modalPlaceholder = options.placeholder || '';
+      modalConfirmText = options.confirmText || 'Confirmar';
+      modalCancelText = options.cancelText || 'Cancelar';
+      modalDanger = false;
+      modalIconType = options.iconType || 'edit';
+      modalResolve = resolve;
+      modalVisible = true;
+    });
+  }
+
+  function openConfirmModal(options: {
+    title: string;
+    message: string;
+    confirmText?: string;
+    cancelText?: string;
+    danger?: boolean;
+    iconType?: 'warning' | 'question' | 'file' | 'folder';
+  }): Promise<boolean> {
+    return new Promise((resolve) => {
+      modalType = 'confirm';
+      modalTitle = options.title;
+      modalMessage = options.message;
+      modalConfirmText = options.confirmText || 'Confirmar';
+      modalCancelText = options.cancelText || 'Cancelar';
+      modalDanger = !!options.danger;
+      modalIconType = options.iconType || (options.danger ? 'warning' : 'question');
+      modalResolve = resolve;
+      modalVisible = true;
+    });
+  }
+
+  function openAlertModal(options: {
+    title?: string;
+    message: string;
+    confirmText?: string;
+    iconType?: 'warning' | 'info';
+  }): Promise<void> {
+    return new Promise((resolve) => {
+      modalType = 'alert';
+      modalTitle = options.title || 'Aviso';
+      modalMessage = options.message;
+      modalConfirmText = options.confirmText || 'OK';
+      modalDanger = options.iconType === 'warning';
+      modalIconType = options.iconType || 'info';
+      modalResolve = resolve;
+      modalVisible = true;
+    });
+  }
+
+  function handleModalConfirm(val?: string) {
+    modalVisible = false;
+    if (modalResolve) {
+      if (modalType === 'prompt') {
+        modalResolve(val !== undefined ? val : null);
+      } else if (modalType === 'confirm') {
+        modalResolve(true);
+      } else {
+        modalResolve(undefined);
+      }
+      modalResolve = null;
+    }
+  }
+
+  function handleModalCancel() {
+    modalVisible = false;
+    if (modalResolve) {
+      if (modalType === 'prompt') {
+        modalResolve(null);
+      } else if (modalType === 'confirm') {
+        modalResolve(false);
+      } else {
+        modalResolve(undefined);
+      }
+      modalResolve = null;
+    }
+  }
+
+  async function confirmCloseProject(projectId: string) {
+    const p = openProjects.find((x) => x.id === projectId);
+    const name = p ? p.name : 'este projeto';
+    const confirmed = await openConfirmModal({
+      title: 'Fechar Projeto',
+      message: `Tem certeza que deseja fechar o projeto "${name}"?`,
+      confirmText: 'Fechar Projeto',
+      cancelText: 'Cancelar',
+      danger: true,
+      iconType: 'warning'
+    });
+    if (confirmed) {
+      await closeProject(projectId);
+    }
+  }
+
+  async function handleCloseFolder() {
+    if (!activeProjectId) return;
+    await confirmCloseProject(activeProjectId);
+  }
 
   // Documento inicial padrão (Boas-vindas ao Veu MD)
   const defaultWelcomeDoc = `# Bem-vindo ao Veu MD
@@ -200,6 +341,10 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
 
   // Alterna o foco para outro projeto aberto
   async function switchToProject(targetId: string, saveCurrent = true) {
+    if (isSwitchingProject || (targetId === activeProjectId && openProjects.some((p) => p.id === targetId))) {
+      return;
+    }
+
     if (saveCurrent && activeProjectId) {
       if (activeTab?.isDirty) {
         await saveCurrentFile();
@@ -212,6 +357,10 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         currentProj.terminalOrientation = terminalOrientation;
         currentProj.terminalMaximized = terminalMaximized;
         currentProj.theme = getTheme();
+      }
+      // Preserva em cache a árvore do projeto anterior
+      if (fileTree && fileTree.length > 0) {
+        projectFileTrees.set(activeProjectId, fileTree);
       }
     }
 
@@ -226,6 +375,9 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       currentFolderPath = target.folderPath;
       addOrUpdateRecent(target.folderPath, target.name);
 
+      // Restaura imediatamente a árvore em cache deste projeto ou limpa para não exibir resíduo do projeto anterior
+      fileTree = projectFileTrees.get(target.id) || [];
+
       // 1. Aplica o último tema escolhido deste projeto
       if (target.theme) {
         setTheme(target.theme);
@@ -236,7 +388,10 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       terminalOpen = target.terminalOpen || false;
       terminalMaximized = target.terminalMaximized || false;
 
-      // 3. Restaura as abas de arquivos do projeto
+      // 3. Dispara a leitura da árvore de arquivos do novo projeto imediatamente em paralelo
+      const treeRefreshPromise = refreshFileTree(target.folderPath, target.id);
+
+      // 4. Restaura as abas de arquivos do projeto
       if (target.tabs && target.tabs.length > 0) {
         const loadedTabs: TabItem[] = [];
         for (const item of target.tabs) {
@@ -268,7 +423,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
                 path: item.path,
                 content,
                 isDirty: false,
-                isMarkdown: isMd,
+                isMarkdown: isMd && !item.title.endsWith('.txt') && !item.title.endsWith('.log'),
                 isImage: isImg,
                 isCode,
                 frontmatter
@@ -287,7 +442,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         activeTabId = null;
       }
 
-      await refreshFileTree();
+      await treeRefreshPromise;
       saveProjectsToStorage();
 
       statusNotification = `Projeto ativo: ${target.name}`;
@@ -351,8 +506,17 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       terminalPanelRef.closeProjectTerminals(projectId);
     }
 
+    // Cancela verificações de guardrails em background do projeto fechado (RUNNER-05)
+    guardrailsStore.cancelProject(projectId);
+    const unlistenGr = guardrailsUnlisteners.get(projectId);
+    if (unlistenGr) {
+      unlistenGr();
+      guardrailsUnlisteners.delete(projectId);
+    }
+
     const closingActive = projectId === activeProjectId;
     openProjects = openProjects.filter((p) => p.id !== projectId);
+    projectFileTrees.delete(projectId);
 
     if (closingActive) {
       if (openProjects.length > 0) {
@@ -473,6 +637,9 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
 
     // Escuta notificações de alterações externas de arquivo (File Watcher nativo)
     unlistenWatcher = await listen('file-changed-externally', async (event: any) => {
+      if (activeProjectId && currentFolderPath) {
+        guardrailsStore.scheduleVerification(activeProjectId, currentFolderPath);
+      }
       const changedPath = event.payload as string;
       const targetTab = tabs.find((t) => t.path === changedPath);
       if (!targetTab) return;
@@ -601,6 +768,8 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     if (unsubSync) unsubSync();
     if (unsubscribeTheme) unsubscribeTheme();
     if (unlistenWatcher) unlistenWatcher();
+    guardrailsUnlisteners.forEach((unlisten) => unlisten());
+    guardrailsUnlisteners.clear();
     fsService.unwatchFile().catch(() => {});
     autoSaveTimeouts.forEach((t) => clearTimeout(t));
     autoSaveTimeouts.clear();
@@ -643,6 +812,36 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     }
   }
 
+  // Atualização dinâmica do título da janela nativa (Arquivo ativo, Projeto e Indicador de Modificação)
+  async function updateWindowTitle(title?: string, isDirty?: boolean, projectName?: string) {
+    const dirtyMark = isDirty ? '● ' : '';
+    let finalTitle = 'Veu MD';
+    if (title) {
+      finalTitle = `${dirtyMark}${title}`;
+      if (projectName) {
+        finalTitle += ` — ${projectName}`;
+      }
+      finalTitle += ' — Veu MD';
+    } else if (projectName) {
+      finalTitle = `${projectName} — Veu MD`;
+    }
+    try {
+      await getCurrentWindow().setTitle(finalTitle);
+    } catch {
+      if (typeof document !== 'undefined') {
+        document.title = finalTitle;
+      }
+    }
+  }
+
+  $: if (typeof window !== 'undefined') {
+    const docTitle = activeTab?.title || '';
+    const isDirty = !!activeTab?.isDirty;
+    const currentProj = openProjects.find((p) => p.id === activeProjectId);
+    const projName = currentProj?.name || (currentFolderPath ? currentFolderPath.split(/[/\\]/).filter(Boolean).pop() : '');
+    updateWindowTitle(docTitle, isDirty, projName);
+  }
+
   // ================= Ações de Arquivo & Pastas =================
 
   async function openFolderDialog() {
@@ -665,13 +864,37 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     }
   }
 
-  async function refreshFileTree() {
-    if (!currentFolderPath) return;
+  async function refreshFileTree(folderToScan?: string, targetProjId?: string) {
+    const targetFolder = folderToScan || currentFolderPath;
+    if (!targetFolder) return;
+    const projId = targetProjId || activeProjectId;
+
     try {
-      const tree: FileNode[] = await fsService.readDirTree(currentFolderPath);
-      fileTree = tree;
+      const tree: FileNode[] = await fsService.readDirTree(targetFolder);
+      if (projId) {
+        projectFileTrees.set(projId, tree);
+      }
+      if (!projId || projId === activeProjectId) {
+        fileTree = tree;
+      }
     } catch (err) {
       console.error('Erro ao ler árvore de diretórios:', err);
+      // Tentativa de recuperação após breve delay (caso unidade de disco estivesse acordando de repouso)
+      setTimeout(async () => {
+        try {
+          if (!projId || projId === activeProjectId) {
+            const retryTree: FileNode[] = await fsService.readDirTree(targetFolder);
+            if (projId) {
+              projectFileTrees.set(projId, retryTree);
+            }
+            if (!projId || projId === activeProjectId) {
+              fileTree = retryTree;
+            }
+          }
+        } catch (retryErr) {
+          console.warn('Falha na tentativa secundária de leitura da árvore:', retryErr);
+        }
+      }, 150);
     }
   }
 
@@ -714,7 +937,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         path: filePath,
         content,
         isDirty: false,
-        isMarkdown,
+        isMarkdown: isMarkdown && !fileName.endsWith('.txt') && !fileName.endsWith('.log'),
         isImage: isImg,
         isCode,
         frontmatter
@@ -733,6 +956,68 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     setTimeout(() => (statusNotification = ''), 3500);
   }
 
+  // Resolução dinâmica de arquivo de constituição do projeto (AGENTS.md, etc.)
+  $: constitutionFilePath = findConstitutionFile(fileTree, currentFolderPath);
+
+  let guardrailsModalOpen = false;
+  const guardrailsUnlisteners = new Map<string, () => void>();
+
+  async function ensureGuardrailsListener(projectId: string) {
+    if (!projectId || guardrailsUnlisteners.has(projectId)) return;
+    try {
+      const unlisten = await listen(`guardrails-result-${projectId}`, (event: any) => {
+        if (event?.payload) {
+          guardrailsStore.applyResult(event.payload);
+        }
+      });
+      guardrailsUnlisteners.set(projectId, unlisten);
+    } catch {
+      // Ambiente sem Tauri runtime (ex: preview browser)
+    }
+  }
+
+  $: if (activeProjectId) {
+    void ensureGuardrailsListener(activeProjectId);
+  }
+
+  $: activeGuardrailState = activeProjectId ? $guardrailsStore[activeProjectId] ?? null : null;
+  $: activeGuardrailStatus = activeGuardrailState?.overallStatus ?? 'idle';
+
+  function handleVerifyGuardrailsNow() {
+    if (!activeProjectId || !currentFolderPath) return;
+    void ensureGuardrailsListener(activeProjectId);
+    void guardrailsStore.runNow(activeProjectId, currentFolderPath);
+  }
+
+  function handleInjectFailureToCli() {
+    if (!activeGuardrailState) return;
+    if (
+      !terminalPanelRef ||
+      typeof terminalPanelRef.injectToActiveTerminal !== 'function' ||
+      !terminalSessionStatus.hasActiveSession
+    ) {
+      statusNotification = 'Nenhuma sessão de terminal ativa para injetar a falha. Abra o terminal primeiro.';
+      setTimeout(() => (statusNotification = ''), 4000);
+      return;
+    }
+
+    const prompt = formatFailureForCli(activeGuardrailState, $taskLockStore?.id);
+    terminalOpen = true;
+    guardrailsModalOpen = false;
+    setTimeout(() => {
+      terminalPanelRef?.injectToActiveTerminal(prompt);
+    }, 120);
+  }
+
+  function handleSendTaskToTerminal(prompt: string) {
+    terminalOpen = true;
+    setTimeout(() => {
+      if (terminalPanelRef && typeof terminalPanelRef.injectToActiveTerminal === 'function') {
+        terminalPanelRef.injectToActiveTerminal(prompt);
+      }
+    }, 120);
+  }
+
   async function createNewFile() {
     if (!currentFolderPath) {
       statusNotification = 'Selecione uma pasta para criar novos arquivos.';
@@ -740,7 +1025,14 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       return;
     }
 
-    const inputName = prompt('Nome do novo arquivo (padrão: novo_arquivo.md):');
+    const inputName = await openPromptModal({
+      title: 'Novo Arquivo Markdown',
+      message: 'Digite o nome do arquivo a ser criado no projeto:',
+      defaultValue: 'novo_arquivo.md',
+      placeholder: 'ex: notas.md',
+      iconType: 'file',
+      confirmText: 'Criar Arquivo'
+    });
     if (inputName === null) return;
     let fileName = inputName.trim();
     if (!fileName) {
@@ -755,8 +1047,15 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       await fsService.createEntry(fullPath, false);
       await refreshFileTree();
       await openFile(fullPath, fileName);
+      setTimeout(() => {
+        if (editorRef && typeof editorRef.focus === 'function') {
+          editorRef.focus();
+        } else if (activeEditorView) {
+          try { activeEditorView.focus(); } catch {}
+        }
+      }, 60);
     } catch (err) {
-      alert(`Erro ao criar arquivo: ${err}`);
+      await openAlertModal({ title: 'Erro ao Criar Arquivo', message: String(err), iconType: 'warning' });
     }
   }
 
@@ -777,7 +1076,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       statusNotification = `Documento criado a partir do modelo "${template.name}".`;
       setTimeout(() => (statusNotification = ''), 4000);
     } catch (err) {
-      alert(`Erro ao criar documento a partir do modelo: ${err}`);
+      await openAlertModal({ title: 'Erro ao Criar a partir de Modelo', message: String(err), iconType: 'warning' });
     }
   }
 
@@ -808,7 +1107,12 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       statusNotification = `Navegado para "${foundNode.name}".`;
       setTimeout(() => (statusNotification = ''), 3000);
     } else {
-      const shouldCreate = confirm(`A nota "${cleanTarget}.md" não existe no projeto. Deseja criá-la agora?`);
+      const shouldCreate = await openConfirmModal({
+        title: 'Criar Nota Vinculada',
+        message: `A nota "${cleanTarget}.md" não existe no projeto. Deseja criá-la agora?`,
+        confirmText: 'Criar Nota',
+        iconType: 'file'
+      });
       if (!shouldCreate) return;
 
       const sep = currentFolderPath.includes('/') ? '/' : '\\';
@@ -822,7 +1126,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         statusNotification = `Nota "${cleanTarget}.md" criada e aberta.`;
         setTimeout(() => (statusNotification = ''), 4000);
       } catch (err) {
-        alert(`Erro ao criar nota vinculada: ${err}`);
+        await openAlertModal({ title: 'Erro ao Criar Nota Vinculada', message: String(err), iconType: 'warning' });
       }
     }
   }
@@ -854,7 +1158,14 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       setTimeout(() => (statusNotification = ''), 4000);
       return;
     }
-    const folderName = prompt('Nome da nova pasta:');
+    const folderName = await openPromptModal({
+      title: 'Nova Pasta',
+      message: 'Digite o nome da pasta a ser criada no diretório atual:',
+      defaultValue: '',
+      placeholder: 'ex: documentos',
+      iconType: 'folder',
+      confirmText: 'Criar Pasta'
+    });
     if (!folderName) return;
 
     const separator = currentFolderPath.includes('/') ? '/' : '\\';
@@ -863,13 +1174,20 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       await fsService.createEntry(fullPath, true);
       await refreshFileTree();
     } catch (err) {
-      alert(`Erro ao criar pasta: ${err}`);
+      await openAlertModal({ title: 'Erro ao Criar Pasta', message: String(err), iconType: 'warning' });
     }
   }
 
   async function handleDeleteEntry(path: string, name: string, isDir: boolean) {
     const itemType = isDir ? 'a pasta' : 'o arquivo';
-    const confirmed = confirm(`Tem certeza que deseja excluir ${itemType} "${name}"?`);
+    const confirmed = await openConfirmModal({
+      title: `Excluir ${isDir ? 'Pasta' : 'Arquivo'}`,
+      message: `Tem certeza que deseja excluir permanentemente ${itemType} "${name}" do disco?`,
+      confirmText: 'Excluir',
+      cancelText: 'Cancelar',
+      danger: true,
+      iconType: 'warning'
+    });
     if (!confirmed) return;
 
     try {
@@ -882,12 +1200,18 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       statusNotification = `${isDir ? 'Pasta' : 'Arquivo'} "${name}" excluído.`;
       setTimeout(() => (statusNotification = ''), 3000);
     } catch (err) {
-      alert(`Erro ao excluir: ${err}`);
+      await openAlertModal({ title: 'Erro ao Excluir', message: String(err), iconType: 'warning' });
     }
   }
 
   async function handleRenameEntry(oldPath: string, currentName: string) {
-    const newName = prompt('Novo nome:', currentName);
+    const newName = await openPromptModal({
+      title: 'Renomear',
+      message: `Digite o novo nome para "${currentName}":`,
+      defaultValue: currentName,
+      iconType: 'edit',
+      confirmText: 'Renomear'
+    });
     if (!newName || newName.trim() === '' || newName.trim() === currentName) return;
 
     const trimmedName = newName.trim();
@@ -907,13 +1231,20 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       statusNotification = `Renomeado para "${trimmedName}".`;
       setTimeout(() => (statusNotification = ''), 3000);
     } catch (err) {
-      alert(`Erro ao renomear: ${err}`);
+      await openAlertModal({ title: 'Erro ao Renomear', message: String(err), iconType: 'warning' });
     }
   }
 
   async function handleCreateInFolder(folderPath: string, isDir: boolean) {
     const itemType = isDir ? 'pasta' : 'arquivo';
-    const inputName = prompt(`Nome do novo ${itemType}:`, isDir ? 'nova_pasta' : 'novo_arquivo.md');
+    const inputName = await openPromptModal({
+      title: `Nova ${isDir ? 'Pasta' : 'Arquivo'} em Subpasta`,
+      message: `Digite o nome do novo ${itemType}:`,
+      defaultValue: isDir ? 'nova_pasta' : 'novo_arquivo.md',
+      placeholder: isDir ? 'nome_da_pasta' : 'nome_do_arquivo.md',
+      iconType: isDir ? 'folder' : 'file',
+      confirmText: `Criar ${isDir ? 'Pasta' : 'Arquivo'}`
+    });
     if (inputName === null) return;
     let name = inputName.trim();
     if (!name) {
@@ -927,11 +1258,18 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     try {
       await fsService.createEntry(fullPath, isDir);
       await refreshFileTree();
-      if (!isDir && (name.endsWith('.md') || name.endsWith('.txt') || name.endsWith('.log'))) {
+      if (!isDir) {
         await openFile(fullPath, name);
+        setTimeout(() => {
+          if (editorRef && typeof editorRef.focus === 'function') {
+            editorRef.focus();
+          } else if (activeEditorView) {
+            try { activeEditorView.focus(); } catch {}
+          }
+        }, 60);
       }
     } catch (err) {
-      alert(`Erro ao criar ${itemType}: ${err}`);
+      await openAlertModal({ title: `Erro ao Criar ${itemType}`, message: String(err), iconType: 'warning' });
     }
   }
 
@@ -1016,6 +1354,9 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
           relPath = targetTab.path.slice(currentFolderPath.length).replace(/^[\\/]+/, '');
         }
         cloudSyncService.enqueueUpload(targetTab.path, relPath, contentToSave);
+      }
+      if (currentFolderPath) {
+        diffAuditStore.refresh(currentFolderPath);
       }
     } catch (err) {
       console.error('Erro ao salvar aba:', err);
@@ -1168,8 +1509,55 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     }
   }
 
-  function handleOpenTerminalInFolder(folderPath: string) {
+  async function handleOpenTerminalInFolder(folderPath: string) {
     terminalOpen = true;
+    if (terminalPanelRef && typeof terminalPanelRef.createTerminalSession === 'function') {
+      const folderName = folderPath.split(/[/\\]/).pop() || 'Terminal';
+      await terminalPanelRef.createTerminalSession('powershell.exe', folderPath, folderName);
+    }
+  }
+
+  async function handleDuplicateEntry(path: string) {
+    try {
+      const duplicatedPath = await fsService.duplicateEntry(path);
+      await refreshFileTree();
+      const fileName = duplicatedPath.split(/[/\\]/).pop() || 'arquivo_copia.md';
+      await openFile(duplicatedPath, fileName);
+      statusNotification = `Arquivo duplicado: "${fileName}".`;
+      setTimeout(() => (statusNotification = ''), 3500);
+    } catch (err) {
+      await openAlertModal({ title: 'Erro ao Duplicar Arquivo', message: String(err), iconType: 'warning' });
+    }
+  }
+
+  async function handleMoveEntry(sourcePath: string, targetFolderPath: string) {
+    if (sourcePath === targetFolderPath) return;
+    try {
+      const newPath = await fsService.moveEntry(sourcePath, targetFolderPath);
+      await refreshFileTree();
+      tabs = tabs.map((t) => {
+        if (t.path === sourcePath) {
+          const fileName = newPath.split(/[/\\]/).pop() || t.title;
+          return { ...t, path: newPath, title: fileName };
+        }
+        if (t.path.startsWith(sourcePath + '/') || t.path.startsWith(sourcePath + '\\')) {
+          const subRel = t.path.slice(sourcePath.length);
+          const sep = newPath.includes('/') ? '/' : '\\';
+          const updatedSub = `${newPath}${sep}${subRel.replace(/^[/\\]+/, '')}`;
+          return { ...t, path: updatedSub };
+        }
+        return t;
+      });
+      statusNotification = 'Item movido com sucesso.';
+      setTimeout(() => (statusNotification = ''), 3000);
+    } catch (err) {
+      await openAlertModal({ title: 'Erro ao Mover Item', message: String(err), iconType: 'warning' });
+    }
+  }
+
+  function handleOpenAiWithFile(node: FileNode) {
+    aiAssistantOpen = true;
+    handleCopyContext(node);
   }
 
   function handleInsertContentToEditor(text: string, isRichMarkdown: boolean = true) {
@@ -1346,7 +1734,12 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
   }
 </script>
 
-<svelte:window on:keydown={handleGlobalKeydown} />
+<svelte:window
+  on:keydown={handleGlobalKeydown}
+  on:focus={() => {
+    if (currentFolderPath) diffAuditStore.refresh(currentFolderPath);
+  }}
+/>
 
 <div class="app-layout" class:zen-mode-active={zenMode}>
   {#if zenMode}
@@ -1376,7 +1769,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         if (aiAssistantOpen) themeSettingsOpen = false;
       }}
       onSelectProject={switchToProject}
-      onCloseProject={closeProject}
+      onCloseProject={confirmCloseProject}
       onOpenNewProject={openFolderDialog}
       onSelectRecent={handleSelectRecent}
       onRemoveRecent={removeRecent}
@@ -1391,11 +1784,11 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         {currentFolderPath}
         {headings}
         backlinks={activeBacklinks}
-        {terminalOpen}
-        onToggleTerminal={() => (terminalOpen = !terminalOpen)}
+        activeDocumentContent={activeTab?.content || ''}
+        activeDocumentPath={activeTab?.path || ''}
         onOpenFile={openFile}
         onOpenFolder={openFolderDialog}
-        onCloseFolder={closeFolder}
+        onCloseFolder={handleCloseFolder}
         onCreateFile={createNewFile}
         onCreateFolder={createNewFolder}
         onRefreshTree={refreshFileTree}
@@ -1405,6 +1798,9 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         onRenameEntry={handleRenameEntry}
         onCreateInFolder={handleCreateInFolder}
         onCopyContext={handleCopyContext}
+        onDuplicateEntry={handleDuplicateEntry}
+        onMoveEntry={handleMoveEntry}
+        onOpenAiWithFile={handleOpenAiWithFile}
         onQuickOpen={() => (quickOpenVisible = true)}
         onGlobalSearch={() => (globalSearchVisible = true)}
         onOpenTemplates={() => (templateModalOpen = true)}
@@ -1438,6 +1834,8 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         onToggleTypewriterMode={toggleTypewriterMode}
         {focusMode}
         onToggleFocusMode={toggleFocusMode}
+        diffFileCount={$diffAuditStore.files.length}
+        onOpenAuditDiff={() => (auditModalOpen = true)}
       />
 
       <FindReplaceBar
@@ -1445,6 +1843,13 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         bind:showReplace={findReplaceShowReplace}
         editorView={activeEditorView}
         onClose={() => (findReplaceOpen = false)}
+      />
+
+      <!-- Active Task Banner: Vigilância e Foco SDD -->
+      <ActiveTaskBanner
+        onSendTaskToTerminal={handleSendTaskToTerminal}
+        guardrailStatus={activeGuardrailStatus}
+        onOpenGuardrails={() => (guardrailsModalOpen = true)}
       />
 
       {#if tabs.length > 0}
@@ -1628,10 +2033,13 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
           visible={terminalOpen}
           {currentFolderPath}
           hasActiveFile={!!activeTab}
+          activeDocumentPath={activeTab?.path || ''}
+          constitutionFilePath={constitutionFilePath || ''}
           bind:orientation={terminalOrientation}
           bind:isMaximized={terminalMaximized}
           onInsertText={handleInsertTerminalText}
           onOpenAiAssistant={handleOpenAiAssistant}
+          onTerminalStatusChange={(st) => (terminalSessionStatus = st)}
           onClose={() => (terminalOpen = false)}
         />
       </div>
@@ -1668,6 +2076,11 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
   <StatusBar
     {stats}
     {terminalOpen}
+    {terminalSessionStatus}
+    diffFileCount={$diffAuditStore.files.length}
+    onOpenAuditDiff={() => (auditModalOpen = true)}
+    guardrailStatus={activeGuardrailStatus}
+    onOpenGuardrails={() => (guardrailsModalOpen = true)}
     notification={statusNotification}
     onToggleTerminal={() => (terminalOpen = !terminalOpen)}
     syncStatus={cloudSyncStatus}
@@ -1704,6 +2117,43 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     {currentFolderPath}
     onClose={() => (templateModalOpen = false)}
     onCreate={handleCreateFromTemplate}
+  />
+
+  <!-- Modal de Auditoria SDD & Ghost Diff (BL-003) -->
+  <AuditDiffModal
+    bind:visible={auditModalOpen}
+    {currentFolderPath}
+    onClose={() => (auditModalOpen = false)}
+    onRollbackSuccess={async () => {
+      await refreshFileTree();
+      statusNotification = 'Arquivo revertido com sucesso (Rollback).';
+      setTimeout(() => (statusNotification = ''), 3000);
+    }}
+  />
+
+  <!-- Modal de Guardrails Determinísticos & Runner de Testes (BL-004) -->
+  <GuardrailsModal
+    visible={guardrailsModalOpen}
+    state={activeGuardrailState}
+    onClose={() => (guardrailsModalOpen = false)}
+    onVerifyNow={handleVerifyGuardrailsNow}
+    onInjectFailureToCli={handleInjectFailureToCli}
+  />
+
+  <!-- Modal Nativo e Personalizado do Veu MD (Prompt, Confirm e Alert) -->
+  <VeuModal
+    visible={modalVisible}
+    type={modalType}
+    title={modalTitle}
+    message={modalMessage}
+    defaultValue={modalDefaultValue}
+    placeholder={modalPlaceholder}
+    confirmText={modalConfirmText}
+    cancelText={modalCancelText}
+    danger={modalDanger}
+    iconType={modalIconType}
+    onConfirm={handleModalConfirm}
+    onCancel={handleModalCancel}
   />
 </div>
 
