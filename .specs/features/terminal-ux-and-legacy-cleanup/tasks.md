@@ -90,7 +90,7 @@ T5 → T6 → T7 → T8
 **Gate**: `npm run check; node scripts/test_terminal_ux_and_cleanup.mjs`
 **Done When**: First open of `TerminalPanel` reapplies active theme, clears WebGL texture atlas, refreshes buffer, and focuses with `cursorBlink: true` after container becomes visible with positive dimensions.
 
-### T5: [ ] Remove VeuLab (`TerminalVeuPanel.svelte` and dual-engine switcher)
+### T5: [x] Remove VeuLab (`TerminalVeuPanel.svelte` and dual-engine switcher)
 **Where**: `src/lib/components/TerminalPanel.svelte`
 **Depends on**: T4
 **Tests**: `scripts/test_terminal_ux_and_cleanup.mjs`

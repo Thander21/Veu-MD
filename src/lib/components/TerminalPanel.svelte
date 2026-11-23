@@ -19,7 +19,6 @@
     Check,
     Eraser,
     CornerDownLeft,
-    FlaskConical,
     BotMessageSquare,
     Sparkles,
     FileCode2,
@@ -33,7 +32,6 @@
   import { getCamaleaoXtermTheme } from "../theme/terminalTheme";
   import { taskLockStore, type LockedTask } from "../stores/taskLockStore";
   import type { ThemeConfig } from "../types";
-  import TerminalVeuPanel from "./TerminalVeuPanel.svelte";
   import TerminalDecisionCard from "./TerminalDecisionCard.svelte";
   import AiLaunchModal from "./AiLaunchModal.svelte";
   import {
@@ -159,10 +157,6 @@
     unlisten?: UnlistenFn;
   }
 
-  // Mecanismo ativo do terminal: 'xterm' ou 'veu' (VeuLab) - Padrão xterm
-  let terminalEngine: 'xterm' | 'veu' = 'xterm';
-  let veuRef: any = null;
-
   // Todas as sessões ativas xterm indexadas por projeto
   let allTabs: TermTab[] = [];
   let projectActiveTermId: Record<string, string> = {};
@@ -210,28 +204,20 @@
     command: string,
     customTitle?: string,
   ) {
-    if (
-      terminalEngine === "veu" &&
-      veuRef &&
-      typeof veuRef.runCommandInNewTab === "function"
-    ) {
-      await veuRef.runCommandInNewTab(command, customTitle);
-    } else {
-      let tab = getActiveTab();
-      if (!tab) {
-        await createTerminalSession(
-          "powershell.exe",
-          currentFolderPath,
-          customTitle,
-        );
-        tab = getActiveTab();
-      } else if (customTitle && tab.title !== customTitle) {
-        tab.title = customTitle;
-        allTabs = [...allTabs];
-      }
-      if (tab) {
-        writeTerminalIpc(tab.id, `${command}\r\n`).catch(() => {});
-      }
+    let tab = getActiveTab();
+    if (!tab) {
+      await createTerminalSession(
+        "powershell.exe",
+        currentFolderPath,
+        customTitle,
+      );
+      tab = getActiveTab();
+    } else if (customTitle && tab.title !== customTitle) {
+      tab.title = customTitle;
+      allTabs = [...allTabs];
+    }
+    if (tab) {
+      writeTerminalIpc(tab.id, `${command}\r\n`).catch(() => {});
     }
   }
 
@@ -326,14 +312,6 @@
     }
   }
 
-  function switchEngine(engine: "xterm" | "veu") {
-    terminalEngine = engine;
-    localStorage.setItem("veu_terminal_engine", engine);
-    if (engine === "xterm") {
-      setTimeout(() => fitAll(), 60);
-    }
-  }
-
   function getActiveTab(): TermTab | undefined {
     return currentTabs.find((t) => t.id === activeTermId);
   }
@@ -413,9 +391,7 @@
       isMaximized = false;
     }
     prevHasActiveFile = hasActiveFile;
-    if (terminalEngine === "xterm") {
-      fitAll();
-    }
+    fitAll();
   }
 
   function getXtermTheme(theme: ThemeConfig) {
@@ -932,11 +908,6 @@
   }
 
   export function closeProjectTerminals(targetProjectId: string) {
-    if (veuRef && typeof veuRef.closeProjectTerminals === "function") {
-      try {
-        veuRef.closeProjectTerminals(targetProjectId);
-      } catch {}
-    }
     const toClose = allTabs.filter((t) => t.projectId === targetProjectId);
     toClose.forEach((t) => {
       if (t.unlisten) t.unlisten();
@@ -955,16 +926,12 @@
 
   function toggleMaximize() {
     isMaximized = !isMaximized;
-    if (terminalEngine === "xterm") {
-      fitAll();
-    }
+    fitAll();
   }
 
   function toggleOrientation() {
     orientation = orientation === "horizontal" ? "vertical" : "horizontal";
-    if (terminalEngine === "xterm") {
-      fitAll();
-    }
+    fitAll();
   }
 
   function startResize(e: MouseEvent) {
@@ -1009,7 +976,7 @@
   let isSpawningSession = false;
 
   async function ensureSessionForActiveProject() {
-    if (!visible || terminalEngine !== "xterm" || isSpawningSession) return;
+    if (!visible || isSpawningSession) return;
     const pId = effectiveProjectId;
     const tabsForProj = allTabs.filter((t) => t.projectId === pId);
     if (tabsForProj.length > 0) {
@@ -1038,7 +1005,7 @@
   let prevVisible = false;
   let previousEffectiveProjectId = effectiveProjectId;
 
-  $: if (visible && terminalEngine === "xterm") {
+  $: if (visible) {
     const visibilityChanged = !prevVisible;
     const projectChanged = effectiveProjectId !== previousEffectiveProjectId;
     prevVisible = true;
@@ -1058,7 +1025,7 @@
     prevVisible = false;
   }
 
-  $: if (visible && terminalEngine === "xterm" && activeTermId) {
+  $: if (visible && activeTermId) {
     fitAll();
   }
 
@@ -1091,13 +1058,6 @@
     unregisterMonitorWriter = registerMonitorWriter((text) => {
       writeToAiMonitor(text);
     });
-    const savedEngine = localStorage.getItem("veu_terminal_engine");
-    if (savedEngine === "xterm" || savedEngine === "veu") {
-      terminalEngine = savedEngine;
-    } else {
-      terminalEngine = "xterm";
-      localStorage.setItem("veu_terminal_engine", "xterm");
-    }
 
     unsubscribeTheme = subscribeTheme((theme) => {
       applyThemeToTerminals(theme);
@@ -1120,7 +1080,7 @@
       });
     }
 
-    if (visible && terminalEngine === "xterm") {
+    if (visible) {
       // No cold start com terminal previamente aberto, assegura criação da sessão inicial
       ensureSessionForActiveProject();
       setTimeout(() => ensureSessionForActiveProject(), 80);
@@ -1164,23 +1124,8 @@
 </script>
 
 <div class="terminal-root" class:hidden={!visible}>
-  <!-- Terminal Veu Engine (Preservado continuamente no DOM) -->
-  <TerminalVeuPanel
-    bind:this={veuRef}
-    {projectId}
-    visible={visible && terminalEngine === 'veu'}
-    {currentFolderPath}
-    {hasActiveFile}
-    bind:orientation
-    bind:isMaximized
-    {terminalEngine}
-    onSwitchEngine={switchEngine}
-    {onClose}
-    {onInsertText}
-  />
-
   <!-- xterm.js Engine (Preservado continuamente no DOM) -->
-  <div class="xterm-engine-wrapper" class:hidden={terminalEngine !== 'xterm'}>
+  <div class="xterm-engine-wrapper">
     <!-- Resizer Bar (oculto quando maximizado ou sem arquivo ativo) -->
     {#if !isMaximized && hasActiveFile}
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -1243,33 +1188,6 @@
         </div>
 
         <div class="term-actions">
-          <!-- Engine Switcher para alternar entre xterm e VeuLab -->
-          <div
-            class="engine-switch"
-            title="Alternar mecanismo de renderização do terminal"
-          >
-            <button
-              class="engine-btn"
-              class:active={terminalEngine === "xterm"}
-              title="xterm.js moderno com seleção e suporte fluido a mouse"
-              on:click={() => switchEngine("xterm")}
-            >
-              <span>xterm</span>
-            </button>
-            <button
-              class="engine-btn lab-btn"
-              class:active={(terminalEngine as string) === "veu"}
-              title="Terminal Veu (VeuLab) — Leve, sequencial em blocos [Em Desenvolvimento]"
-              on:click={() => switchEngine("veu")}
-            >
-              <FlaskConical size={11} />
-              <span>VeuLab</span>
-              <span class="dev-mini-tag">Dev</span>
-            </button>
-          </div>
-
-          <div class="action-divider"></div>
-
           <!-- Ações Rápidas de Usabilidade e Seleção -->
           <button
             class="action-btn"
@@ -1846,59 +1764,6 @@
 
   .term-wrapper.hidden {
     display: none;
-  }
-
-  .engine-switch {
-    display: flex;
-    align-items: center;
-    background-color: rgba(0, 0, 0, 0.25);
-    border: 1px solid var(--veu-border-color);
-    border-radius: 4px;
-    padding: 1px;
-    margin-right: 4px;
-  }
-
-  .engine-btn {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    background: transparent;
-    border: none;
-    color: var(--veu-text-color);
-    font-size: 10.5px;
-    padding: 2px 6px;
-    border-radius: 3px;
-    cursor: pointer;
-    opacity: 0.65;
-    transition: all 0.15s ease;
-  }
-
-  .engine-btn:hover {
-    opacity: 1;
-    background-color: rgba(127, 127, 127, 0.15);
-  }
-
-  .engine-btn.active {
-    background-color: var(--veu-active-item-bg);
-    color: var(--veu-h2-color);
-    opacity: 1;
-    font-weight: 600;
-  }
-
-  .engine-btn.lab-btn.active {
-    color: var(--veu-h1-color);
-  }
-
-  .dev-mini-tag {
-    font-size: 8.5px;
-    font-weight: 600;
-    padding: 0 4px;
-    border-radius: 3px;
-    background: rgba(203, 166, 247, 0.2);
-    color: var(--veu-h1-color, #cba6f7);
-    border: 1px solid rgba(203, 166, 247, 0.3);
-    letter-spacing: 0.2px;
-    margin-left: 2px;
   }
 
   :global(.xterm) {
