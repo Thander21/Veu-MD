@@ -108,19 +108,19 @@ Every ambiguity is resolved or recorded here - nothing is left silently unclear.
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| GUARD-01 | P1: Porteiro de Rastreabilidade (`SPEC-REF`) | Specify | Pending |
-| GUARD-02 | P1: Porteiro de Rastreabilidade (`SPEC-REF`) | Specify | Pending |
-| GUARD-03 | P1: Porteiro de Rastreabilidade (`SPEC-REF`) | Specify | Pending |
-| RUNNER-01 | P1: Runner Silencioso de Testes Locais | Specify | Pending |
-| RUNNER-02 | P1: Runner Silencioso de Testes Locais | Specify | Pending |
-| RUNNER-03 | P1: Runner Silencioso de Testes Locais | Specify | Pending |
-| RUNNER-04 | P1: Runner Silencioso de Testes Locais | Specify | Pending |
-| RUNNER-05 | P1: Runner Silencioso de Testes Locais | Specify | Pending |
-| TELEM-01 | P1: Telemetria e Autocorreção em 1 Clique | Specify | Pending |
-| TELEM-02 | P1: Telemetria e Autocorreção em 1 Clique | Specify | Pending |
-| TELEM-03 | P1: Telemetria e Autocorreção em 1 Clique | Specify | Pending |
+| GUARD-01 | P1: Porteiro de Rastreabilidade (`SPEC-REF`) | Execute | Verified |
+| GUARD-02 | P1: Porteiro de Rastreabilidade (`SPEC-REF`) | Execute | Verified |
+| GUARD-03 | P1: Porteiro de Rastreabilidade (`SPEC-REF`) | Execute | Verified |
+| RUNNER-01 | P1: Runner Silencioso de Testes Locais | Execute | Verified |
+| RUNNER-02 | P1: Runner Silencioso de Testes Locais | Execute | Verified |
+| RUNNER-03 | P1: Runner Silencioso de Testes Locais | Execute | Verified |
+| RUNNER-04 | P1: Runner Silencioso de Testes Locais | Execute | Verified |
+| RUNNER-05 | P1: Runner Silencioso de Testes Locais | Execute | Verified |
+| TELEM-01 | P1: Telemetria e Autocorreção em 1 Clique | Execute | Verified |
+| TELEM-02 | P1: Telemetria e Autocorreção em 1 Clique | Execute | Verified |
+| TELEM-03 | P1: Telemetria e Autocorreção em 1 Clique | Execute | Verified |
 
-**Coverage:** 11 total, 0 mapped to tasks, 11 unmapped
+**Coverage:** 11 total, 11 mapped to tasks, 0 unmapped
 
 ---
 
