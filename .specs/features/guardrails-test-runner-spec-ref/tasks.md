@@ -167,10 +167,10 @@ T7 → T8
 
 **Done when**:
 
-- [ ] Modal declares `role="dialog"`, `tabindex="-1"`, `Escape` key handler, and backdrop close check
-- [ ] Renders `SPEC-REF` violations, test command, exit code, and output
-- [ ] Exposes "Verificar Agora" and "Injetar Falha na CLI" buttons
-- [ ] Gate check passes: `npm run check`
+- [x] Modal declares `role="dialog"`, `tabindex="-1"`, `Escape` key handler, and backdrop close check
+- [x] Renders `SPEC-REF` violations, test command, exit code, and output
+- [x] Exposes "Verificar Agora" and "Injetar Falha na CLI" buttons
+- [x] Gate check passes: `npm run check`
 
 **Tests**: none
 **Gate**: build
