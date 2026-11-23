@@ -23,3 +23,8 @@ Regras operacionais derivadas de auditorias reais do repositório para prevenir 
 ## 4. Shell Windows (PowerShell 5.1)
 - Encadeie comandos usando `;` (e não `&&`).
 - Para buscas rápidas em arquivos via terminal, utilize `Select-String` do PowerShell ou scripts Node em vez de `rg` (ripgrep não está instalado no PATH).
+
+## 5. Governança SDD, Backlog e Verificação
+- **Registro Obrigatório de Pendências (`AD-042`)**: Sempre que erros residuais, débitos técnicos ou especificações não implementadas surgirem fora do escopo da tarefa atual (ex.: achados de `validate_verification.py`), crie um arquivo dedicado `.specs/backlog/BL-XXX-*.md` documentando o problema, arquivos afetados e critérios EARS.
+- **Separação `.specs/features/` vs `.specs/backlog/`**: `.specs/features/` guarda apenas features implementadas ou em execução; propostas não iniciadas ficam em `.specs/backlog/`. Ao concluir e verificar uma feature, mantenha o `## Handoff` de `.specs/STATE.md` sincronizado e remova itens já concluídos de `.specs/backlog/`.
+- **Formato de `verification.md` & `proofs.md`**: Mantenha `.specs/features/*/proofs.md` no `.gitignore` para evitar dirty tree no `check_proofs.py`. Quando `verification.md` não tiver achados, escreva `None - <resumo>` em texto simples sob `## Findings` (nunca em linha de tabela).
