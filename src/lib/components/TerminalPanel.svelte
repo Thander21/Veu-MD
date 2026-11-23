@@ -34,6 +34,11 @@
   import { taskLockStore, type LockedTask } from "../stores/taskLockStore";
   import type { ThemeConfig } from "../types";
   import TerminalVeuPanel from "./TerminalVeuPanel.svelte";
+  import TerminalDecisionCard from "./TerminalDecisionCard.svelte";
+  import {
+    parseTerminalDecisionPrompt,
+    type ParsedDecisionPrompt,
+  } from "../utils/adrAndChecklist";
   import {
     spawnTerminalIpc,
     writeTerminalIpc,
@@ -43,6 +48,36 @@
   import { registerMonitorWriter } from "../stores/aiChatStore";
 
   export let projectId: string = "default";
+  export let onSubmitDecision:
+    | ((payload: { choice: string; rationale: string; question: string }) => void)
+    | undefined = undefined;
+
+  let pendingDecisionsBySession: Record<string, ParsedDecisionPrompt | null> = {};
+  let outputTailBySession: Record<string, string> = {};
+
+  function handleDecisionSubmit(payload: {
+    choice: string;
+    rationale: string;
+    question: string;
+  }) {
+    const tab = getActiveTab();
+    if (!tab) return;
+    const sessionId = tab.id;
+    writeTerminalIpc(sessionId, payload.choice + '\r');
+    pendingDecisionsBySession = { ...pendingDecisionsBySession, [sessionId]: null };
+    outputTailBySession[sessionId] = '';
+    if (onSubmitDecision) {
+      onSubmitDecision(payload);
+    }
+  }
+
+  function handleDecisionDismiss() {
+    const tab = getActiveTab();
+    if (!tab) return;
+    const sessionId = tab.id;
+    pendingDecisionsBySession = { ...pendingDecisionsBySession, [sessionId]: null };
+    outputTailBySession[sessionId] = '';
+  }
   export let visible: boolean = false;
   export let currentFolderPath: string = "";
   export let hasActiveFile: boolean = true;
@@ -720,6 +755,18 @@
       newTab.unlisten = await listen(`term-output-${id}`, (event: any) => {
         const payload = String(event.payload || "");
         term.write(payload);
+
+        // Acumula cauda recente do stdout para detecção de perguntas/opções numeradas (BL-005)
+        const nextTail = ((outputTailBySession[id] || "") + payload).slice(-1200);
+        outputTailBySession[id] = nextTail;
+        const parsedDecision = parseTerminalDecisionPrompt(nextTail);
+        if (parsedDecision) {
+          pendingDecisionsBySession = {
+            ...pendingDecisionsBySession,
+            [id]: parsedDecision,
+          };
+        }
+
         if (!visible) {
           if (
             payload.includes("[y/N]") ||
@@ -737,6 +784,9 @@
       });
 
       term.onData((data) => {
+        if (data.includes('\r') && pendingDecisionsBySession[id]) {
+          pendingDecisionsBySession = { ...pendingDecisionsBySession, [id]: null };
+        }
         writeTerminalIpc(id, data);
       });
 
@@ -1334,6 +1384,12 @@
           </button>
         </div>
       </div>
+
+      <TerminalDecisionCard
+        decision={activeTermId ? pendingDecisionsBySession[activeTermId] ?? null : null}
+        onSubmit={handleDecisionSubmit}
+        onDismiss={handleDecisionDismiss}
+      />
 
       <!-- Área de Visualização do xterm.js (Persistente em todos os projetos) -->
       <div

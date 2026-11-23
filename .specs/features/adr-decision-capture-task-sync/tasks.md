@@ -114,10 +114,10 @@ T3 → T4 → T5 → T6
 
 **Done when**:
 
-- [ ] `TerminalPanel.svelte` detects prompts per session and displays `TerminalDecisionCard`
-- [ ] Submitting sends `choice + '\r'` to `writeTerminalIpc` and invokes `onSubmitDecision`
-- [ ] Dismissing hides the card without writing to PTY
-- [ ] Gate check passes: `npm run check`
+- [x] `TerminalPanel.svelte` detects prompts per session and displays `TerminalDecisionCard`
+- [x] Submitting sends `choice + '\r'` to `writeTerminalIpc` and invokes `onSubmitDecision`
+- [x] Dismissing hides the card without writing to PTY
+- [x] Gate check passes: `npm run check`
 
 **Tests**: none
 **Gate**: build
