@@ -50,3 +50,6 @@ desktop.ini
 
 # Agent skills compatibility junction
 .agents/skills
+
+# SDD ephemeral proof logs
+.specs/features/*/proofs.md
