@@ -264,7 +264,7 @@
   $: if (containerEl && (content !== undefined || fileName)) {
     if (!view) {
       initEditor();
-    } else if (content !== rawOriginalContent && !isVisualFormatted) {
+    } else if (content !== rawOriginalContent) {
       const nextDoc = resolveInitialDisplayContent(content || '', fileName);
       const currentDoc = view.state.doc.toString();
       if (currentDoc !== nextDoc) {

@@ -50,7 +50,7 @@ async function run() {
   });
 
   // C1: Stack detection, AI readiness (all 5 providers) & MCP suggestions
-  const emptyTree = [makeNode('package.json'), makeNode('tsconfig.json'), makeNode('.git', true, [])];
+  const emptyTree = [makeNode('package.json'), makeNode('tsconfig.json'), makeNode('.gitignore')];
   const diagBootstrap = orch.diagnoseWorkspaceForAi('agy', emptyTree);
   assert.equal(diagBootstrap.mode, 'bootstrap', 'Projeto sem AGENTS.md/.specs deve entrar em modo bootstrap');
   assert.equal(diagBootstrap.isReady, false);

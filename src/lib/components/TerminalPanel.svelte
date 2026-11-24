@@ -83,8 +83,10 @@
     if (initialPrompt) {
       const targetTabId = tab.id;
       setTimeout(() => {
-        writeTerminalIpc(targetTabId, initialPrompt + "\r").catch(() => {});
-      }, 1500);
+        if (allTabs.some((t) => t.id === targetTabId)) {
+          writeTerminalIpc(targetTabId, initialPrompt + "\r").catch(() => {});
+        }
+      }, 2800);
     }
   }
   export let visible: boolean = false;

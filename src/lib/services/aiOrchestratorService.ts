@@ -73,7 +73,7 @@ export function detectProjectStack(rootNodes: FileNode[]): ProjectStackInfo {
   const hasDart = hasPathInTree(rootNodes, 'pubspec.yaml');
   const hasSvelte = hasPathInTree(rootNodes, 'svelte.config.js');
   const hasTs = hasPathInTree(rootNodes, 'tsconfig.json');
-  const hasGit = hasPathInTree(rootNodes, '.git');
+  const hasGit = hasAnyPathInTree(rootNodes, ['.git', '.gitignore', '.gitattributes']);
 
   if (hasSvelte) tags.push('Svelte');
   if (hasTs) tags.push('TypeScript');
@@ -87,9 +87,10 @@ export function detectProjectStack(rootNodes: FileNode[]): ProjectStackInfo {
 }
 
 export function suggestMcpsForStack(stack: ProjectStackInfo): McpSuggestion[] {
-  const suggestions: McpSuggestion[] = [];
+  const suggestions: McpSuggestion[] = [
+    { name: 'git', purpose: 'Histórico, diffs, branches e commits seguros' }
+  ];
   if (stack.hasGit) {
-    suggestions.push({ name: 'git', purpose: 'Histórico, diffs, branches e commits seguros' });
     suggestions.push({ name: 'github', purpose: 'Issues, Pull Requests e revisão de código' });
   }
   if (stack.tags.some((t) => ['Svelte', 'TypeScript', 'Node.js'].includes(t))) {
@@ -97,9 +98,6 @@ export function suggestMcpsForStack(stack: ProjectStackInfo): McpSuggestion[] {
   }
   if (stack.tags.includes('Flutter/Dart')) {
     suggestions.push({ name: 'dart-mcp-server', purpose: 'Análise estática, pub e hot reload Flutter' });
-  }
-  if (suggestions.length === 0) {
-    suggestions.push({ name: 'git', purpose: 'Versionamento e rastreabilidade de alterações' });
   }
   return suggestions;
 }
