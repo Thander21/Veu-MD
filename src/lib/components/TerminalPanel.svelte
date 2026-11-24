@@ -31,12 +31,7 @@
   import { getCamaleaoXtermTheme } from "../theme/terminalTheme";
   import { taskLockStore, type LockedTask } from "../stores/taskLockStore";
   import type { ThemeConfig } from "../types";
-  import TerminalDecisionCard from "./TerminalDecisionCard.svelte";
   import AiLaunchModal from "./AiLaunchModal.svelte";
-  import {
-    parseTerminalDecisionPrompt,
-    type ParsedDecisionPrompt,
-  } from "../utils/adrAndChecklist";
   import {
     resolveFooterActionsState,
     detectPromptIdle,
@@ -50,22 +45,18 @@
   } from "../stores/terminalStore";
 
   export let projectId: string = "default";
-  export let onSubmitDecision:
+  export const onSubmitDecision:
     | ((payload: { choice: string; rationale: string; question: string }) => void)
     | undefined = undefined;
 
-  let pendingDecisionsBySession: Record<string, ParsedDecisionPrompt | null> = {};
   let outputTailBySession: Record<string, string> = {};
   let runningBySession: Record<string, boolean> = {};
   let pendingAiLaunchId: AiCliId | null = null;
 
   $: activeTail = activeTermId ? outputTailBySession[activeTermId] || "" : "";
-  $: activeHasPendingDecision = activeTermId
-    ? Boolean(pendingDecisionsBySession[activeTermId])
-    : false;
   $: activeIsRunning = activeTermId ? Boolean(runningBySession[activeTermId]) : false;
   $: footerState = resolveFooterActionsState({
-    hasPendingDecision: activeHasPendingDecision,
+    hasPendingDecision: false,
     stdoutTail: activeTail,
     isCommandRunning: activeIsRunning,
   });
@@ -75,7 +66,6 @@
     if (!tab) return;
     const sessionId = tab.id;
     writeTerminalIpc(sessionId, "y\r");
-    pendingDecisionsBySession = { ...pendingDecisionsBySession, [sessionId]: null };
     outputTailBySession[sessionId] = "";
     tab.termInstance?.focus();
   }
@@ -98,30 +88,6 @@
     if (!tab) return;
     await injectToActiveTerminal(command + "\r");
     runningBySession = { ...runningBySession, [tab.id]: true };
-  }
-
-  function handleDecisionSubmit(payload: {
-    choice: string;
-    rationale: string;
-    question: string;
-  }) {
-    const tab = getActiveTab();
-    if (!tab) return;
-    const sessionId = tab.id;
-    writeTerminalIpc(sessionId, payload.choice + '\r');
-    pendingDecisionsBySession = { ...pendingDecisionsBySession, [sessionId]: null };
-    outputTailBySession[sessionId] = '';
-    if (onSubmitDecision) {
-      onSubmitDecision(payload);
-    }
-  }
-
-  function handleDecisionDismiss() {
-    const tab = getActiveTab();
-    if (!tab) return;
-    const sessionId = tab.id;
-    pendingDecisionsBySession = { ...pendingDecisionsBySession, [sessionId]: null };
-    outputTailBySession[sessionId] = '';
   }
   export let visible: boolean = false;
   export let currentFolderPath: string = "";
@@ -276,7 +242,6 @@
     if (!tab || !tab.termInstance) return;
     tab.termInstance.clear();
     outputTailBySession[tab.id] = "";
-    pendingDecisionsBySession = { ...pendingDecisionsBySession, [tab.id]: null };
     runningBySession = { ...runningBySession, [tab.id]: false };
     writeTerminalIpc(tab.id, "\x0c").catch(() => {});
   }
@@ -387,6 +352,9 @@
             container.clientHeight > 0
           ) {
             try {
+              const buf = t.termInstance.buffer.active;
+              const isNormalBuffer = buf.type !== 'alternate';
+              const wasAtBottom = buf.viewportY >= buf.baseY - 1;
               t.fitAddon.fit();
               if (t.termInstance.cols > 0 && t.termInstance.rows > 0) {
                 resizeTerminalIpc(
@@ -396,7 +364,9 @@
                 ).catch(() => {});
               }
               syncTerminalVisuals(t);
-              t.termInstance.scrollToBottom();
+              if (isNormalBuffer && wasAtBottom) {
+                t.termInstance.scrollToBottom();
+              }
             } catch {
               // container em transição
             }
@@ -476,7 +446,7 @@
     const termTheme = getXtermTheme(currentThemeConfig || getTheme());
 
     const term = new Terminal({
-      fontFamily: "'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace",
+      fontFamily: "'Cascadia Mono', 'Cascadia Code', 'JetBrains Mono', 'Fira Code', 'Consolas', monospace",
       fontSize: 13,
       lineHeight: 1.25,
       cursorBlink: true,
@@ -694,18 +664,18 @@
       // garantindo que nenhum byte do banner ou prompt inicial seja perdido!
       newTab.unlisten = await listen(`term-output-${id}`, (event: any) => {
         const payload = String(event.payload || "");
-        term.write(payload);
+        const buf = term.buffer.active;
+        const isNormalBuffer = buf.type !== 'alternate';
+        const wasAtBottom = buf.viewportY >= buf.baseY - 1;
+        term.write(payload, () => {
+          if (isNormalBuffer && wasAtBottom) {
+            term.scrollToBottom();
+          }
+        });
 
-        // Acumula cauda recente do stdout para detecção de perguntas/opções numeradas (BL-005)
         const nextTail = ((outputTailBySession[id] || "") + payload).slice(-1200);
         outputTailBySession[id] = nextTail;
-        const parsedDecision = parseTerminalDecisionPrompt(nextTail);
-        if (parsedDecision) {
-          pendingDecisionsBySession = {
-            ...pendingDecisionsBySession,
-            [id]: parsedDecision,
-          };
-        } else if (detectPromptIdle(nextTail)) {
+        if (detectPromptIdle(nextTail)) {
           runningBySession = { ...runningBySession, [id]: false };
         }
 
@@ -727,9 +697,6 @@
 
       term.onData((data) => {
         if (data.includes('\r')) {
-          if (pendingDecisionsBySession[id]) {
-            pendingDecisionsBySession = { ...pendingDecisionsBySession, [id]: null };
-          }
           runningBySession = { ...runningBySession, [id]: true };
         }
         if (data === '\x03') {
@@ -1225,12 +1192,6 @@
           {/if}
         </div>
       </div>
-
-      <TerminalDecisionCard
-        decision={activeTermId ? pendingDecisionsBySession[activeTermId] ?? null : null}
-        onSubmit={handleDecisionSubmit}
-        onDismiss={handleDecisionDismiss}
-      />
 
       <!-- Área de Visualização do xterm.js (Persistente em todos os projetos) -->
       <div

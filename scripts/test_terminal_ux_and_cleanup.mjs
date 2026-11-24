@@ -139,6 +139,13 @@ export async function run() {
   assert.ok(!agentsMd.includes('AiAssistantPanel'), 'AGENTS.md não deve mais documentar AiAssistantPanel');
   assert.ok(agentsMd.includes('Terminal xterm.js Único'), 'AGENTS.md deve documentar terminal xterm.js único');
   console.log('✓ AGENTS.md reflects xterm-only terminal without VeuLab or Chat IA');
+
+  // TERM-01 / TERM-02: Unicode fonts, stable auto-scroll & no sticky decision card
+  assert.ok(termPanelSrc.includes('Cascadia Mono'), 'TerminalPanel deve priorizar Cascadia Mono para blocos Unicode');
+  assert.ok(termPanelSrc.includes('Unicode11Addon'), 'TerminalPanel deve ativar Unicode11Addon');
+  assert.ok(termPanelSrc.includes('wasAtBottom') && termPanelSrc.includes('isNormalBuffer'), 'TerminalPanel deve preservar scroll apenas no buffer normal quando no rodapé');
+  assert.ok(!termPanelSrc.includes('<TerminalDecisionCard'), 'TerminalPanel não deve renderizar TerminalDecisionCard preso no topo');
+  console.log('✓ TerminalPanel enforces Unicode fonts, stable auto-scroll, and native CLI prompts');
 }
 
 run().catch((err) => {

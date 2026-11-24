@@ -53,17 +53,15 @@ export async function run() {
 
   console.log('✓ BL-005 terminal decision prompt parser verified');
 
-  // 2. Card UI e envio ao PTY stdin / dismiss sem tocar PTY
+  // 2. Card UI mantido isolado e TerminalPanel sem card preso no topo (resposta nativa na CLI)
   const cardSource = fs.readFileSync(path.join(rootDir, 'src', 'lib', 'components', 'TerminalDecisionCard.svelte'), 'utf8');
   assert.ok(cardSource.includes('onSubmit') && cardSource.includes('onDismiss'));
   assert.ok(cardSource.includes('Enviar &amp; ADR') || cardSource.includes('Enviar & ADR'));
 
   const termSource = fs.readFileSync(path.join(rootDir, 'src', 'lib', 'components', 'TerminalPanel.svelte'), 'utf8');
-  assert.ok(termSource.includes('<TerminalDecisionCard'));
-  assert.ok(termSource.includes("writeTerminalIpc(sessionId, payload.choice + '\\r')"));
-  assert.ok(termSource.includes('handleDecisionDismiss'));
+  assert.ok(!termSource.includes('<TerminalDecisionCard'), 'TerminalDecisionCard não deve ficar preso no topo do TerminalPanel');
 
-  console.log('✓ BL-005 decision card UI and PTY stdin submit verified');
+  console.log('✓ BL-005 decision card decoupled from TerminalPanel (native CLI response)');
 
   // 3. Escritor ADR em spec.md (sem duplicar cabeçalho, preservando GFM) + resolveSiblingSpecPath + isDirty guard
   const baseSpec = '# Feature Spec\n\n## Goals\n- Goal 1\n\n## Sources\n- BL-005\n';
