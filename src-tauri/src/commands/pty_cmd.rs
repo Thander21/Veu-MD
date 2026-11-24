@@ -5,6 +5,53 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter, State};
 
+fn resolve_default_shell() -> String {
+    if cfg!(windows) {
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            let mut check = std::process::Command::new("where.exe");
+            check.arg("pwsh.exe");
+            check.creation_flags(0x08000000);
+            if let Ok(out) = check.output() {
+                if out.status.success() {
+                    if let Ok(text) = String::from_utf8(out.stdout) {
+                        if let Some(first) = text.lines().next() {
+                            let trimmed = first.trim();
+                            if !trimmed.is_empty() && Path::new(trimmed).exists() {
+                                return trimmed.to_string();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        "powershell.exe".to_string()
+    } else {
+        std::env::var("SHELL").unwrap_or_else(|_| "bash".to_string())
+    }
+}
+
+fn is_powershell_binary(shell_path: &str) -> bool {
+    let lower = Path::new(shell_path)
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or(shell_path)
+        .to_ascii_lowercase();
+    lower == "powershell.exe" || lower == "pwsh.exe" || lower == "powershell" || lower == "pwsh"
+}
+
+fn build_pty_env_pairs() -> [(&'static str, &'static str); 6] {
+    [
+        ("TERM", "xterm-256color"),
+        ("COLORTERM", "truecolor"),
+        ("FORCE_COLOR", "1"),
+        ("CLICOLOR", "1"),
+        ("LANG", "en_US.UTF-8"),
+        ("PYTHONIOENCODING", "utf-8"),
+    ]
+}
+
 #[tauri::command]
 pub fn spawn_terminal(
     app: AppHandle,
@@ -25,14 +72,19 @@ pub fn spawn_terminal(
 
     let pair = pty_system.openpty(size).map_err(|e| e.to_string())?;
 
-    let default_shell = if cfg!(windows) {
-        "powershell.exe".to_string()
-    } else {
-        std::env::var("SHELL").unwrap_or_else(|_| "bash".to_string())
-    };
+    let chosen_shell = shell.unwrap_or_else(resolve_default_shell);
+    let mut cmd = CommandBuilder::new(&chosen_shell);
 
-    let chosen_shell = shell.unwrap_or(default_shell);
-    let mut cmd = CommandBuilder::new(chosen_shell);
+    if cfg!(windows) && is_powershell_binary(&chosen_shell) {
+        cmd.arg("-NoLogo");
+        cmd.arg("-NoExit");
+        cmd.arg("-Command");
+        cmd.arg("[Console]::InputEncoding = [Console]::OutputEncoding = [System.Text.Encoding]::UTF8");
+    }
+
+    for (key, val) in build_pty_env_pairs() {
+        cmd.env(key, val);
+    }
 
     if let Some(dir) = cwd {
         if Path::new(&dir).exists() {
@@ -192,4 +244,22 @@ pub fn open_external_terminal(
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_pty_env_truecolor_and_utf8() {
+        let pairs = build_pty_env_pairs();
+        assert!(pairs.contains(&("TERM", "xterm-256color")));
+        assert!(pairs.contains(&("COLORTERM", "truecolor")));
+        assert!(pairs.contains(&("FORCE_COLOR", "1")));
+        assert!(pairs.contains(&("CLICOLOR", "1")));
+        assert!(pairs.contains(&("LANG", "en_US.UTF-8")));
+        assert!(is_powershell_binary("powershell.exe"));
+        assert!(is_powershell_binary("C:\\Program Files\\PowerShell\\7\\pwsh.exe"));
+        assert!(!is_powershell_binary("bash"));
+    }
 }
