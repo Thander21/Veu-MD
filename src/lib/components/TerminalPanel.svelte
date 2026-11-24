@@ -35,6 +35,7 @@
   import {
     resolveFooterActionsState,
     detectPromptIdle,
+    shouldKeepScrollAtBottom,
     type AiCliId,
   } from "../utils/terminalContext";
   import {
@@ -170,7 +171,7 @@
     let tab = getActiveTab();
     if (!tab) {
       await createTerminalSession(
-        "powershell.exe",
+        undefined,
         currentFolderPath,
         customTitle,
       );
@@ -353,8 +354,7 @@
           ) {
             try {
               const buf = t.termInstance.buffer.active;
-              const isNormalBuffer = buf.type !== 'alternate';
-              const wasAtBottom = buf.viewportY >= buf.baseY - 1;
+              const keepBottom = shouldKeepScrollAtBottom(buf.type, buf.viewportY, buf.baseY);
               t.fitAddon.fit();
               if (t.termInstance.cols > 0 && t.termInstance.rows > 0) {
                 resizeTerminalIpc(
@@ -364,7 +364,7 @@
                 ).catch(() => {});
               }
               syncTerminalVisuals(t);
-              if (isNormalBuffer && wasAtBottom) {
+              if (keepBottom) {
                 t.termInstance.scrollToBottom();
               }
             } catch {
@@ -391,7 +391,7 @@
   }
 
   export async function createTerminalSession(
-    shell = "powershell.exe",
+    shell?: string,
     cwd = currentFolderPath,
     customTitle?: string,
   ) {
@@ -402,12 +402,12 @@
       projectId: pId,
       title:
         customTitle ||
-        (shell.includes("powershell")
+        (!shell || shell.includes("powershell") || shell.includes("pwsh")
           ? "PowerShell"
           : shell.includes("cmd")
             ? "CMD"
             : "Bash"),
-      shell,
+      shell: shell || "powershell",
     };
 
     allTabs = [...allTabs, newTab];
@@ -665,10 +665,9 @@
       newTab.unlisten = await listen(`term-output-${id}`, (event: any) => {
         const payload = String(event.payload || "");
         const buf = term.buffer.active;
-        const isNormalBuffer = buf.type !== 'alternate';
-        const wasAtBottom = buf.viewportY >= buf.baseY - 1;
+        const keepBottom = shouldKeepScrollAtBottom(buf.type, buf.viewportY, buf.baseY);
         term.write(payload, () => {
-          if (isNormalBuffer && wasAtBottom) {
+          if (keepBottom) {
             term.scrollToBottom();
           }
         });
@@ -860,7 +859,7 @@
     isSpawningSession = true;
     try {
       await createTerminalSession(
-        "powershell.exe",
+        undefined,
         currentFolderPath || undefined,
       );
     } finally {

@@ -102,9 +102,8 @@ assert(
 );
 
 assert(
-  !codeViewerContent.includes("'.cm-line': {\n      color:") &&
-  !codeViewerContent.includes("color: 'var(--veu-text-color, #cdd6f4) !important'"),
-  'CodeViewer.svelte não deve forçar color !important em .cm-content ou .cm-line (CODE-01)'
+  !/color:\s*var\(--veu-text-color[^;]*!important/i.test(codeViewerContent),
+  'CodeViewer.svelte não deve forçar color !important em nenhuma regra CSS (.cm-content, .cm-line ou global) (CODE-01)'
 );
 
 assert(

@@ -140,11 +140,15 @@ export async function run() {
   assert.ok(agentsMd.includes('Terminal xterm.js Único'), 'AGENTS.md deve documentar terminal xterm.js único');
   console.log('✓ AGENTS.md reflects xterm-only terminal without VeuLab or Chat IA');
 
-  // TERM-01 / TERM-02: Unicode fonts, stable auto-scroll & no sticky decision card
+  // TERM-01 / TERM-02: Unicode fonts, WebGL fallback, stable auto-scroll & no sticky decision card
   assert.ok(termPanelSrc.includes('Cascadia Mono'), 'TerminalPanel deve priorizar Cascadia Mono para blocos Unicode');
-  assert.ok(termPanelSrc.includes('Unicode11Addon'), 'TerminalPanel deve ativar Unicode11Addon');
-  assert.ok(termPanelSrc.includes('wasAtBottom') && termPanelSrc.includes('isNormalBuffer'), 'TerminalPanel deve preservar scroll apenas no buffer normal quando no rodapé');
+  assert.ok(termPanelSrc.includes('Unicode11Addon') && termPanelSrc.includes('term.unicode.activeVersion = "11"'), 'TerminalPanel deve ativar Unicode11Addon v11');
+  assert.ok(termPanelSrc.includes('onContextLoss') && termPanelSrc.includes('webgl?.dispose()'), 'TerminalPanel deve descartar WebGL no onContextLoss para fallback Canvas/DOM');
+  assert.ok(termPanelSrc.includes('shouldKeepScrollAtBottom') && !termPanelSrc.includes('createTerminalSession(\n        "powershell.exe"'), 'TerminalPanel deve delegar shell padrão ao backend e usar shouldKeepScrollAtBottom');
   assert.ok(!termPanelSrc.includes('<TerminalDecisionCard'), 'TerminalPanel não deve renderizar TerminalDecisionCard preso no topo');
+  assert.equal(termCtx.shouldKeepScrollAtBottom('normal', 99, 100), true, 'Deve manter scroll no rodapé quando próximo ao fim');
+  assert.equal(termCtx.shouldKeepScrollAtBottom('normal', 40, 100), false, 'Não deve puxar scroll quando usuário rolou para cima');
+  assert.equal(termCtx.shouldKeepScrollAtBottom('alternate', 100, 100), false, 'Não deve forçar scrollToBottom em TUI alternate buffer');
   console.log('✓ TerminalPanel enforces Unicode fonts, stable auto-scroll, and native CLI prompts');
 }
 

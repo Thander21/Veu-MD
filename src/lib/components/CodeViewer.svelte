@@ -264,12 +264,18 @@
   $: if (containerEl && (content !== undefined || fileName)) {
     if (!view) {
       initEditor();
-    } else {
+    } else if (content !== rawOriginalContent && !isVisualFormatted) {
+      const nextDoc = resolveInitialDisplayContent(content || '', fileName);
       const currentDoc = view.state.doc.toString();
-      if (currentDoc !== content) {
-        view.dispatch({
-          changes: { from: 0, to: currentDoc.length, insert: content }
-        });
+      if (currentDoc !== nextDoc) {
+        ignoreProgrammaticUpdate = true;
+        try {
+          view.dispatch({
+            changes: { from: 0, to: currentDoc.length, insert: nextDoc }
+          });
+        } finally {
+          ignoreProgrammaticUpdate = false;
+        }
       }
     }
   }
@@ -460,7 +466,7 @@
     display: flex !important;
     flex-direction: column !important;
     background-color: var(--veu-bg-editor, #1e1e2e) !important;
-    color: var(--veu-text-color, #cdd6f4) !important;
+    color: var(--veu-text-color, #cdd6f4);
     font-family: ui-monospace, 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace !important;
     font-size: 13.5px !important;
   }
@@ -511,7 +517,6 @@
     min-width: 0 !important;
     box-sizing: border-box !important;
     padding: 12px 14px !important;
-    color: var(--veu-text-color, #cdd6f4) !important;
     caret-color: var(--veu-h1-color, #cba6f7) !important;
     outline: none !important;
     white-space: pre-wrap !important;
@@ -521,7 +526,6 @@
   :global(.codemirror-mount-area .cm-line) {
     display: block !important;
     box-sizing: border-box !important;
-    color: var(--veu-text-color, #cdd6f4) !important;
     padding: 0 !important;
     min-height: 1.6em !important;
   }

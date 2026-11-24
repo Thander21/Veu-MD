@@ -52,6 +52,19 @@ fn build_pty_env_pairs() -> [(&'static str, &'static str); 6] {
     ]
 }
 
+fn build_shell_args(shell_path: &str) -> Vec<&'static str> {
+    if cfg!(windows) && is_powershell_binary(shell_path) {
+        vec![
+            "-NoLogo",
+            "-NoExit",
+            "-Command",
+            "[Console]::InputEncoding = [Console]::OutputEncoding = [System.Text.Encoding]::UTF8",
+        ]
+    } else {
+        Vec::new()
+    }
+}
+
 #[tauri::command]
 pub fn spawn_terminal(
     app: AppHandle,
@@ -75,11 +88,8 @@ pub fn spawn_terminal(
     let chosen_shell = shell.unwrap_or_else(resolve_default_shell);
     let mut cmd = CommandBuilder::new(&chosen_shell);
 
-    if cfg!(windows) && is_powershell_binary(&chosen_shell) {
-        cmd.arg("-NoLogo");
-        cmd.arg("-NoExit");
-        cmd.arg("-Command");
-        cmd.arg("[Console]::InputEncoding = [Console]::OutputEncoding = [System.Text.Encoding]::UTF8");
+    for arg in build_shell_args(&chosen_shell) {
+        cmd.arg(arg);
     }
 
     for (key, val) in build_pty_env_pairs() {
@@ -261,5 +271,10 @@ mod tests {
         assert!(is_powershell_binary("powershell.exe"));
         assert!(is_powershell_binary("C:\\Program Files\\PowerShell\\7\\pwsh.exe"));
         assert!(!is_powershell_binary("bash"));
+        assert!(!resolve_default_shell().is_empty());
+        let ps_args = build_shell_args("pwsh.exe");
+        assert!(ps_args.contains(&"-NoLogo"));
+        assert!(ps_args.iter().any(|a| a.contains("UTF8")));
+        assert!(build_shell_args("bash").is_empty());
     }
 }

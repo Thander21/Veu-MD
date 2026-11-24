@@ -110,3 +110,16 @@ export function resolveFooterActionsState(input: FooterActionsInput): FooterActi
     showClear: true,
   };
 }
+
+/**
+ * Decide se o terminal deve manter a rolagem ancorada ao rodapé após escrita ou resize.
+ * Preserva a leitura manual quando o usuário rolou para cima e não interfere em TUI (buffer alternate).
+ */
+export function shouldKeepScrollAtBottom(
+  bufferType: string,
+  viewportY: number,
+  baseY: number
+): boolean {
+  if (bufferType === 'alternate') return false;
+  return viewportY >= baseY - 1;
+}
