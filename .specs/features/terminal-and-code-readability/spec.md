@@ -111,9 +111,9 @@ Every ambiguity is resolved or recorded here - nothing is left silently unclear.
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| TERM-01 | P1: Terminal TrueColor, UTF-8 e Fontes Alinhadas | Execute | Pending |
-| TERM-02 | P1: Auto-Scroll Estável e Remoção do Card Preso | Execute | Pending |
-| CODE-01 | P1: Syntax Highlighting por Linguagem e Leitura Formatada | Execute | Pending |
+| TERM-01 | P1: Terminal TrueColor, UTF-8 e Fontes Alinhadas | Execute | Done |
+| TERM-02 | P1: Auto-Scroll Estável e Remoção do Card Preso | Execute | Done |
+| CODE-01 | P1: Syntax Highlighting por Linguagem e Leitura Formatada | Execute | Done |
 
 ---
 

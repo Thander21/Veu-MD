@@ -2,7 +2,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { EditorView, lineNumbers, highlightActiveLineGutter } from '@codemirror/view';
   import { EditorState } from '@codemirror/state';
-  import { syntaxHighlighting, foldGutter } from '@codemirror/language';
+  import { syntaxHighlighting, foldGutter, defaultHighlightStyle } from '@codemirror/language';
   import { oneDark, oneDarkHighlightStyle } from '@codemirror/theme-one-dark';
   import { json } from '@codemirror/lang-json';
   import { javascript } from '@codemirror/lang-javascript';
@@ -13,6 +13,7 @@
   import { yaml } from '@codemirror/lang-yaml';
   import { Copy, Check, Sparkles, FileCode2, Eye } from 'lucide-svelte';
   import { formatDocument } from '../utils/codeFormatter';
+  import { getTheme } from '../theme/themeStore';
 
   export let content: string = '';
   export let fileName: string = '';
@@ -23,6 +24,29 @@
   let view: EditorView | null = null;
   let copied = false;
   let copyTimeout: any = null;
+  let isVisualFormatted = false;
+  let rawOriginalContent = '';
+  let ignoreProgrammaticUpdate = false;
+
+  function isLikelyMinified(text: string, name: string): boolean {
+    if (!text || text.length <= 120 || text.length >= 500_000) return false;
+    const ext = name.includes('.') ? (name.split('.').pop() || '').toLowerCase() : '';
+    if (!['json', 'jsonc', 'html', 'htm'].includes(ext)) return false;
+    return text.split('\n').length <= 3;
+  }
+
+  function resolveInitialDisplayContent(raw: string, name: string): string {
+    rawOriginalContent = raw || '';
+    if (isLikelyMinified(rawOriginalContent, name)) {
+      const res = formatDocument(rawOriginalContent, name);
+      if (res.success && res.formattedText && res.formattedText !== rawOriginalContent) {
+        isVisualFormatted = true;
+        return res.formattedText;
+      }
+    }
+    isVisualFormatted = false;
+    return rawOriginalContent;
+  }
 
   function getLanguageExtension(name: string) {
     const ext = name.includes('.') ? (name.split('.').pop() || '').toLowerCase() : '';
@@ -93,7 +117,7 @@
       fontSize: '13.5px',
       fontFamily: "ui-monospace, 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace",
       backgroundColor: 'var(--veu-bg-editor, #1e1e2e) !important',
-      color: 'var(--veu-text-color, #cdd6f4) !important'
+      color: 'var(--veu-text-color, #cdd6f4)'
     },
     '.cm-scroller': {
       overflow: 'auto',
@@ -102,11 +126,7 @@
     },
     '.cm-content': {
       padding: '16px 0',
-      caretColor: 'var(--veu-h1-color, #cba6f7)',
-      color: 'var(--veu-text-color, #cdd6f4) !important'
-    },
-    '.cm-line': {
-      color: 'var(--veu-text-color, #cdd6f4) !important'
+      caretColor: 'var(--veu-h1-color, #cba6f7)'
     },
     '.cm-gutters': {
       backgroundColor: 'var(--veu-bg-sidebar, #181825)',
@@ -134,21 +154,28 @@
     }
 
     const langExt = getLanguageExtension(fileName);
+    const activeTheme = getTheme();
+    const isDarkTheme = activeTheme?.isDark ?? true;
+    const initialDoc = resolveInitialDisplayContent(content || '', fileName);
+
+    const themeExtensions = isDarkTheme
+      ? [oneDark, syntaxHighlighting(oneDarkHighlightStyle, { fallback: true })]
+      : [syntaxHighlighting(defaultHighlightStyle, { fallback: true })];
 
     const state = EditorState.create({
-      doc: content || '',
+      doc: initialDoc,
       extensions: [
         lineNumbers(),
         highlightActiveLineGutter(),
         foldGutter(),
         veuCodeTheme,
-        oneDark,
-        syntaxHighlighting(oneDarkHighlightStyle, { fallback: true }),
+        ...themeExtensions,
         langExt,
         EditorView.updateListener.of((update) => {
-          if (update.docChanged) {
+          if (update.docChanged && !ignoreProgrammaticUpdate) {
             const val = update.state.doc.toString();
             content = val;
+            isVisualFormatted = false;
             if (onContentChange) {
               onContentChange(val);
             }
@@ -186,6 +213,29 @@
       }, 2000);
     } catch (e) {
       console.error('Erro ao copiar código:', e);
+    }
+  }
+
+  function toggleVisualFormat() {
+    if (!view || !rawOriginalContent) return;
+    ignoreProgrammaticUpdate = true;
+    try {
+      if (isVisualFormatted) {
+        isVisualFormatted = false;
+        view.dispatch({
+          changes: { from: 0, to: view.state.doc.length, insert: rawOriginalContent }
+        });
+      } else {
+        const res = formatDocument(rawOriginalContent, fileName);
+        if (res.success && res.formattedText) {
+          isVisualFormatted = true;
+          view.dispatch({
+            changes: { from: 0, to: view.state.doc.length, insert: res.formattedText }
+          });
+        }
+      }
+    } finally {
+      ignoreProgrammaticUpdate = false;
     }
   }
 
@@ -259,6 +309,16 @@
 
     <div class="header-right">
       <span class="stats-text">{lineCount} linhas • {charCount} carac.</span>
+
+      {#if isLikelyMinified(rawOriginalContent, fileName)}
+        <button
+          class="action-btn"
+          on:click={toggleVisualFormat}
+          title="Alternar visualização entre Formatado e Original sem alterar o disco"
+        >
+          <span>{isVisualFormatted ? 'Original' : 'Formatado'}</span>
+        </button>
+      {/if}
 
       <button
         class="action-btn"

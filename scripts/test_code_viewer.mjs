@@ -101,6 +101,19 @@ assert(
   'CodeViewer.svelte deve exibir tag indicativa de Modo Leitura no cabeçalho'
 );
 
+assert(
+  !codeViewerContent.includes("'.cm-line': {\n      color:") &&
+  !codeViewerContent.includes("color: 'var(--veu-text-color, #cdd6f4) !important'"),
+  'CodeViewer.svelte não deve forçar color !important em .cm-content ou .cm-line (CODE-01)'
+);
+
+assert(
+  codeViewerContent.includes('defaultHighlightStyle') &&
+  codeViewerContent.includes('toggleVisualFormat') &&
+  codeViewerContent.includes('isLikelyMinified'),
+  'CodeViewer.svelte deve suportar tema claro/escuro e toggle visual não-destrutivo (CODE-01)'
+);
+
 console.log('✓ PASSOU: Modo de leitura formatada read-only com seleção, cópia e auto-formatação (CODE-04)');
 
 console.log('\n🎉 TODOS OS TESTES DO LEITOR DE CÓDIGO PASSARAM COM SUCESSO!\n');
