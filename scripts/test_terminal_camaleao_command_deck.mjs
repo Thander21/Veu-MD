@@ -44,9 +44,9 @@ export async function run() {
   assert.ok(terminalPanelSource.includes("pendingAiLaunchId = 'muse'"), 'Command Deck deve suportar iniciar Muse Code');
   assert.ok(terminalPanelSource.includes("pendingAiLaunchId = 'codex'"), 'Command Deck deve suportar iniciar OpenAI/ChatGPT Codex');
 
-  // Validar ações de SDD, aprovação e controle (rodapé contextual)
-  assert.ok(terminalPanelSource.includes('handleInjectActiveSpec'), 'Command Deck deve suportar injeção de spec ativa');
-  assert.ok(terminalPanelSource.includes('handleApprovePrompt'), 'Rodapé deve conter botão Aprovar (y)');
+  // Validar ações de Orquestração Veu e controle (rodapé contextual sem Aprovar)
+  assert.ok(terminalPanelSource.includes('Orquestrador Veu'), 'Command Deck deve conter botão Orquestrador Veu');
+  assert.ok(!terminalPanelSource.includes('handleApprovePrompt'), 'Rodapé não deve conter botão Aprovar (y)');
   assert.ok(terminalPanelSource.includes('handleAbortCommand'), 'Rodapé deve conter botão Abortar (Ctrl+C)');
   assert.ok(terminalPanelSource.includes('handleClearTerminal'), 'Rodapé deve conter botão Limpar');
 

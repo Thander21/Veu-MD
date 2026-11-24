@@ -30,13 +30,13 @@
   import { subscribeTheme, getTheme } from "../theme/themeStore";
   import { getCamaleaoXtermTheme } from "../theme/terminalTheme";
   import { taskLockStore, type LockedTask } from "../stores/taskLockStore";
-  import type { ThemeConfig } from "../types";
+  import type { ThemeConfig, FileNode } from "../types";
+  import type { OrchestratorProviderId } from "../services/aiOrchestratorService";
   import AiLaunchModal from "./AiLaunchModal.svelte";
   import {
     resolveFooterActionsState,
     detectPromptIdle,
     shouldKeepScrollAtBottom,
-    type AiCliId,
   } from "../utils/terminalContext";
   import {
     spawnTerminalIpc,
@@ -52,7 +52,7 @@
 
   let outputTailBySession: Record<string, string> = {};
   let runningBySession: Record<string, boolean> = {};
-  let pendingAiLaunchId: AiCliId | null = null;
+  let pendingAiLaunchId: OrchestratorProviderId | null = null;
 
   $: activeTail = activeTermId ? outputTailBySession[activeTermId] || "" : "";
   $: activeIsRunning = activeTermId ? Boolean(runningBySession[activeTermId]) : false;
@@ -61,15 +61,6 @@
     stdoutTail: activeTail,
     isCommandRunning: activeIsRunning,
   });
-
-  function handleApprovePrompt() {
-    const tab = getActiveTab();
-    if (!tab) return;
-    const sessionId = tab.id;
-    writeTerminalIpc(sessionId, "y\r");
-    outputTailBySession[sessionId] = "";
-    tab.termInstance?.focus();
-  }
 
   function handleAbortCommand() {
     const tab = getActiveTab();
@@ -80,7 +71,7 @@
     tab.termInstance?.focus();
   }
 
-  async function handleConfirmAiLaunch(command: string) {
+  async function handleConfirmAiLaunch(command: string, initialPrompt?: string) {
     pendingAiLaunchId = null;
     if (!getActiveTab()) {
       await ensureSessionForActiveProject();
@@ -89,12 +80,19 @@
     if (!tab) return;
     await injectToActiveTerminal(command + "\r");
     runningBySession = { ...runningBySession, [tab.id]: true };
+    if (initialPrompt) {
+      const targetTabId = tab.id;
+      setTimeout(() => {
+        writeTerminalIpc(targetTabId, initialPrompt + "\r").catch(() => {});
+      }, 1500);
+    }
   }
   export let visible: boolean = false;
   export let currentFolderPath: string = "";
+  export let projectFiles: FileNode[] = [];
   export let hasActiveFile: boolean = true;
   export let activeDocumentPath: string = "";
-  export let constitutionFilePath: string = "";
+  export const constitutionFilePath: string = "";
   export let orientation: "horizontal" | "vertical" = "horizontal";
   export let isMaximized: boolean = false;
   export let onClose: () => void;
@@ -1159,36 +1157,14 @@
         </div>
 
         <div class="deck-group right">
-          {#if constitutionFilePath}
-            <button
-              class="deck-btn sdd-rules"
-              title={`Injetar regras/constituição do projeto (@${constitutionFilePath}) no prompt`}
-              on:click={() => injectToActiveTerminal(`@${constitutionFilePath} `)}
-            >
-              <Shield size={11} />
-              <span>Injetar Regras</span>
-            </button>
-          {/if}
-          {#if activeLockedTask}
-            <button
-              class="deck-btn sdd-task-lock"
-              title={`Injetar prompt da tarefa travada [${activeLockedTask.id}] com escopo de arquivos`}
-              on:click={handleInjectLockedTask}
-            >
-              <Lock size={11} />
-              <span>Executar [{activeLockedTask.id}]</span>
-            </button>
-          {/if}
-          {#if activeDocumentPath}
-            <button
-              class="deck-btn sdd-spec"
-              title="Injetar referência da especificação ativa no prompt (@...)"
-              on:click={handleInjectActiveSpec}
-            >
-              <FileCode2 size={11} />
-              <span>Injetar Spec</span>
-            </button>
-          {/if}
+          <button
+            class="deck-btn sdd-rules"
+            title="Diagnosticar projeto e gerar guia de orquestração SDD/IA/MCP (.veu/veu-orchestrator.md)"
+            on:click={() => (pendingAiLaunchId = 'universal')}
+          >
+            <Sparkles size={11} />
+            <span>Orquestrador Veu</span>
+          </button>
         </div>
       </div>
 
@@ -1217,16 +1193,6 @@
           {/if}
         </div>
         <div class="footer-actions">
-          {#if footerState.showApprove}
-            <button
-              class="deck-btn quick-approve"
-              title="Aprovar prompt de confirmação no terminal (y)"
-              on:click={handleApprovePrompt}
-            >
-              <Check size={11} />
-              <span>Aprovar (y)</span>
-            </button>
-          {/if}
           {#if footerState.showAbort}
             <button
               class="deck-btn quick-abort"
@@ -1253,6 +1219,8 @@
 
 <AiLaunchModal
   providerId={pendingAiLaunchId}
+  {currentFolderPath}
+  {projectFiles}
   onSelectMode={handleConfirmAiLaunch}
   onClose={() => (pendingAiLaunchId = null)}
 />
@@ -1334,41 +1302,6 @@
 
   .deck-btn.sdd-rules:hover {
     background-color: #0369a1;
-    color: #ffffff;
-  }
-
-  .deck-btn.sdd-task-lock {
-    border-color: #f5c2e7;
-    color: #f5c2e7;
-    animation: taskBtnGlow 1.8s infinite alternate ease-in-out;
-  }
-
-  @keyframes taskBtnGlow {
-    from {
-      box-shadow: 0 0 2px rgba(245, 194, 231, 0.2);
-    }
-    to {
-      box-shadow: 0 0 8px rgba(245, 194, 231, 0.6);
-    }
-  }
-
-  .deck-btn.sdd-task-lock:hover {
-    background-color: #f5c2e7;
-    color: #11111b;
-  }
-
-  .deck-btn.sdd-spec {
-    border-color: var(--veu-h1-color, #cba6f7);
-    color: var(--veu-h1-color, #cba6f7);
-  }
-
-  .deck-btn.quick-approve {
-    border-color: #10b981;
-    color: #34d399;
-  }
-
-  .deck-btn.quick-approve:hover {
-    background-color: #065f46;
     color: #ffffff;
   }
 

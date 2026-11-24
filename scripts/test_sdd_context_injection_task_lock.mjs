@@ -52,9 +52,8 @@ export async function run() {
   const terminalPanelSource = fs.readFileSync(terminalPanelPath, 'utf8');
 
   assert.ok(terminalPanelSource.includes('constitutionFilePath'), 'TerminalPanel deve receber prop constitutionFilePath');
-  assert.ok(terminalPanelSource.includes('sdd-rules'), 'Command Deck deve conter botão sdd-rules (Injetar Regras)');
-  assert.ok(terminalPanelSource.includes('sdd-task-lock'), 'Command Deck deve conter botão sdd-task-lock (Executar Tarefa)');
-  assert.ok(terminalPanelSource.includes('handleInjectLockedTask'), 'TerminalPanel deve manipular injeção da tarefa travada');
+  assert.ok(terminalPanelSource.includes('Orquestrador Veu'), 'Command Deck deve conter botão único Orquestrador Veu');
+  assert.ok(!terminalPanelSource.includes('sdd-task-lock'), 'Command Deck não deve mais ter botão redundante sdd-task-lock');
 
   // 5. Validar conexão no App.svelte
   const appPath = path.join(rootDir, 'src', 'App.svelte');

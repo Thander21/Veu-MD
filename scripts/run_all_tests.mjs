@@ -30,7 +30,8 @@ const testSuites = [
   { name: 'File Watcher, Snapshots & Ghost Diff', script: 'scripts/test_filewatcher_ghost_diff_audit_panel.mjs' },
   { name: 'Guardrails Determinísticos, SPEC-REF & Runner de Testes', script: 'scripts/test_guardrails_test_runner_spec_ref.mjs' },
   { name: 'Captura de Decisões (ADR) & Sincronização de Checklists', script: 'scripts/test_adr_decision_capture_task_sync.mjs' },
-  { name: 'Terminal UX & Legacy Cleanup', script: 'scripts/test_terminal_ux_and_cleanup.mjs' }
+  { name: 'Terminal UX & Legacy Cleanup', script: 'scripts/test_terminal_ux_and_cleanup.mjs' },
+  { name: 'AI Orchestrator & Harness Readiness', script: 'scripts/test_ai_orchestrator.mjs' }
 ];
 
 console.log('🚀 Executando Suíte Completa de Testes Automatizados (Modo Fail-Fast)\n');

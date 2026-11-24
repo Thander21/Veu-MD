@@ -2046,6 +2046,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
           projectId={activeProjectId || 'default'}
           visible={terminalOpen}
           {currentFolderPath}
+          projectFiles={fileTree}
           hasActiveFile={!!activeTab}
           activeDocumentPath={activeTab?.path || ''}
           constitutionFilePath={constitutionFilePath || ''}

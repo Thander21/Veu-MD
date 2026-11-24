@@ -97,6 +97,15 @@ export async function run() {
   assert.ok(modalSrc.includes("e.key === 'Escape'"), 'Modal deve fechar com Escape');
   console.log('✓ AiLaunchModal renders both modes, caution warning, and Escape handler');
 
+  // TERM-03: Command Deck cleanup & footer cleanup (no Aprovar, no Injetar Regras/Spec/Executar)
+  const termSrcForCleanup = fs.readFileSync(path.join(rootDir, 'src/lib/components/TerminalPanel.svelte'), 'utf8');
+  assert.ok(termSrcForCleanup.includes('Orquestrador Veu'), 'Command Deck deve ter botão único Orquestrador Veu');
+  assert.ok(!termSrcForCleanup.includes('Injetar Regras'), 'Command Deck não deve ter Injetar Regras');
+  assert.ok(!termSrcForCleanup.includes('Injetar Spec'), 'Command Deck não deve ter Injetar Spec');
+  assert.ok(!termSrcForCleanup.includes('Aprovar (y)'), 'Rodapé não deve ter botão Aprovar (y)');
+  assert.ok(termSrcForCleanup.includes('Abortar') && termSrcForCleanup.includes('Limpar'), 'Rodapé deve manter Abortar e Limpar');
+  console.log('✓ TerminalPanel Command Deck and footer cleaned up (Orquestrador Veu, Abortar, Limpar)');
+
   // C3: First-open terminal syncs theme, WebGL atlas, refresh, and blinking cursor focus
   const termPanelSrc = fs.readFileSync(path.join(rootDir, 'src/lib/components/TerminalPanel.svelte'), 'utf8');
   assert.ok(termPanelSrc.includes('syncTerminalVisuals'), 'TerminalPanel deve ter syncTerminalVisuals');
