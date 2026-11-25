@@ -97,7 +97,7 @@
     'woff', 'woff2', 'ttf', 'otf', 'eot'
   ]);
 
-  function getFileIcon(ext?: string) {
+  function getFileIcon(ext?: string | null) {
     if (!ext) return FileQuestion;
     const lower = ext.toLowerCase();
 
@@ -129,7 +129,7 @@
     return FileQuestion;
   }
 
-  function getFileIconColor(ext?: string): string {
+  function getFileIconColor(ext?: string | null): string {
     if (!ext) return 'var(--veu-text-color)';
     const lower = ext.toLowerCase();
     if (lower === 'md' || lower === 'markdown') return '#ab47bc';
@@ -143,7 +143,7 @@
     return 'var(--veu-text-color)';
   }
 
-  function isViewable(ext?: string): boolean {
+  function isViewable(ext?: string | null): boolean {
     if (!ext) return true;
     const lower = ext.toLowerCase();
     if (IMAGE_EXTENSIONS.has(lower)) return true;

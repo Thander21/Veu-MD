@@ -1,10 +1,4 @@
-export interface FileNode {
-  name: string;
-  path: string;
-  is_dir: boolean;
-  extension?: string;
-  children?: FileNode[];
-}
+export type { FileNode } from '../types/ipc';
 
 export interface TabItem {
   id: string;
