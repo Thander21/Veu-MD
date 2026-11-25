@@ -423,152 +423,122 @@ export const taskListPlugin = new Plugin({
 // Exporta comandos de tabela para a barra superior e menus
 export { addRowAfter, addColumnAfter, deleteRow, deleteColumn, deleteTable, isInTable };
 
-// Converte strings [[alvo]] e [[alvo|alias]] em marcas wiki_link no documento inicial
+// Converte strings [[alvo]] e [[alvo|alias]] em marcas wiki_link no documento inicial em passada única O(N)
 export function convertWikiLinksInDoc(initialDoc: ProseMirrorNode, schema: Schema): ProseMirrorNode {
   const markType = schema.marks.wiki_link;
   if (!markType) return initialDoc;
 
-  let tr = new Transform(initialDoc);
-  let hasReplacements = true;
+  const replacements: Array<{ pos: number; end: number; node: ProseMirrorNode }> = [];
+  const regex = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g;
 
-  while (hasReplacements) {
-    hasReplacements = false;
-    let foundMatch: { pos: number; end: number; target: string; alias: string | null; text: string } | null = null;
-
-    tr.doc.descendants((node, pos) => {
-      if (foundMatch) return false;
-      if (node.isText && node.text) {
-        if (node.marks.some((m) => m.type === markType)) return;
-        const match = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/.exec(node.text);
-        if (match) {
-          const rawTarget = match[1]?.trim();
-          const rawAlias = match[2]?.trim() || null;
-          const matchStart = pos + match.index;
-          const matchEnd = matchStart + match[0].length;
-          foundMatch = {
-            pos: matchStart,
-            end: matchEnd,
-            target: rawTarget,
-            alias: rawAlias,
-            text: rawAlias || rawTarget
-          };
-          return false;
-        }
+  initialDoc.descendants((node, pos) => {
+    if (node.isText && node.text) {
+      if (node.marks.some((m) => m.type === markType)) return;
+      regex.lastIndex = 0;
+      let match: RegExpExecArray | null;
+      while ((match = regex.exec(node.text)) !== null) {
+        const rawTarget = match[1]?.trim();
+        const rawAlias = match[2]?.trim() || null;
+        const matchStart = pos + match.index;
+        const matchEnd = matchStart + match[0].length;
+        const text = rawAlias || rawTarget;
+        replacements.push({
+          pos: matchStart,
+          end: matchEnd,
+          node: schema.text(text, [markType.create({ target: rawTarget, alias: rawAlias })])
+        });
       }
-    });
-
-    if (foundMatch) {
-      hasReplacements = true;
-      const { pos, end, target, alias, text } = foundMatch;
-      const replacementNode = schema.text(text, [markType.create({ target, alias })]);
-      tr.replaceWith(pos, end, replacementNode);
     }
-  }
+  });
 
+  if (replacements.length === 0) return initialDoc;
+
+  const tr = new Transform(initialDoc);
+  for (let i = replacements.length - 1; i >= 0; i--) {
+    const r = replacements[i];
+    tr.replaceWith(r.pos, r.end, r.node);
+  }
   return tr.doc;
 }
 
-// Converte strings $latex$ e $$latex$$ em nós math_inline e math_block no documento inicial
+// Converte strings $latex$ e $$latex$$ em nós math_inline e math_block no documento inicial em passada única O(N)
 export function convertMathInDoc(initialDoc: ProseMirrorNode, schema: Schema): ProseMirrorNode {
   const inlineType = schema.nodes.math_inline;
   const blockType = schema.nodes.math_block;
   if (!inlineType && !blockType) return initialDoc;
 
-  let tr = new Transform(initialDoc);
+  const replacements: Array<{ pos: number; end: number; node: ProseMirrorNode }> = [];
+  const inlineRegex = /(?<!\$)\$(?!\$)([^\n$]+?)(?<!\$)\$(?!\$)/g;
 
-  // 1. Converte blocos matemáticos: $$ ... $$
-  if (blockType) {
-    let replacedBlock = true;
-    while (replacedBlock) {
-      replacedBlock = false;
-      let foundBlock: { pos: number; end: number; latex: string } | null = null;
-
-      tr.doc.descendants((node, pos) => {
-        if (foundBlock) return false;
-        if (node.isTextblock && node.type.name === 'paragraph') {
-          const text = node.textContent.trim();
-          if (text.startsWith('$$') && text.endsWith('$$') && text.length >= 4) {
-            const latex = text.slice(2, -2).trim();
-            foundBlock = { pos, end: pos + node.nodeSize, latex };
-            return false;
-          }
-        }
-      });
-
-      if (foundBlock) {
-        replacedBlock = true;
-        const { pos, end, latex } = foundBlock;
-        const blockNode = blockType.create({ latex });
-        tr.replaceWith(pos, end, blockNode);
+  initialDoc.descendants((node, pos) => {
+    if (blockType && node.isTextblock && node.type.name === 'paragraph') {
+      const text = node.textContent.trim();
+      if (text.startsWith('$$') && text.endsWith('$$') && text.length >= 4) {
+        const latex = text.slice(2, -2).trim();
+        replacements.push({
+          pos,
+          end: pos + node.nodeSize,
+          node: blockType.create({ latex })
+        });
+        return false;
       }
     }
-  }
 
-  // 2. Converte fórmulas matemáticas inline: $ ... $
-  if (inlineType) {
-    let replacedInline = true;
-    while (replacedInline) {
-      replacedInline = false;
-      let foundInline: { pos: number; end: number; latex: string } | null = null;
-
-      tr.doc.descendants((node, pos) => {
-        if (foundInline) return false;
-        if (node.isText && node.text) {
-          const match = /(?<!\$)\$(?!\$)([^\n$]+?)(?<!\$)\$(?!\$)/.exec(node.text);
-          if (match) {
-            const latex = match[1].trim();
-            const start = pos + match.index;
-            const end = start + match[0].length;
-            foundInline = { pos: start, end, latex };
-            return false;
-          }
-        }
-      });
-
-      if (foundInline) {
-        replacedInline = true;
-        const { pos, end, latex } = foundInline;
-        const mathNode = inlineType.create({ latex });
-        tr.replaceWith(pos, end, mathNode);
+    if (inlineType && node.isText && node.text) {
+      inlineRegex.lastIndex = 0;
+      let match: RegExpExecArray | null;
+      while ((match = inlineRegex.exec(node.text)) !== null) {
+        const latex = match[1].trim();
+        const start = pos + match.index;
+        const end = start + match[0].length;
+        replacements.push({
+          pos: start,
+          end,
+          node: inlineType.create({ latex })
+        });
       }
     }
-  }
+  });
 
+  if (replacements.length === 0) return initialDoc;
+
+  const tr = new Transform(initialDoc);
+  for (let i = replacements.length - 1; i >= 0; i--) {
+    const r = replacements[i];
+    tr.replaceWith(r.pos, r.end, r.node);
+  }
   return tr.doc;
 }
 
-// Converte blocos de código com linguagem mermaid em nós mermaid_block no documento inicial
+// Converte blocos de código com linguagem mermaid em nós mermaid_block no documento inicial em passada única O(N)
 export function convertMermaidInDoc(initialDoc: ProseMirrorNode, schema: Schema): ProseMirrorNode {
   const mermaidType = schema.nodes.mermaid_block;
   if (!mermaidType) return initialDoc;
 
-  let tr = new Transform(initialDoc);
-  let replaced = true;
+  const replacements: Array<{ pos: number; end: number; node: ProseMirrorNode }> = [];
 
-  while (replaced) {
-    replaced = false;
-    let found: { pos: number; end: number; code: string } | null = null;
-
-    tr.doc.descendants((node, pos) => {
-      if (found) return false;
-      if (node.type.name === 'code_block') {
-        const params = (node.attrs.params || '').trim().toLowerCase();
-        const text = node.textContent;
-        if (params === 'mermaid' || text.startsWith('flowchart ') || text.startsWith('graph ') || text.startsWith('sequenceDiagram')) {
-          found = { pos, end: pos + node.nodeSize, code: text };
-          return false;
-        }
+  initialDoc.descendants((node, pos) => {
+    if (node.type.name === 'code_block') {
+      const params = (node.attrs.params || '').trim().toLowerCase();
+      const text = node.textContent;
+      if (params === 'mermaid' || text.startsWith('flowchart ') || text.startsWith('graph ') || text.startsWith('sequenceDiagram')) {
+        replacements.push({
+          pos,
+          end: pos + node.nodeSize,
+          node: mermaidType.create({ code: text })
+        });
+        return false;
       }
-    });
-
-    if (found) {
-      replaced = true;
-      const { pos, end, code } = found;
-      const mermaidNode = mermaidType.create({ code });
-      tr.replaceWith(pos, end, mermaidNode);
     }
-  }
+  });
 
+  if (replacements.length === 0) return initialDoc;
+
+  const tr = new Transform(initialDoc);
+  for (let i = replacements.length - 1; i >= 0; i--) {
+    const r = replacements[i];
+    tr.replaceWith(r.pos, r.end, r.node);
+  }
   return tr.doc;
 }
 

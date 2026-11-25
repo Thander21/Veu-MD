@@ -171,10 +171,10 @@ T6 → T7
 
 **Done when**:
 
-- [ ] All three converters collect matches in a single `doc.descendants` traversal
-- [ ] Replacements are applied in reverse position order on a single `Transaction`
-- [ ] Unit tests in `scripts/test_performance_refactoring.mjs` and `scripts/test_wiki_links.mjs` / `scripts/test_math_katex.mjs` / `scripts/test_mermaid_diagrams.mjs` pass
-- [ ] Gate check passes: `npm run check; npm run test:unit`
+- [x] All three converters collect matches in a single `doc.descendants` traversal
+- [x] Replacements are applied in reverse position order on a single `Transaction`
+- [x] Unit tests in `scripts/test_performance_refactoring.mjs` and `scripts/test_wiki_links.mjs` / `scripts/test_math_katex.mjs` / `scripts/test_mermaid_diagrams.mjs` pass
+- [x] Gate check passes: `npm run check; npm run test:unit`
 
 **Tests**: unit
 **Gate**: quick

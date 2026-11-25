@@ -92,3 +92,53 @@ assert.ok(
   'Editor.svelte deve agendar recálculo de métricas com debounce de 200ms em docChanged e limpar no onDestroy'
 );
 console.log('✓ PERF-05 AC2: docChanged triggers 200ms debounced headings and stats update');
+
+// PERF-05 AC3: ProseMirror converters use single-pass reverse-order replacement
+const pmSetupTs = fs.readFileSync(path.join(root, 'src', 'lib', 'editor', 'proseMirrorSetup.ts'), 'utf8');
+const convertersSlice = pmSetupTs.slice(
+  pmSetupTs.indexOf('export function convertWikiLinksInDoc'),
+  pmSetupTs.indexOf('export const focusPluginKey')
+);
+assert.ok(
+  !convertersSlice.includes('while (hasReplacements)') &&
+    !convertersSlice.includes('while (replacedBlock)') &&
+    !convertersSlice.includes('while (replacedInline)') &&
+    !convertersSlice.includes('while (replaced)') &&
+    convertersSlice.includes('for (let i = replacements.length - 1; i >= 0; i--)'),
+  'Conversores ProseMirror devem coletar em 1 passada e aplicar em ordem reversa'
+);
+
+const { createServer } = await import('vite');
+const viteServer = await createServer({
+  root,
+  logLevel: 'silent',
+  server: { middlewareMode: true },
+  appType: 'custom'
+});
+try {
+  const pm = await viteServer.ssrLoadModule('/src/lib/editor/proseMirrorSetup.ts');
+  const rawDoc = pm.veuMarkdownParser.parse(
+    'Veja [[nota-a]] e [[nota-b|Alias B]] com $a+b$ e $c+d$.\n\n$$\nx^2 + y^2 = z^2\n$$\n\n```mermaid\ngraph TD\n  A --> B\n```'
+  );
+  let converted = pm.convertWikiLinksInDoc(rawDoc, pm.veuSchema);
+  converted = pm.convertMathInDoc(converted, pm.veuSchema);
+  converted = pm.convertMermaidInDoc(converted, pm.veuSchema);
+
+  let wikiCount = 0;
+  let mathInlineCount = 0;
+  let mathBlockCount = 0;
+  let mermaidCount = 0;
+  converted.descendants((node) => {
+    if (node.isText && node.marks.some((m) => m.type.name === 'wiki_link')) wikiCount++;
+    if (node.type.name === 'math_inline') mathInlineCount++;
+    if (node.type.name === 'math_block') mathBlockCount++;
+    if (node.type.name === 'mermaid_block') mermaidCount++;
+  });
+  assert.strictEqual(wikiCount, 2, 'Deve converter 2 wiki-links em passada única');
+  assert.strictEqual(mathInlineCount, 2, 'Deve converter 2 fórmulas math_inline em passada única');
+  assert.strictEqual(mathBlockCount, 1, 'Deve converter 1 bloco math_block em passada única');
+  assert.strictEqual(mermaidCount, 1, 'Deve converter 1 bloco mermaid_block em passada única');
+} finally {
+  await viteServer.close();
+}
+console.log('✓ PERF-05 AC3: ProseMirror converters use single-pass reverse-order replacement');
