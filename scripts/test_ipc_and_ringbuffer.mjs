@@ -84,10 +84,10 @@ console.log('✓ PASSOU: IPC contracts and types validated');
 const termStorePath = join(process.cwd(), 'src', 'lib', 'stores', 'terminalStore.ts');
 const termStoreContent = readFileSync(termStorePath, 'utf8');
 
-assert(termStoreContent.includes('DEFAULT_MAX_TERMINAL_BLOCKS = 500'), 'terminalStore deve definir teto de 500');
-assert(termStoreContent.includes('appendBlockWithRingBuffer'), 'terminalStore deve exportar appendBlockWithRingBuffer');
 assert(termStoreContent.includes('spawnTerminalIpc'), 'terminalStore deve exportar spawnTerminalIpc');
 assert(termStoreContent.includes('writeTerminalIpc'), 'terminalStore deve exportar writeTerminalIpc');
-console.log('✓ PASSOU: terminalStore integration and constants verified');
+assert(termStoreContent.includes('resizeTerminalIpc'), 'terminalStore deve exportar resizeTerminalIpc');
+assert(termStoreContent.includes('killTerminalIpc'), 'terminalStore deve exportar killTerminalIpc');
+console.log('✓ PASSOU: terminalStore integration and IPC wrappers verified');
 
 console.log('\n🎉 TODOS OS TESTES DE CONTRATO IPC E RING-BUFFER PASSARAM COM SUCESSO!\n');

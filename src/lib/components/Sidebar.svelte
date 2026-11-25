@@ -153,41 +153,6 @@
     expandedFolders[path] = !expandedFolders[path];
   }
 
-  const IMAGE_EXTENSIONS = new Set([
-    'png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'bmp', 'ico'
-  ]);
-
-  const BINARY_EXTENSIONS = new Set([
-    'tiff', 'psd',
-    'zip', 'rar', '7z', 'tar', 'gz', 'bz2',
-    'exe', 'dll', 'so', 'dylib', 'bin', 'iso', 'apk', 'msi',
-    'pdf', 'docx', 'xlsx', 'pptx',
-    'mp3', 'wav', 'ogg', 'flac', 'aac',
-    'mp4', 'mkv', 'avi', 'mov', 'webm', 'flv',
-    'woff', 'woff2', 'ttf', 'otf', 'eot'
-  ]);
-
-  function getFileIcon(ext?: string) {
-    if (!ext) return FileQuestion;
-    const lower = ext.toLowerCase();
-    if (lower === 'md' || lower === 'markdown') return VeuMdIcon;
-    if (lower === 'html' || lower === 'htm') return FileCode;
-    if (lower === 'json' || lower === 'jsonc') return FileJson;
-    if (['css', 'scss', 'sass', 'less'].includes(lower)) return FileCode;
-    if (['js', 'jsx', 'ts', 'tsx', 'mjs', 'cjs', 'mts', 'cts'].includes(lower)) return FileCode2;
-    if (IMAGE_EXTENSIONS.has(lower)) return Image;
-    if (lower === 'txt' || lower === 'log') return FileText;
-    if (BINARY_EXTENSIONS.has(lower)) return File;
-    return FileQuestion;
-  }
-
-  function isViewable(ext?: string): boolean {
-    if (!ext) return true;
-    const lower = ext.toLowerCase();
-    if (IMAGE_EXTENSIONS.has(lower)) return true;
-    return !BINARY_EXTENSIONS.has(lower);
-  }
-
   function filterTree(nodes: FileNode[], query: string): FileNode[] {
     if (!query) return nodes;
     const q = query.toLowerCase();

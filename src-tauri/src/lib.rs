@@ -2,11 +2,9 @@ pub mod commands;
 pub mod state;
 pub mod utils;
 
-use commands::ai_cmd::*;
 use commands::fs_cmd::*;
 use commands::guardrails_cmd::*;
 use commands::pty_cmd::*;
-use commands::theme_cmd::*;
 use commands::watcher_cmd::*;
 use state::AppState;
 
@@ -35,14 +33,8 @@ pub fn run() {
             write_terminal,
             resize_terminal,
             kill_terminal,
-            open_external_terminal,
             watch_file,
             unwatch_file,
-            save_custom_theme,
-            load_custom_themes,
-            run_ai_prompt,
-            cancel_ai_prompt,
-            check_ai_tools,
             start_guardrails_verification,
             cancel_guardrails_verification
         ])
