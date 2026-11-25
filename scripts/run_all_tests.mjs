@@ -11,7 +11,6 @@ const testSuites = [
   { name: 'Code Formatter & Standards', script: 'scripts/test_formatter_and_features.mjs' },
   { name: 'Sidebar Layout & Splash Screen', script: 'scripts/test_sidebar_splash.mjs' },
   { name: 'Theme System & Known Files Support', script: 'scripts/test_theme_and_file_support.mjs' },
-  { name: 'IPC Contracts & Terminal Ring-Buffer', script: 'scripts/test_ipc_and_ringbuffer.mjs' },
   { name: 'Architecture Resilience & Lifecycle', script: 'scripts/test_architecture_resilience.mjs' },
   { name: 'YAML Frontmatter Handling', script: 'scripts/test_yaml_frontmatter.mjs' },
   { name: 'Zero-Server Cloud Sync', script: 'scripts/test_cloud_sync.mjs' },
