@@ -76,7 +76,24 @@
     const { state } = editorView;
     const { from, to, empty } = state.selection;
     linkTextInput = empty ? '' : state.doc.textBetween(from, to, ' ');
-    linkUrlInput = '';
+    const linkType = veuSchema.marks.link;
+    let existingHref = '';
+    if (empty) {
+      const mark = (state.storedMarks || state.selection.$from.marks()).find(
+        (m) => m.type === linkType
+      );
+      existingHref = mark?.attrs?.href ?? '';
+    } else {
+      state.doc.nodesBetween(from, to, (node) => {
+        if (existingHref) return false;
+        const mark = node.marks.find((m) => m.type === linkType);
+        if (mark?.attrs?.href) {
+          existingHref = mark.attrs.href;
+          return false;
+        }
+      });
+    }
+    linkUrlInput = existingHref;
     linkPopoverOpen = !linkPopoverOpen;
   }
 

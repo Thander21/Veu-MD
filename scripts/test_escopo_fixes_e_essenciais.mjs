@@ -119,9 +119,9 @@ assert.equal(appSrc.includes('handleTerminalDecisionSubmit'), false, 'App.svelte
 assert.equal(terminalPanelSrc.includes('onSubmitDecision'), false, 'TerminalPanel.svelte não deve conter onSubmitDecision');
 console.log('✓ PASSOU: FIX-07 onSubmitDecision e handleTerminalDecisionSubmit ausentes');
 
-// C15: FEAT-01 - popover de inserir link na TopBar
+// C15: FEAT-01 - popover de inserir/editar link na TopBar
 const topBarSrc = readRepoFile('src/lib/components/TopBar.svelte');
-assert.match(topBarSrc, /function\s+openLinkPopover\(\)[\s\S]*?function\s+applyLinkFromPopover\(\)[\s\S]*?veuSchema\.marks\.link\.create\(\{\s*href\s*\}\)/, 'TopBar deve implementar openLinkPopover e applyLinkFromPopover');
+assert.match(topBarSrc, /function\s+openLinkPopover\(\)[\s\S]*?existingHref[\s\S]*?function\s+applyLinkFromPopover\(\)[\s\S]*?veuSchema\.marks\.link\.create\(\{\s*href\s*\}\)/, 'TopBar deve implementar openLinkPopover (com pré-carregamento de href existente) e applyLinkFromPopover');
 assert.match(topBarSrc, /title="Inserir Link \(URL\)"/, 'TopBar deve renderizar botão Inserir Link (URL)');
 console.log('✓ PASSOU: FEAT-01 popover de inserir link na TopBar');
 
