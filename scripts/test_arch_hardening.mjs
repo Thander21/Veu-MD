@@ -12,7 +12,6 @@ const libRs = fs.readFileSync(path.join(root, 'src-tauri', 'src', 'lib.rs'), 'ut
 const ipcTs = fs.readFileSync(path.join(root, 'src', 'types', 'ipc.ts'), 'utf8');
 const libTypesTs = fs.readFileSync(path.join(root, 'src', 'lib', 'types.ts'), 'utf8');
 const fsServiceTs = fs.readFileSync(path.join(root, 'src', 'lib', 'services', 'fsService.ts'), 'utf8');
-const guardrailsServiceTs = fs.readFileSync(path.join(root, 'src', 'lib', 'services', 'guardrailsService.ts'), 'utf8');
 
 const handlerMatch = libRs.match(/tauri::generate_handler!\[([\s\S]*?)\]/);
 assert.ok(handlerMatch, 'lib.rs deve conter tauri::generate_handler!');
@@ -33,7 +32,6 @@ assert.ok(
   'src/lib/types.ts deve re-exportar FileNode sem duplicação'
 );
 assert.ok(!fsServiceTs.includes("from '@tauri-apps/api/core'") && fsServiceTs.includes('ipcInvoke('), 'fsService.ts deve usar ipcInvoke');
-assert.ok(!guardrailsServiceTs.includes("from '@tauri-apps/api/core'") && guardrailsServiceTs.includes('ipcInvoke('), 'guardrailsService.ts deve usar ipcInvoke');
 console.log(`✓ ARCH-01: ${registeredCommands.length} comandos IPC unificados + ipcInvoke + FileNode único`);
 
 // 2. ARCH-03 & ARCH-04: App.svelte conectado a projectStore, tabStore, modalStore e bind:this + testes de runtime dos stores

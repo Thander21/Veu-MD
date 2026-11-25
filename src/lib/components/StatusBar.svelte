@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { TerminalSquare, FileText, Sparkles, Cloud, CloudOff, CloudUpload, ShieldCheck, ShieldAlert, Loader2 } from 'lucide-svelte';
-  import type { SyncStatus } from '../services/cloudSyncService';
+  import { TerminalSquare, FileText, Sparkles } from 'lucide-svelte';
   import { APP_VERSION } from '../../version';
 
   export let stats: { words: number; chars: number; tokens?: number; readTime: string } = {
@@ -12,13 +11,8 @@
   export let terminalOpen: boolean = false;
   export let notification: string = '';
   export let onToggleTerminal: () => void;
-  export let syncStatus: SyncStatus = 'disabled';
-  export let pendingSyncCount: number = 0;
-  export let onOpenCloudSync: () => void = () => {};
   export let diffFileCount: number = 0;
   export let onOpenAuditDiff: (() => void) | undefined = undefined;
-  export let guardrailStatus: 'idle' | 'running' | 'passed' | 'failed' = 'idle';
-  export let onOpenGuardrails: (() => void) | undefined = undefined;
   export let terminalSessionStatus: {
     hasActiveSession: boolean;
     sessionTitle: string;
@@ -59,56 +53,7 @@
   </div>
 
   <div class="right-group">
-    <button
-      type="button"
-      class="sync-btn"
-      class:active={syncStatus !== 'disabled'}
-      title="Sincronização em Nuvem (WebDAV)"
-      on:click={onOpenCloudSync}
-    >
-      {#if syncStatus === 'syncing'}
-        <CloudUpload size={13} color="#cba6f7" />
-        <span>Sync ({pendingSyncCount})</span>
-      {:else if syncStatus === 'offline'}
-        <CloudOff size={13} color="#fab387" />
-        <span>Offline {#if pendingSyncCount > 0}({pendingSyncCount}){/if}</span>
-      {:else if syncStatus === 'idle'}
-        <Cloud size={13} color="#a6e3a1" />
-        <span>Nuvem</span>
-      {:else if syncStatus === 'error'}
-        <CloudOff size={13} color="#f38ba8" />
-        <span>Erro Sync</span>
-      {:else}
-        <CloudOff size={13} style="opacity: 0.5;" />
-        <span>Nuvem</span>
-      {/if}
-    </button>
     <span class="stat-item">UTF-8</span>
-    {#if onOpenGuardrails}
-      <button
-        type="button"
-        class="guardrail-status-chip"
-        class:running={guardrailStatus === 'running'}
-        class:passed={guardrailStatus === 'passed'}
-        class:failed={guardrailStatus === 'failed'}
-        title="Guardrails SPEC-REF & Runner de Testes"
-        on:click={onOpenGuardrails}
-      >
-        {#if guardrailStatus === 'running'}
-          <Loader2 size={11} class="spin" />
-          <span>Verificando</span>
-        {:else if guardrailStatus === 'failed'}
-          <ShieldAlert size={11} />
-          <span>Falha</span>
-        {:else if guardrailStatus === 'passed'}
-          <ShieldCheck size={11} />
-          <span>OK</span>
-        {:else}
-          <ShieldCheck size={11} style="opacity: 0.7;" />
-          <span>Guardrails</span>
-        {/if}
-      </button>
-    {/if}
     {#if diffFileCount > 0 && onOpenAuditDiff}
       <button
         type="button"
@@ -304,8 +249,7 @@
     letter-spacing: 0.4px;
   }
 
-  .term-btn,
-  .sync-btn {
+  .term-btn {
     display: flex;
     align-items: center;
     gap: 5px;
@@ -319,46 +263,13 @@
     transition: all 0.15s ease;
   }
 
-  .term-btn:hover,
-  .sync-btn:hover {
+  .term-btn:hover {
     background-color: var(--veu-active-item-bg);
     color: var(--veu-text-color);
   }
 
-  .term-btn.active,
-  .sync-btn.active {
+  .term-btn.active {
     color: var(--veu-h1-color);
-  }
-
-  .guardrail-status-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 1px 7px;
-    border-radius: 4px;
-    border: 1px solid rgba(166, 173, 200, 0.25);
-    background: transparent;
-    color: var(--veu-text-color);
-    font-size: 10.5px;
-    cursor: pointer;
-  }
-
-  .guardrail-status-chip.running {
-    border-color: rgba(203, 166, 247, 0.4);
-    color: #cba6f7;
-    background: rgba(203, 166, 247, 0.12);
-  }
-
-  .guardrail-status-chip.passed {
-    border-color: rgba(166, 227, 161, 0.4);
-    color: #a6e3a1;
-    background: rgba(166, 227, 161, 0.14);
-  }
-
-  .guardrail-status-chip.failed {
-    border-color: rgba(243, 139, 168, 0.45);
-    color: #f38ba8;
-    background: rgba(243, 139, 168, 0.18);
   }
 </style>
 

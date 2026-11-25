@@ -29,10 +29,7 @@ function loadTsModule(relPath, deps = {}) {
 }
 
 export async function run() {
-  const adrUtils = loadTsModule('src/lib/utils/adrAndChecklist.ts');
-  const termCtx = loadTsModule('src/lib/utils/terminalContext.ts', {
-    './adrAndChecklist': adrUtils,
-  });
+  const termCtx = loadTsModule('src/lib/utils/terminalContext.ts');
 
   // C1: Contextual footer rules
   const idleState = termCtx.resolveFooterActionsState({
@@ -97,15 +94,15 @@ export async function run() {
   assert.ok(modalSrc.includes("e.key === 'Escape'"), 'Modal deve fechar com Escape');
   console.log('✓ AiLaunchModal renders both modes, caution warning, and Escape handler');
 
-  // TERM-03: Command Deck cleanup & footer cleanup (no Aprovar, no Injetar Regras/Spec/Executar)
+  // TERM-03: Command Deck cleanup & footer cleanup (no Aprovar, no Injetar Regras/Spec/Executar, no Orquestrador Veu)
   const termSrcForCleanup = fs.readFileSync(path.join(rootDir, 'src/lib/components/TerminalPanel.svelte'), 'utf8');
-  assert.ok(termSrcForCleanup.includes('Orquestrador Veu'), 'Command Deck deve ter botão único Orquestrador Veu');
+  assert.ok(!termSrcForCleanup.includes('Orquestrador Veu'), 'Command Deck não deve ter Orquestrador Veu');
   assert.ok(!termSrcForCleanup.includes('Injetar Regras'), 'Command Deck não deve ter Injetar Regras');
   assert.ok(!termSrcForCleanup.includes('Injetar Spec'), 'Command Deck não deve ter Injetar Spec');
   assert.ok(!termSrcForCleanup.includes('Executar ['), 'Command Deck não deve ter Executar [task]');
   assert.ok(termSrcForCleanup.includes('footerState.showApprove') && termSrcForCleanup.includes('Aprovar (y)'), 'Rodapé deve exibir Aprovar (y) apenas quando footerState.showApprove estiver ativo');
   assert.ok(termSrcForCleanup.includes('Abortar') && termSrcForCleanup.includes('Limpar'), 'Rodapé deve manter Abortar e Limpar');
-  console.log('✓ TerminalPanel Command Deck and footer cleaned up (Orquestrador Veu, Abortar, Limpar)');
+  console.log('✓ TerminalPanel Command Deck and footer cleaned up (Abortar, Limpar)');
 
   // C3: First-open terminal syncs theme, WebGL atlas, refresh, and blinking cursor focus
   const termPanelSrc = fs.readFileSync(path.join(rootDir, 'src/lib/components/TerminalPanel.svelte'), 'utf8');

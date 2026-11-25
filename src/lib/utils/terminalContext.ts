@@ -1,4 +1,10 @@
-import { stripAnsiSequences } from './adrAndChecklist';
+/**
+ * Remove sequências de escape ANSI para inspeção limpa de prompts no stdout do PTY.
+ */
+export function stripAnsiSequences(text: string): string {
+  // eslint-disable-next-line no-control-regex
+  return text.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*(\x07|\x1b\\)/g, '');
+}
 
 export type AiCliId = 'claude' | 'agy' | 'muse' | 'codex';
 

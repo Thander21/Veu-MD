@@ -13,34 +13,6 @@ export interface FileNode {
   children?: FileNode[] | null;
 }
 
-export interface SpecRefViolation {
-  file_path: string;
-  line_number: number;
-  symbol: string;
-}
-
-export type TestRunnerStatus =
-  | 'idle'
-  | 'running'
-  | 'passed'
-  | 'failed'
-  | 'timeout'
-  | 'not_detected'
-  | 'cancelled';
-
-export interface GuardrailVerificationResult {
-  project_id: string;
-  overall_status: 'running' | 'passed' | 'failed';
-  spec_ref_mode: 'enforced' | 'advisory';
-  spec_ref_violations: SpecRefViolation[];
-  spec_ref_note?: string | null;
-  test_status: TestRunnerStatus;
-  test_command?: string | null;
-  test_exit_code?: number | null;
-  test_output: string;
-  duration_ms: number;
-}
-
 export interface SearchMatch {
   file_path: string;
   relative_path: string;
@@ -147,21 +119,6 @@ export interface IpcCommandMap {
   };
   unwatch_file: {
     args?: Record<string, never>;
-    return: void;
-  };
-
-  // --- Guardrails & Test Runner Commands (guardrails_cmd.rs) ---
-  start_guardrails_verification: {
-    args: {
-      projectId: string;
-      folderPath: string;
-      hasLockedTask: boolean;
-      lockedTaskId?: string | null;
-    };
-    return: void;
-  };
-  cancel_guardrails_verification: {
-    args: { projectId: string };
     return: void;
   };
 }

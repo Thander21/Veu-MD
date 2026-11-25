@@ -20,18 +20,9 @@
   import QuickOpenModal from './lib/components/QuickOpenModal.svelte';
   import GlobalSearchModal from './lib/components/GlobalSearchModal.svelte';
   import TemplateModal from './lib/components/TemplateModal.svelte';
-  import CloudSyncModal from './lib/components/CloudSyncModal.svelte';
   import VeuModal, { type ModalType } from './lib/components/VeuModal.svelte';
-  import ActiveTaskBanner from './lib/components/ActiveTaskBanner.svelte';
   import AuditDiffModal from './lib/components/AuditDiffModal.svelte';
-  import GuardrailsModal from './lib/components/GuardrailsModal.svelte';
-  import { findConstitutionFile } from './lib/services/constitutionService';
-  import { taskLockStore, extractTasksFromMarkdown, type LockedTask } from './lib/stores/taskLockStore';
   import { diffAuditStore } from './lib/stores/diffAuditStore';
-  import { guardrailsStore, formatFailureForCli } from './lib/stores/guardrailsStore';
-  import {
-    markTaskCompletedInMarkdown
-  } from './lib/utils/adrAndChecklist';
   import { formatDocument } from './lib/utils/codeFormatter';
   import type { DocumentTemplate } from './lib/utils/templateRegistry';
   import { scanBacklinksForFile, type BacklinkItem } from './lib/utils/backlinkScanner';
@@ -41,7 +32,6 @@
   import { Slice } from 'prosemirror-model';
   import { initTheme, setTheme, getTheme, subscribeTheme } from './lib/theme/themeStore';
   import { fsService } from './lib/services/fsService';
-  import { cloudSyncService, type SyncStatus } from './lib/services/cloudSyncService';
   import {
     loadProjectsFromStorage,
     saveProjectsToStorage as storeSaveProjects,
@@ -113,7 +103,6 @@
   let quickOpenVisible = false;
   let globalSearchVisible = false;
   let templateModalOpen = false;
-  let cloudSyncModalOpen = false;
   let auditModalOpen = false;
 
   $: if (currentFolderPath) {
@@ -163,9 +152,6 @@
       : 'Modo de Foco desativado';
     setTimeout(() => (statusNotification = ''), 2000);
   }
-  let cloudSyncStatus: SyncStatus = 'disabled';
-  let pendingSyncCount: number = 0;
-  let unsubSync: (() => void) | null = null;
 
   let activeEditorView: EditorView | null = null;
   let secondaryEditorView: EditorView | null = null;
@@ -467,14 +453,6 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       terminalPanelRef.closeProjectTerminals(projectId);
     }
 
-    // Cancela verificações de guardrails em background do projeto fechado (RUNNER-05)
-    guardrailsStore.cancelProject(projectId);
-    const unlistenGr = guardrailsUnlisteners.get(projectId);
-    if (unlistenGr) {
-      unlistenGr();
-      guardrailsUnlisteners.delete(projectId);
-    }
-
     const closingActive = projectId === $activeProjectIdStore;
     $openProjectsStore = $openProjectsStore.filter((p) => p.id !== projectId);
     projectFileTrees.delete(projectId);
@@ -579,12 +557,6 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       }
     }, 150);
 
-    // Escuta alterações de status da sincronização em nuvem
-    unsubSync = cloudSyncService.subscribe((status, pending) => {
-      cloudSyncStatus = status;
-      pendingSyncCount = pending;
-    });
-
     // Escuta alterações de temas em tempo real e associa ao projeto ativo
     unsubscribeTheme = subscribeTheme((newTheme) => {
       if ($activeProjectIdStore) {
@@ -598,9 +570,6 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
 
     // Escuta notificações de alterações externas de arquivo (File Watcher nativo)
     unlistenWatcher = await listen('file-changed-externally', async (event: any) => {
-      if ($activeProjectIdStore && currentFolderPath) {
-        guardrailsStore.scheduleVerification($activeProjectIdStore, currentFolderPath);
-      }
       const changedPath = event.payload as string;
       const targetTab = tabs.find((t) => t.path === changedPath);
       if (!targetTab) return;
@@ -734,11 +703,8 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
   }
 
   onDestroy(() => {
-    if (unsubSync) unsubSync();
     if (unsubscribeTheme) unsubscribeTheme();
     if (unlistenWatcher) unlistenWatcher();
-    guardrailsUnlisteners.forEach((unlisten) => unlisten());
-    guardrailsUnlisteners.clear();
     fsService.unwatchFile().catch(() => {});
     autoSaveTimeouts.forEach((t) => clearTimeout(t));
     autoSaveTimeouts.clear();
@@ -936,118 +902,6 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     await openFile(filePath, fileName);
     statusNotification = `Arquivo aberto: ${fileName} (linha ${line})`;
     setTimeout(() => (statusNotification = ''), 3500);
-  }
-
-  // Resolução dinâmica de arquivo de constituição do projeto (AGENTS.md, etc.)
-  $: constitutionFilePath = findConstitutionFile(fileTree, currentFolderPath);
-
-  let guardrailsModalOpen = false;
-  const guardrailsUnlisteners = new Map<string, () => void>();
-
-  async function ensureGuardrailsListener(projectId: string) {
-    if (!projectId || guardrailsUnlisteners.has(projectId)) return;
-    try {
-      const unlisten = await listen(`guardrails-result-${projectId}`, (event: any) => {
-        if (event?.payload) {
-          guardrailsStore.applyResult(event.payload);
-        }
-      });
-      guardrailsUnlisteners.set(projectId, unlisten);
-    } catch {
-      // Ambiente sem Tauri runtime (ex: preview browser)
-    }
-  }
-
-  $: if ($activeProjectIdStore) {
-    void ensureGuardrailsListener($activeProjectIdStore);
-  }
-
-  $: activeGuardrailState = $activeProjectIdStore ? $guardrailsStore[$activeProjectIdStore] ?? null : null;
-  $: activeGuardrailStatus = activeGuardrailState?.overallStatus ?? 'idle';
-
-  function handleVerifyGuardrailsNow() {
-    if (!$activeProjectIdStore || !currentFolderPath) return;
-    void ensureGuardrailsListener($activeProjectIdStore);
-    void guardrailsStore.runNow($activeProjectIdStore, currentFolderPath);
-  }
-
-  function handleInjectFailureToCli() {
-    if (!activeGuardrailState) return;
-    if (
-      !terminalPanelRef ||
-      typeof terminalPanelRef.injectToActiveTerminal !== 'function' ||
-      !terminalSessionStatus.hasActiveSession
-    ) {
-      statusNotification = 'Nenhuma sessão de terminal ativa para injetar a falha. Abra o terminal primeiro.';
-      setTimeout(() => (statusNotification = ''), 4000);
-      return;
-    }
-
-    const prompt = formatFailureForCli(activeGuardrailState, $taskLockStore?.id);
-    terminalOpen = true;
-    guardrailsModalOpen = false;
-    setTimeout(() => {
-      terminalPanelRef?.injectToActiveTerminal(prompt);
-    }, 120);
-  }
-
-  async function handleCompleteLockedTask(task: LockedTask) {
-    if (!task.sourceFilePath) {
-      statusNotification = `Tarefa ${task.id} concluída.`;
-      setTimeout(() => (statusNotification = ''), 3500);
-      return;
-    }
-
-    const tasksPath = task.sourceFilePath;
-    const openTab = tabs.find((t) => t.path === tasksPath);
-    if (openTab && openTab.isDirty) {
-      statusNotification =
-        'tasks.md possui edições não salvas; salve o arquivo antes de sincronizar [x].';
-      setTimeout(() => (statusNotification = ''), 5000);
-      return;
-    }
-
-    try {
-      const currentRaw = await fsService.readTextFile(tasksPath);
-      const { updated, changed } = markTaskCompletedInMarkdown(
-        currentRaw,
-        task.id,
-        task.title
-      );
-
-      if (changed) {
-        await fsService.writeTextFile(tasksPath, updated);
-        if (openTab && !openTab.isDirty) {
-          const parsed = extractFrontmatter(updated);
-          openTab.frontmatter = parsed.frontmatter;
-          openTab.content = parsed.body;
-          tabs = [...tabs];
-        }
-      }
-
-      const pendingTasks = extractTasksFromMarkdown(changed ? updated : currentRaw, tasksPath);
-      if (pendingTasks.length > 0) {
-        const nextTask = pendingTasks[0];
-        taskLockStore.lockTask(nextTask);
-        statusNotification = `${task.id} concluída [x]. Próxima tarefa preparada: ${nextTask.id} — ${nextTask.title}`;
-      } else {
-        statusNotification = `${task.id} concluída [x] em tasks.md. Nenhuma tarefa pendente restante.`;
-      }
-      setTimeout(() => (statusNotification = ''), 5500);
-    } catch (err) {
-      console.error('Erro ao sincronizar checklist em tasks.md:', err);
-      statusNotification = 'Erro ao atualizar checklist em tasks.md.';
-      setTimeout(() => (statusNotification = ''), 4000);
-    }
-  }
-
-  function handleSendTaskToTerminal(prompt: string) {
-    terminalOpen = true;
-    setTimeout(() => {
-      if (terminalPanelRef && typeof terminalPanelRef.injectToActiveTerminal === 'function') {
-        terminalPanelRef.injectToActiveTerminal(prompt);
-      }
-    }, 120);
   }
 
   async function createNewFile() {
@@ -1389,14 +1243,6 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         tabs = [...tabs];
       }
 
-      // Sincronização em segundo plano não-bloqueante (Zero-Server Cloud Sync)
-      if (targetTab.isMarkdown) {
-        let relPath = targetTab.title;
-        if (currentFolderPath && targetTab.path.startsWith(currentFolderPath)) {
-          relPath = targetTab.path.slice(currentFolderPath.length).replace(/^[\\/]+/, '');
-        }
-        cloudSyncService.enqueueUpload(targetTab.path, relPath, contentToSave);
-      }
       if (currentFolderPath) {
         diffAuditStore.refresh(currentFolderPath);
       }
@@ -1819,14 +1665,6 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         onClose={() => (findReplaceOpen = false)}
       />
 
-      <!-- Active Task Banner: Vigilância e Foco SDD -->
-      <ActiveTaskBanner
-        onSendTaskToTerminal={handleSendTaskToTerminal}
-        onCompleteTask={handleCompleteLockedTask}
-        guardrailStatus={activeGuardrailStatus}
-        onOpenGuardrails={() => (guardrailsModalOpen = true)}
-      />
-
       {#if tabs.length > 0}
         <TabBar
           {tabs}
@@ -2020,10 +1858,8 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
           projectId={$activeProjectIdStore || 'default'}
           visible={terminalOpen}
           {currentFolderPath}
-          projectFiles={fileTree}
           hasActiveFile={!!activeTab}
           activeDocumentPath={activeTab?.path || ''}
-          constitutionFilePath={constitutionFilePath || ''}
           bind:orientation={terminalOrientation}
           bind:isMaximized={terminalMaximized}
           onInsertText={handleInsertTerminalText}
@@ -2047,19 +1883,8 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     {terminalSessionStatus}
     diffFileCount={$diffAuditStore.files.length}
     onOpenAuditDiff={() => (auditModalOpen = true)}
-    guardrailStatus={activeGuardrailStatus}
-    onOpenGuardrails={() => (guardrailsModalOpen = true)}
     notification={statusNotification}
     onToggleTerminal={() => (terminalOpen = !terminalOpen)}
-    syncStatus={cloudSyncStatus}
-    {pendingSyncCount}
-    onOpenCloudSync={() => (cloudSyncModalOpen = true)}
-  />
-
-  <!-- Modal de Configuração de Sincronização em Nuvem (WebDAV) -->
-  <CloudSyncModal
-    bind:visible={cloudSyncModalOpen}
-    onClose={() => (cloudSyncModalOpen = false)}
   />
 
   <!-- Modal Flutuante de Busca Rápida (Ctrl+P) -->
@@ -2092,21 +1917,11 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     bind:visible={auditModalOpen}
     {currentFolderPath}
     onClose={() => (auditModalOpen = false)}
-    onApproveAndCompleteTask={handleCompleteLockedTask}
     onRollbackSuccess={async () => {
       await refreshFileTree();
       statusNotification = 'Arquivo revertido com sucesso (Rollback).';
       setTimeout(() => (statusNotification = ''), 3000);
     }}
-  />
-
-  <!-- Modal de Guardrails Determinísticos & Runner de Testes (BL-004) -->
-  <GuardrailsModal
-    visible={guardrailsModalOpen}
-    state={activeGuardrailState}
-    onClose={() => (guardrailsModalOpen = false)}
-    onVerifyNow={handleVerifyGuardrailsNow}
-    onInjectFailureToCli={handleInjectFailureToCli}
   />
 
   <!-- Modal Nativo e Personalizado do Veu MD (Prompt, Confirm e Alert) -->

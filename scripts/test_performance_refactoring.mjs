@@ -150,16 +150,9 @@ assert.ok(
 );
 console.log('✓ PERF-06 AC4: CodeViewer lazy-loads CodeMirror modules via dynamic import');
 
-// PERF-04 AC1, AC2, AC3: Scoped onDestroy cleanup in TerminalPanel, Sidebar, CodeViewer
+// PERF-04 AC1, AC2, AC3: Scoped onDestroy cleanup in TerminalPanel, CodeViewer
 const termDestroySlice = sliceBlock(termPanelSvelte, 'onDestroy(() => {', '</script>');
-const sidebarDestroySlice = sliceBlock(sidebarSvelte, 'onDestroy(() => {', '$: documentTasks');
 const codeViewerDestroySlice = sliceBlock(codeViewerSvelte, 'onDestroy(() => {', '$: lineCount');
-
-assert.ok(
-  termDestroySlice.includes('unsubscribeTaskLock()') && sidebarDestroySlice.includes('unsubscribeTaskLock()'),
-  'TerminalPanel.svelte e Sidebar.svelte devem invocar unsubscribeTaskLock() dentro de onDestroy'
-);
-console.log('✓ PERF-04 AC1: taskLockStore subscriptions cleaned up on destroy');
 
 assert.ok(
   termDestroySlice.includes('clearTimeout(copyTimeout)') &&
@@ -176,13 +169,6 @@ assert.ok(
   'CodeViewer.svelte deve limpar copyTimeout dentro de onDestroy'
 );
 console.log('✓ PERF-04 AC3: CodeViewer clears copyTimeout in onDestroy');
-
-// PERF-08 AC4: Sidebar outline-only task scan
-assert.ok(
-  sidebarSvelte.includes("activeTab === 'outline' ? extractTasksFromMarkdown(activeDocumentContent, activeDocumentPath) : []"),
-  'Sidebar.svelte deve guardar extractTasksFromMarkdown com activeTab === outline'
-);
-console.log('✓ PERF-08 AC4: Sidebar guards extractTasksFromMarkdown with activeTab === outline');
 
 // PERF-05 AC3: Runtime verification of ProseMirror O(N) converters & extractFrontmatter CRLF
 const convertersSlice = sliceBlock(pmSetupTs, 'export function convertWikiLinksInDoc', 'export const focusPluginKey');

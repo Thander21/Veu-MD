@@ -21,23 +21,20 @@
     FolderX,
     X,
     Sparkles,
-    Link2,
-    Lock,
-    Unlock
+    Link2
   } from 'lucide-svelte';
   import FileTreeNode from './FileTreeNode.svelte';
   import FileContextMenu from './FileContextMenu.svelte';
   import VeuMdIcon from './VeuMdIcon.svelte';
   import type { FileNode, HeadingItem } from '../types';
   import type { BacklinkItem } from '../utils/backlinkScanner';
-  import { extractTasksFromMarkdown, taskLockStore, type LockedTask } from '../stores/taskLockStore';
 
   export let fileTree: FileNode[] = [];
   export let currentFolderPath: string = '';
   export let headings: HeadingItem[] = [];
   export let backlinks: BacklinkItem[] = [];
-  export let activeDocumentContent: string = '';
-  export let activeDocumentPath: string = '';
+  export const activeDocumentContent: string = '';
+  export const activeDocumentPath: string = '';
   export let onOpenFile: (path: string, name: string) => void;
   export let onOpenFolder: () => void = () => {};
   export let onCloseFolder: () => void = () => {};
@@ -62,14 +59,6 @@
   let isRefreshing: boolean = false;
   let contextMenu: { x: number; y: number; node: FileNode } | null = null;
   let isRootDragOver = false;
-  let activeLockedTask: LockedTask | null = null;
-  const unsubscribeTaskLock = taskLockStore.subscribe((val) => {
-    activeLockedTask = val;
-  });
-  onDestroy(() => {
-    unsubscribeTaskLock();
-  });
-  $: documentTasks = activeTab === 'outline' ? extractTasksFromMarkdown(activeDocumentContent, activeDocumentPath) : [];
 
   function handleRootDragOver(e: DragEvent) {
     if (!currentFolderPath) return;
@@ -371,46 +360,6 @@
             <span class="h-text">{h.text || 'Sem título'}</span>
           </div>
         {/each}
-      {/if}
-
-      <!-- Seção de Tarefas SDD para Active Task Lock (BL-002) -->
-      {#if documentTasks.length > 0}
-        <div class="outline-header backlinks-section-title">
-          <Lock size={12} />
-          <span>Tarefas SDD ({documentTasks.length})</span>
-        </div>
-        <div class="tasks-lock-list">
-          {#each documentTasks as task}
-            {@const isLockedHere = activeLockedTask?.id === task.id && activeLockedTask?.title === task.title}
-            <div class="task-lock-item" class:is-locked={isLockedHere}>
-              <div class="task-lock-info">
-                <span class="task-lock-id">{task.id}</span>
-                <span class="task-lock-title" title={task.title}>{task.title}</span>
-              </div>
-              <button
-                type="button"
-                class="task-lock-btn"
-                class:locked={isLockedHere}
-                title={isLockedHere ? 'Destravar foco da tarefa' : 'Travar foco nesta tarefa (Active Task Lock)'}
-                on:click={() => {
-                  if (isLockedHere) {
-                    taskLockStore.unlockTask();
-                  } else {
-                    taskLockStore.lockTask(task);
-                  }
-                }}
-              >
-                {#if isLockedHere}
-                  <Unlock size={11} />
-                  <span>Destravar</span>
-                {:else}
-                  <Lock size={11} />
-                  <span>Travar</span>
-                {/if}
-              </button>
-            </div>
-          {/each}
-        </div>
       {/if}
 
       <!-- Seção de Conexões Reversas / Backlinks (WIKI-04) -->
@@ -830,76 +779,6 @@
   .backlink-card:hover {
     background-color: var(--veu-active-item-bg);
     border-color: rgba(203, 166, 247, 0.2);
-  }
-
-  .tasks-lock-list {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    padding: 0 8px 10px 8px;
-  }
-
-  .task-lock-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-    padding: 6px 8px;
-    border-radius: 5px;
-    border: 1px solid var(--veu-border-color);
-    background-color: rgba(0, 0, 0, 0.12);
-  }
-
-  .task-lock-item.is-locked {
-    border-color: var(--veu-h1-color, #cba6f7);
-    background-color: rgba(203, 166, 247, 0.1);
-  }
-
-  .task-lock-info {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    flex: 1;
-  }
-
-  .task-lock-id {
-    font-size: 9.5px;
-    font-weight: 700;
-    padding: 1px 4px;
-    border-radius: 3px;
-    background-color: var(--veu-active-item-bg);
-    color: var(--veu-h1-color, #cba6f7);
-    flex-shrink: 0;
-  }
-
-  .task-lock-title {
-    font-size: 11px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .task-lock-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    height: 20px;
-    padding: 0 6px;
-    border-radius: 3px;
-    border: 1px solid var(--veu-h1-color, #cba6f7);
-    background: transparent;
-    color: var(--veu-h1-color, #cba6f7);
-    font-size: 10px;
-    font-weight: 600;
-    cursor: pointer;
-    flex-shrink: 0;
-  }
-
-  .task-lock-btn:hover,
-  .task-lock-btn.locked {
-    background-color: var(--veu-h1-color, #cba6f7);
-    color: #11111b;
   }
 
   .backlink-card-header {

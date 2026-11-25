@@ -3,7 +3,6 @@ pub mod state;
 pub mod utils;
 
 use commands::fs_cmd::*;
-use commands::guardrails_cmd::*;
 use commands::pty_cmd::*;
 use commands::watcher_cmd::*;
 use state::AppState;
@@ -34,9 +33,7 @@ pub fn run() {
             resize_terminal,
             kill_terminal,
             watch_file,
-            unwatch_file,
-            start_guardrails_verification,
-            cancel_guardrails_verification
+            unwatch_file
         ])
         .run(tauri::generate_context!())
         .expect("Erro ao iniciar aplicativo Veu MD");

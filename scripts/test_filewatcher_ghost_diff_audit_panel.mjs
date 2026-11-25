@@ -60,7 +60,6 @@ export async function run() {
   assert.ok(auditModalSource.includes('GhostDiffViewer'), 'AuditDiffModal deve embutir GhostDiffViewer');
   assert.ok(auditModalSource.includes('confirmRollback'), 'AuditDiffModal deve permitir rollback com confirmação inline');
   assert.ok(!auditModalSource.includes('window.confirm'), 'AuditDiffModal não deve usar window.confirm nativo');
-  assert.ok(auditModalSource.includes('isFileInScope'), 'AuditDiffModal deve validar conformidade com taskLockStore');
 
   // 6. Validar integração na TopBar, StatusBar e App.svelte
   const topBarPath = path.join(rootDir, 'src', 'lib', 'components', 'TopBar.svelte');

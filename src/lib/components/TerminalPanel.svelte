@@ -29,14 +29,13 @@
   import { listen, type UnlistenFn } from "@tauri-apps/api/event";
   import { subscribeTheme, getTheme } from "../theme/themeStore";
   import { getCamaleaoXtermTheme } from "../theme/terminalTheme";
-  import { taskLockStore, type LockedTask } from "../stores/taskLockStore";
-  import type { ThemeConfig, FileNode } from "../types";
-  import type { OrchestratorProviderId } from "../services/aiOrchestratorService";
+  import type { ThemeConfig } from "../types";
   import AiLaunchModal from "./AiLaunchModal.svelte";
   import {
     resolveFooterActionsState,
     detectPromptIdle,
     shouldKeepScrollAtBottom,
+    type AiCliId,
   } from "../utils/terminalContext";
   import {
     spawnTerminalIpc,
@@ -52,7 +51,7 @@
   let exitedBySession: Record<string, number | null> = {};
   let pendingInitialPromptBySession: Record<string, string> = {};
   let exitUnlistenBySession: Record<string, UnlistenFn> = {};
-  let pendingAiLaunchId: OrchestratorProviderId | null = null;
+  let pendingAiLaunchId: AiCliId | null = null;
 
   $: activeTail = activeTermId ? outputTailBySession[activeTermId] || "" : "";
   $: activeIsRunning = activeTermId ? Boolean(runningBySession[activeTermId]) : false;
@@ -102,10 +101,8 @@
   }
   export let visible: boolean = false;
   export let currentFolderPath: string = "";
-  export let projectFiles: FileNode[] = [];
   export let hasActiveFile: boolean = true;
   export let activeDocumentPath: string = "";
-  export const constitutionFilePath: string = "";
   export let orientation: "horizontal" | "vertical" = "horizontal";
   export let isMaximized: boolean = false;
   export let onClose: () => void;
@@ -314,17 +311,6 @@
     }
     rel = rel.replace(/\\/g, "/");
     injectToActiveTerminal(`@${rel} `);
-  }
-
-  let activeLockedTask: LockedTask | null = null;
-  const unsubscribeTaskLock = taskLockStore.subscribe((task) => {
-    activeLockedTask = task;
-  });
-
-  function handleInjectLockedTask() {
-    if (!activeLockedTask) return;
-    const prompt = taskLockStore.buildScopedPrompt(activeLockedTask);
-    injectToActiveTerminal(prompt);
   }
 
   function syncTerminalVisuals(tab: TermTab, clearAtlas = true) {
@@ -1042,7 +1028,6 @@
 
   onDestroy(() => {
     if (unsubscribeTheme) unsubscribeTheme();
-    if (unsubscribeTaskLock) unsubscribeTaskLock();
     if (copyTimeout) clearTimeout(copyTimeout);
     if (insertTimeout) clearTimeout(insertTimeout);
     trackedTimers.forEach((id) => clearTimeout(id));
@@ -1244,17 +1229,6 @@
             <span>Codex</span>
           </button>
         </div>
-
-        <div class="deck-group right">
-          <button
-            class="deck-btn sdd-rules"
-            title="Diagnosticar projeto e gerar guia de orquestração SDD/IA/MCP (.veu/veu-orchestrator.md)"
-            on:click={() => (pendingAiLaunchId = 'universal')}
-          >
-            <Sparkles size={11} />
-            <span>Orquestrador Veu</span>
-          </button>
-        </div>
       </div>
 
       <!-- Área de Visualização do xterm.js (Persistente em todos os projetos) -->
@@ -1319,8 +1293,6 @@
 
 <AiLaunchModal
   providerId={pendingAiLaunchId}
-  {currentFolderPath}
-  {projectFiles}
   onSelectMode={handleConfirmAiLaunch}
   onClose={() => (pendingAiLaunchId = null)}
 />
@@ -1394,16 +1366,6 @@
   .dot.agy { background-color: #a855f7; }
   .dot.muse { background-color: #3b82f6; }
   .dot.codex { background-color: #10b981; }
-
-  .deck-btn.sdd-rules {
-    border-color: #38bdf8;
-    color: #7dd3fc;
-  }
-
-  .deck-btn.sdd-rules:hover {
-    background-color: #0369a1;
-    color: #ffffff;
-  }
 
   .deck-btn.quick-abort {
     border-color: #ef4444;

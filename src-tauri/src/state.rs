@@ -31,5 +31,4 @@ pub struct AppState {
     pub terminals: Arc<Mutex<HashMap<String, TerminalSession>>>,
     pub file_watcher: Arc<Mutex<WatcherState>>,
     pub ai_processes: Arc<Mutex<HashMap<String, u32>>>,
-    pub guardrail_processes: Arc<Mutex<HashMap<String, u32>>>,
 }

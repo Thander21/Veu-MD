@@ -5,25 +5,15 @@
     FileText,
     RotateCcw,
     RefreshCw,
-    ShieldCheck,
-    AlertTriangle,
-    CheckCircle2,
-    SlidersHorizontal
+    CheckCircle2
   } from 'lucide-svelte';
   import GhostDiffViewer from './GhostDiffViewer.svelte';
   import { diffAuditStore, selectedDiffItem, type FileDiffItem } from '../stores/diffAuditStore';
-  import { taskLockStore, type LockedTask } from '../stores/taskLockStore';
 
   export let visible: boolean = false;
   export let currentFolderPath: string = '';
   export let onClose: () => void;
   export let onRollbackSuccess: ((filePath: string) => void) | undefined = undefined;
-  export let onApproveAndCompleteTask: ((task: LockedTask) => void) | undefined = undefined;
-
-  let activeLockedTask: LockedTask | null = null;
-  taskLockStore.subscribe((task) => {
-    activeLockedTask = task;
-  });
 
   let pendingRollbackPath: string | null = null;
   let rollbackError: string = '';
@@ -67,15 +57,6 @@
     diffAuditStore.refresh(currentFolderPath);
   }
 
-  function isFileInScope(filePath: string): boolean {
-    if (!activeLockedTask || activeLockedTask.allowedScope.length === 0) return true;
-    return activeLockedTask.allowedScope.some((pattern) => {
-      const cleanPat = pattern.replace(/^[/\\]+/, '').toLowerCase();
-      const cleanFile = filePath.replace(/^[/\\]+/, '').toLowerCase();
-      return cleanFile.includes(cleanPat) || cleanPat.includes(cleanFile);
-    });
-  }
-
   function handleKeyDown(e: KeyboardEvent) {
     if (e.key === 'Escape') {
       onClose();
@@ -101,23 +82,6 @@
         </div>
 
         <div class="header-right">
-          {#if activeLockedTask && onApproveAndCompleteTask}
-            <button
-              type="button"
-              class="header-action-btn approve-task-btn"
-              title={`Aprovar & Concluir Tarefa ${activeLockedTask.id} (marca [x] em tasks.md)`}
-              on:click={() => {
-                if (!activeLockedTask || !onApproveAndCompleteTask) return;
-                const copy = { ...activeLockedTask };
-                taskLockStore.unlockTask();
-                onApproveAndCompleteTask(copy);
-                onClose();
-              }}
-            >
-              <CheckCircle2 size={13} color="#4ade80" />
-              <span>Aprovar &amp; Concluir Tarefa</span>
-            </button>
-          {/if}
           <button class="header-action-btn" title="Atualizar Diff do Workspace" on:click={handleRefresh}>
             <span class="refresh-icon-wrapper" class:spin={$diffAuditStore.isLoading}>
               <RefreshCw size={13} />
@@ -148,12 +112,10 @@
 
             <div class="files-list">
               {#each $diffAuditStore.files as file (file.path)}
-                {@const inScope = isFileInScope(file.path)}
                 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
                 <div
                   class="file-item"
                   class:selected={$diffAuditStore.selectedFilePath === file.path}
-                  class:out-of-scope={!inScope}
                   role="button"
                   tabindex="0"
                   on:click={() => handleSelectFile(file.path)}
@@ -171,20 +133,6 @@
                       {#if file.additions > 0}<span class="add">+{file.additions}</span>{/if}
                       {#if file.deletions > 0}<span class="del">-{file.deletions}</span>{/if}
                     </span>
-
-                    {#if activeLockedTask}
-                      {#if inScope}
-                        <span class="scope-tag in-scope" title="Arquivo autorizado pela tarefa ativa">
-                          <ShieldCheck size={10} />
-                          <span>Escopo</span>
-                        </span>
-                      {:else}
-                        <span class="scope-tag out-scope" title="ATENÇÃO: Arquivo alterado fora do escopo da tarefa ativa!">
-                          <AlertTriangle size={10} />
-                          <span>Desvio</span>
-                        </span>
-                      {/if}
-                    {/if}
 
                     <button
                       type="button"
