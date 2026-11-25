@@ -1,8 +1,8 @@
-use crate::state::FileNode;
+use crate::state::{AppState, FileNode};
 use crate::utils::base64::{decode_base64, encode_base64};
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct SearchMatch {
@@ -16,16 +16,20 @@ pub struct SearchMatch {
 }
 
 #[tauri::command]
-pub fn read_dir_tree(path: String) -> Result<Vec<FileNode>, String> {
-    let root = Path::new(&path);
-    if !root.exists() {
-        // Tolerância de até 100ms caso o disco esteja acordando de suspensão/spin-down
-        std::thread::sleep(std::time::Duration::from_millis(100));
+pub async fn read_dir_tree(path: String) -> Result<Vec<FileNode>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let root = Path::new(&path);
         if !root.exists() {
-            return Err(format!("Caminho não existe: {}", path));
+            // Tolerância de até 100ms caso o disco esteja acordando de suspensão/spin-down
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            if !root.exists() {
+                return Err(format!("Caminho não existe: {}", path));
+            }
         }
-    }
-    scan_directory_with_depth(root, 0, 25)
+        scan_directory_with_depth(root, 0, 25)
+    })
+    .await
+    .map_err(|e| format!("Erro de execução assíncrona: {}", e))?
 }
 
 fn scan_directory_with_depth(dir: &Path, depth: usize, max_depth: usize) -> Result<Vec<FileNode>, String> {
@@ -135,10 +139,19 @@ pub fn read_file_base64(path: String) -> Result<String, String> {
 }
 
 #[tauri::command]
-pub fn write_text_file(path: String, content: String) -> Result<(), String> {
+pub fn write_text_file(
+    state: tauri::State<'_, AppState>,
+    path: String,
+    content: String,
+) -> Result<(), String> {
     if let Some(parent) = Path::new(&path).parent() {
         if !parent.exists() {
             fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+    }
+    if let Ok(watcher_guard) = state.file_watcher.lock() {
+        if let Ok(mut self_write) = watcher_guard.last_self_write.lock() {
+            *self_write = Some((path.clone(), std::time::Instant::now()));
         }
     }
     fs::write(path, content).map_err(|e| format!("Erro ao salvar arquivo: {}", e))
@@ -372,7 +385,21 @@ pub fn reveal_in_explorer(path: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn search_in_files(
+pub async fn search_in_files(
+    folder_path: String,
+    query: String,
+    match_case: Option<bool>,
+    match_whole_word: Option<bool>,
+    max_results: Option<usize>,
+) -> Result<Vec<SearchMatch>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        search_in_files_sync(folder_path, query, match_case, match_whole_word, max_results)
+    })
+    .await
+    .map_err(|e| format!("Erro de execução assíncrona: {}", e))?
+}
+
+fn search_in_files_sync(
     folder_path: String,
     query: String,
     match_case: Option<bool>,
@@ -570,8 +597,14 @@ fn new_git_command(root: &Path) -> std::process::Command {
 }
 
 #[tauri::command]
-pub fn get_workspace_diff(folder_path: String) -> Result<Vec<FileDiffEntry>, String> {
-    let root = Path::new(&folder_path);
+pub async fn get_workspace_diff(folder_path: String) -> Result<Vec<FileDiffEntry>, String> {
+    tauri::async_runtime::spawn_blocking(move || get_workspace_diff_sync(&folder_path))
+        .await
+        .map_err(|e| format!("Erro de execução assíncrona: {}", e))?
+}
+
+fn get_workspace_diff_sync(folder_path: &str) -> Result<Vec<FileDiffEntry>, String> {
+    let root = Path::new(folder_path);
     if !root.exists() || !root.is_dir() {
         return Ok(Vec::new());
     }
@@ -666,6 +699,50 @@ pub fn get_workspace_diff(folder_path: String) -> Result<Vec<FileDiffEntry>, Str
     Ok(entries)
 }
 
+pub fn validate_path_in_workspace(root: &Path, relative_target: &str) -> Result<PathBuf, String> {
+    let trimmed = relative_target.trim();
+    if trimmed.is_empty() {
+        return Err("Caminho relativo não pode ser vazio".to_string());
+    }
+
+    let rel = Path::new(trimmed);
+    for comp in rel.components() {
+        match comp {
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
+                return Err(format!("Caminho fora do workspace não permitido: {}", relative_target));
+            }
+            _ => {}
+        }
+    }
+
+    let canonical_root = fs::canonicalize(root)
+        .map_err(|e| format!("Workspace inválido: {}", e))?;
+    let candidate = canonical_root.join(rel);
+
+    if candidate.exists() {
+        let canonical_target = fs::canonicalize(&candidate)
+            .map_err(|e| format!("Falha ao resolver caminho: {}", e))?;
+        if !canonical_target.starts_with(&canonical_root) {
+            return Err(format!("Path traversal bloqueado: {}", relative_target));
+        }
+        Ok(canonical_target)
+    } else {
+        let mut ancestor = candidate.parent();
+        while let Some(p) = ancestor {
+            if p.exists() {
+                let canonical_anc = fs::canonicalize(p)
+                    .map_err(|e| format!("Falha ao resolver ancestral: {}", e))?;
+                if !canonical_anc.starts_with(&canonical_root) {
+                    return Err(format!("Path traversal bloqueado: {}", relative_target));
+                }
+                return Ok(candidate);
+            }
+            ancestor = p.parent();
+        }
+        Err("Diretório ancestral inexistente".to_string())
+    }
+}
+
 #[tauri::command]
 pub fn rollback_file_changes(folder_path: String, file_path: String) -> Result<(), String> {
     let root = Path::new(&folder_path);
@@ -673,7 +750,7 @@ pub fn rollback_file_changes(folder_path: String, file_path: String) -> Result<(
         return Err(format!("Diretório inválido: {}", folder_path));
     }
 
-    let full_target = root.join(&file_path);
+    let full_target = validate_path_in_workspace(root, &file_path)?;
 
     let checkout = new_git_command(root)
         .args(["checkout", "HEAD", "--", &file_path])
@@ -736,8 +813,36 @@ mod tests {
     #[test]
     fn test_search_empty_query() {
         let temp = std::env::temp_dir();
-        let res = search_in_files(temp.to_string_lossy().to_string(), "   ".to_string(), None, None, None);
+        let res = tauri::async_runtime::block_on(search_in_files(
+            temp.to_string_lossy().to_string(),
+            "   ".to_string(),
+            None,
+            None,
+            None,
+        ));
         assert!(res.is_ok());
         assert!(res.unwrap().is_empty());
+    }
+
+    #[test]
+    fn test_rollback_rejects_path_traversal() {
+        let temp = std::env::temp_dir();
+        let res_parent = rollback_file_changes(
+            temp.to_string_lossy().to_string(),
+            "../outside.txt".to_string(),
+        );
+        assert!(res_parent.is_err());
+
+        let res_nested = rollback_file_changes(
+            temp.to_string_lossy().to_string(),
+            "sub/../../escape.txt".to_string(),
+        );
+        assert!(res_nested.is_err());
+
+        let res_abs = rollback_file_changes(
+            temp.to_string_lossy().to_string(),
+            "/etc/passwd".to_string(),
+        );
+        assert!(res_abs.is_err());
     }
 }
