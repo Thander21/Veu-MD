@@ -9,7 +9,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 ---
 
 **Design**: `.specs/features/architecture-structural-hardening/design.md`
-**Status**: Approved
+**Status**: Done
 **Approved**: 2026-11-25 - user: "sim aprvado"
 **Build**: `npm run check; "$USERPROFILE/.cargo/bin/cargo.exe" check --manifest-path src-tauri/Cargo.toml`
 **Run unit**: `npm run test:unit`
@@ -249,7 +249,7 @@ T9 → T10 → T11
 
 **Done when**:
 
-- [ ] `node scripts/test_arch_hardening.mjs` passes all assertions
+- [x] `node scripts/test_arch_hardening.mjs` passes all assertions
 
 **Tests**: unit
 **Gate**: quick
@@ -266,7 +266,7 @@ T9 → T10 → T11
 
 **Done when**:
 
-- [ ] `npm run test:unit` runs and passes `Architecture Structural Hardening`
+- [x] `npm run test:unit` runs and passes `Architecture Structural Hardening`
 
 **Tests**: unit
 **Gate**: build
