@@ -110,25 +110,25 @@ Every ambiguity is resolved or recorded here - nothing is left silently unclear.
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| CLN-01 | P1: Limpeza de Código Morto e Scripts Órfãos | Design | Pending |
-| CLN-02 | P1: Limpeza de Código Morto e Scripts Órfãos | Design | Pending |
-| CLN-03 | P1: Limpeza de Código Morto e Scripts Órfãos | Design | Pending |
-| CLN-04 | P1: Limpeza de Código Morto e Scripts Órfãos | Design | Pending |
-| CLN-05 | P1: Limpeza de Código Morto e Scripts Órfãos | Design | Pending |
-| CLN-06 | P1: Limpeza de Código Morto e Scripts Órfãos | Design | Pending |
-| FIX-01 | P1: Correções de Terminal, Editor e Acessibilidade | Design | Pending |
-| FIX-02 | P1: Correções de Terminal, Editor e Acessibilidade | Design | Pending |
-| FIX-03 | P1: Correções de Terminal, Editor e Acessibilidade | Design | Pending |
-| FIX-04 | P1: Correções de Terminal, Editor e Acessibilidade | Design | Pending |
-| FIX-05 | P1: Correções de Terminal, Editor e Acessibilidade | Design | Pending |
-| FIX-06 | P1: Correções de Terminal, Editor e Acessibilidade | Design | Pending |
-| FIX-07 | P1: Correções de Terminal, Editor e Acessibilidade | Design | Pending |
-| FEAT-01 | P1: Funcionalidades Essenciais Core | Design | Pending |
-| FEAT-02 | P1: Funcionalidades Essenciais Core | Design | Pending |
-| FEAT-03 | P1: Funcionalidades Essenciais Core | Design | Pending |
-| FEAT-04 | P1: Funcionalidades Essenciais Core | Design | Pending |
+| CLN-01 | P1: Limpeza de Código Morto e Scripts Órfãos | Execute | Verified |
+| CLN-02 | P1: Limpeza de Código Morto e Scripts Órfãos | Execute | Verified |
+| CLN-03 | P1: Limpeza de Código Morto e Scripts Órfãos | Execute | Verified |
+| CLN-04 | P1: Limpeza de Código Morto e Scripts Órfãos | Execute | Verified |
+| CLN-05 | P1: Limpeza de Código Morto e Scripts Órfãos | Execute | Verified |
+| CLN-06 | P1: Limpeza de Código Morto e Scripts Órfãos | Execute | Verified |
+| FIX-01 | P1: Correções de Terminal, Editor e Acessibilidade | Execute | Verified |
+| FIX-02 | P1: Correções de Terminal, Editor e Acessibilidade | Execute | Verified |
+| FIX-03 | P1: Correções de Terminal, Editor e Acessibilidade | Execute | Verified |
+| FIX-04 | P1: Correções de Terminal, Editor e Acessibilidade | Execute | Verified |
+| FIX-05 | P1: Correções de Terminal, Editor e Acessibilidade | Execute | Verified |
+| FIX-06 | P1: Correções de Terminal, Editor e Acessibilidade | Execute | Verified |
+| FIX-07 | P1: Correções de Terminal, Editor e Acessibilidade | Execute | Verified |
+| FEAT-01 | P1: Funcionalidades Essenciais Core | Execute | Verified |
+| FEAT-02 | P1: Funcionalidades Essenciais Core | Execute | Verified |
+| FEAT-03 | P1: Funcionalidades Essenciais Core | Execute | Verified |
+| FEAT-04 | P1: Funcionalidades Essenciais Core | Execute | Verified |
 
-**Coverage:** 17 total, 0 mapped to tasks, 17 unmapped ⚠️
+**Coverage:** 17 total, 17 mapped to tasks, 0 unmapped ✅
 
 ---
 

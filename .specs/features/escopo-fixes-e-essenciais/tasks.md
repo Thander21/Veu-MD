@@ -9,7 +9,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 ---
 
 **Design**: Skipped (16/17 requisitos já implementados; resta limpeza CLN-03 e suíte de provas)
-**Status**: Approved
+**Status**: Done
 **Approved**: 2026-11-25 - user: "sim aprovado"
 **Build**: `npm run build; npm run check; npm run check:rust`
 **Run unit**: `node scripts/test_escopo_fixes_e_essenciais.mjs`
@@ -111,10 +111,10 @@ T2 → T3
 
 **Done when**:
 
-- [ ] `scripts/test_escopo_fixes_e_essenciais.mjs` executes and prints all 19 `✓ PASSOU:` proof lines
-- [ ] Suite registered in `scripts/run_all_tests.mjs`
-- [ ] Gate check passes: `npm run build && npm run check && npm run check:rust && npm test && npm run test:rust`
-- [ ] Test count: 27 suites pass in `npm test` and 9 tests pass in `npm run test:rust`
+- [x] `scripts/test_escopo_fixes_e_essenciais.mjs` executes and prints all 19 `✓ PASSOU:` proof lines
+- [x] Suite registered in `scripts/run_all_tests.mjs`
+- [x] Gate check passes: `npm run build && npm run check && npm run check:rust && npm test && npm run test:rust`
+- [x] Test count: 27 suites pass in `npm test` and 14 tests pass in `npm run test:rust`
 
 **Tests**: unit
 **Gate**: full
