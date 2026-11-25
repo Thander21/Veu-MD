@@ -16,7 +16,7 @@ export async function run() {
   const fsCmdSource = fs.readFileSync(fsCmdPath, 'utf8');
 
   assert.ok(fsCmdSource.includes('pub struct FileDiffEntry'), 'fs_cmd.rs deve definir struct FileDiffEntry');
-  assert.ok(fsCmdSource.includes('pub fn get_workspace_diff'), 'fs_cmd.rs deve implementar get_workspace_diff');
+  assert.ok(fsCmdSource.includes('pub async fn get_workspace_diff') || fsCmdSource.includes('pub fn get_workspace_diff'), 'fs_cmd.rs deve implementar get_workspace_diff');
   assert.ok(fsCmdSource.includes('pub fn rollback_file_changes'), 'fs_cmd.rs deve implementar rollback_file_changes');
 
   const libRsPath = path.join(rootDir, 'src-tauri', 'src', 'lib.rs');

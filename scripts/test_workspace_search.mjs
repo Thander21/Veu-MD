@@ -11,7 +11,7 @@ const fsCmdPath = join(root, 'src-tauri', 'src', 'commands', 'fs_cmd.rs');
 const fsCmdContent = readFileSync(fsCmdPath, 'utf8');
 
 assert(
-  fsCmdContent.includes('pub fn search_in_files('),
+  fsCmdContent.includes('pub async fn search_in_files(') || fsCmdContent.includes('pub fn search_in_files('),
   'fs_cmd.rs deve implementar a função search_in_files'
 );
 assert(

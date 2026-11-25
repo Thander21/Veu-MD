@@ -229,10 +229,10 @@ T9 → T10 → T11
 
 **Done when**:
 
-- [ ] No parallel `let openProjects` / in-place `$:` sync loop in `App.svelte`
-- [ ] `focusedPane` (`'primary' | 'secondary'`) routes `TopBar` and `FindReplaceBar` to the focused `EditorView`
-- [ ] `document.querySelector('.editor-pane')` replaced by `bind:this`
-- [ ] `npm run check` and `npm run test:unit` pass
+- [x] No parallel `let openProjects` / in-place `$:` sync loop in `App.svelte`
+- [x] `focusedPane` (`'primary' | 'secondary'`) routes `TopBar` and `FindReplaceBar` to the focused `EditorView`
+- [x] `document.querySelector('.editor-pane')` replaced by `bind:this`
+- [x] `npm run check` and `npm run test:unit` pass
 
 **Tests**: unit
 **Gate**: full

@@ -30,9 +30,7 @@
   import { diffAuditStore } from './lib/stores/diffAuditStore';
   import { guardrailsStore, formatFailureForCli } from './lib/stores/guardrailsStore';
   import {
-    appendAdrToSpecMarkdown,
-    markTaskCompletedInMarkdown,
-    resolveSiblingSpecPath
+    markTaskCompletedInMarkdown
   } from './lib/utils/adrAndChecklist';
   import { formatDocument } from './lib/utils/codeFormatter';
   import type { DocumentTemplate } from './lib/utils/templateRegistry';
@@ -50,17 +48,36 @@
     loadRecentProjectsFromStorage,
     addOrUpdateRecent as storeAddRecent,
     removeRecentProject as storeRemoveRecent,
-    clearRecentProjects as storeClearRecents
+    clearRecentProjects as storeClearRecents,
+    openProjects as openProjectsStore,
+    activeProjectId as activeProjectIdStore,
+    recentProjects as recentProjectsStore
   } from './lib/stores/projectStore';
+  import {
+    tabsStore,
+    activeTabIdStore,
+    isSwitchingProjectStore,
+    getAutoSaveTimeoutsMap,
+    scheduleTabAutoSave,
+    clearTabAutoSave,
+    clearAllTabAutoSaves
+  } from './lib/stores/tabStore';
+  import {
+    modalStore,
+    openPromptModalStore,
+    openConfirmModalStore,
+    openAlertModalStore,
+    confirmActiveModal,
+    cancelActiveModal
+  } from './lib/stores/modalStore';
   import type { FileNode, TabItem, HeadingItem, ProjectWorkspace, RecentProject } from './lib/types';
   import type { EditorView } from 'prosemirror-view';
 
   // Estados de múltiplos projetos inicializados síncronos da persistência local
-  const initialProjectsData = loadProjectsFromStorage();
-  let openProjects: ProjectWorkspace[] = initialProjectsData.projects;
-  let activeProjectId: string | null = initialProjectsData.activeId;
-  const initialActiveProject = openProjects.find((p) => p.id === activeProjectId) || openProjects[0] || null;
-  let recentProjects: RecentProject[] = loadRecentProjectsFromStorage();
+  loadProjectsFromStorage();
+  loadRecentProjectsFromStorage();
+  const initialActiveProject =
+    $openProjectsStore.find((p) => p.id === $activeProjectIdStore) || $openProjectsStore[0] || null;
 
   // Estados principais do projeto ativo inicial
   let currentFolderPath: string = initialActiveProject?.folderPath || '';
@@ -151,21 +168,15 @@
   let unsubSync: (() => void) | null = null;
 
   let activeEditorView: EditorView | null = null;
+  let secondaryEditorView: EditorView | null = null;
+  let focusedPane: 'primary' | 'secondary' = 'primary';
+  $: focusedEditorView =
+    focusedPane === 'secondary' && splitActive && secondaryEditorView
+      ? secondaryEditorView
+      : activeEditorView;
   let editorRef: any = null;
+  let editorPaneEl: HTMLDivElement | null = null;
   let terminalPanelRef: TerminalPanel | null = null;
-
-  // Estados do Modal Universal (substitui prompt, confirm e alert nativos do browser)
-  let modalVisible: boolean = false;
-  let modalType: ModalType = 'confirm';
-  let modalTitle: string = '';
-  let modalMessage: string = '';
-  let modalDefaultValue: string = '';
-  let modalPlaceholder: string = '';
-  let modalConfirmText: string = 'Confirmar';
-  let modalCancelText: string = 'Cancelar';
-  let modalDanger: boolean = false;
-  let modalIconType: 'file' | 'folder' | 'edit' | 'warning' | 'info' | 'question' = 'question';
-  let modalResolve: ((val: any) => void) | null = null;
 
   function openPromptModal(options: {
     title: string;
@@ -176,19 +187,7 @@
     cancelText?: string;
     iconType?: 'file' | 'folder' | 'edit' | 'question';
   }): Promise<string | null> {
-    return new Promise((resolve) => {
-      modalType = 'prompt';
-      modalTitle = options.title;
-      modalMessage = options.message || '';
-      modalDefaultValue = options.defaultValue || '';
-      modalPlaceholder = options.placeholder || '';
-      modalConfirmText = options.confirmText || 'Confirmar';
-      modalCancelText = options.cancelText || 'Cancelar';
-      modalDanger = false;
-      modalIconType = options.iconType || 'edit';
-      modalResolve = resolve;
-      modalVisible = true;
-    });
+    return openPromptModalStore(options);
   }
 
   function openConfirmModal(options: {
@@ -199,17 +198,7 @@
     danger?: boolean;
     iconType?: 'warning' | 'question' | 'file' | 'folder';
   }): Promise<boolean> {
-    return new Promise((resolve) => {
-      modalType = 'confirm';
-      modalTitle = options.title;
-      modalMessage = options.message;
-      modalConfirmText = options.confirmText || 'Confirmar';
-      modalCancelText = options.cancelText || 'Cancelar';
-      modalDanger = !!options.danger;
-      modalIconType = options.iconType || (options.danger ? 'warning' : 'question');
-      modalResolve = resolve;
-      modalVisible = true;
-    });
+    return openConfirmModalStore(options);
   }
 
   function openAlertModal(options: {
@@ -218,48 +207,19 @@
     confirmText?: string;
     iconType?: 'warning' | 'info';
   }): Promise<void> {
-    return new Promise((resolve) => {
-      modalType = 'alert';
-      modalTitle = options.title || 'Aviso';
-      modalMessage = options.message;
-      modalConfirmText = options.confirmText || 'OK';
-      modalDanger = options.iconType === 'warning';
-      modalIconType = options.iconType || 'info';
-      modalResolve = resolve;
-      modalVisible = true;
-    });
+    return openAlertModalStore(options);
   }
 
   function handleModalConfirm(val?: string) {
-    modalVisible = false;
-    if (modalResolve) {
-      if (modalType === 'prompt') {
-        modalResolve(val !== undefined ? val : null);
-      } else if (modalType === 'confirm') {
-        modalResolve(true);
-      } else {
-        modalResolve(undefined);
-      }
-      modalResolve = null;
-    }
+    confirmActiveModal(val);
   }
 
   function handleModalCancel() {
-    modalVisible = false;
-    if (modalResolve) {
-      if (modalType === 'prompt') {
-        modalResolve(null);
-      } else if (modalType === 'confirm') {
-        modalResolve(false);
-      } else {
-        modalResolve(undefined);
-      }
-      modalResolve = null;
-    }
+    cancelActiveModal();
   }
 
   async function confirmCloseProject(projectId: string) {
-    const p = openProjects.find((x) => x.id === projectId);
+    const p = $openProjectsStore.find((x) => x.id === projectId);
     const name = p ? p.name : 'este projeto';
     const confirmed = await openConfirmModal({
       title: 'Fechar Projeto',
@@ -275,8 +235,8 @@
   }
 
   async function handleCloseFolder() {
-    if (!activeProjectId) return;
-    await confirmCloseProject(activeProjectId);
+    if (!$activeProjectIdStore) return;
+    await confirmCloseProject($activeProjectIdStore);
   }
 
   // Documento inicial padrão (Boas-vindas ao Veu MD)
@@ -316,7 +276,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       clearTimeout(storageSaveTimeout);
       storageSaveTimeout = null;
     }
-    storeSaveProjects(openProjects, activeProjectId);
+    storeSaveProjects($openProjectsStore, $activeProjectIdStore);
   }
 
   function debouncedSaveProjects() {
@@ -328,30 +288,27 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
 
   function addOrUpdateRecent(folderPath: string, name: string) {
     storeAddRecent(folderPath, name);
-    recentProjects = loadRecentProjectsFromStorage();
   }
 
   function removeRecent(folderPath: string) {
     storeRemoveRecent(folderPath);
-    recentProjects = loadRecentProjectsFromStorage();
   }
 
   function clearRecent() {
     storeClearRecents();
-    recentProjects = [];
   }
 
   // Alterna o foco para outro projeto aberto
   async function switchToProject(targetId: string, saveCurrent = true) {
-    if (isSwitchingProject || (saveCurrent && targetId === activeProjectId && openProjects.some((p) => p.id === targetId))) {
+    if (isSwitchingProject || (saveCurrent && targetId === $activeProjectIdStore && $openProjectsStore.some((p) => p.id === targetId))) {
       return;
     }
 
-    if (saveCurrent && activeProjectId) {
+    if (saveCurrent && $activeProjectIdStore) {
       if (activeTab?.isDirty) {
         await saveCurrentFile();
       }
-      const currentProj = openProjects.find((p) => p.id === activeProjectId);
+      const currentProj = $openProjectsStore.find((p) => p.id === $activeProjectIdStore);
       if (currentProj) {
         currentProj.tabs = tabs;
         currentProj.activeTabId = activeTabId;
@@ -361,18 +318,19 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         currentProj.theme = getTheme();
       }
       // Preserva em cache a árvore do projeto anterior
-      if (fileTree && fileTree.length > 0) {
-        projectFileTrees.set(activeProjectId, fileTree);
+      if (fileTree && fileTree.length > 0 && $activeProjectIdStore) {
+        projectFileTrees.set($activeProjectIdStore, fileTree);
       }
     }
 
-    const target = openProjects.find((p) => p.id === targetId);
+    const target = $openProjectsStore.find((p) => p.id === targetId);
     if (!target) return;
 
     isSwitchingProject = true;
+    isSwitchingProjectStore.set(true);
     try {
       target.lastOpenedAt = Date.now();
-      activeProjectId = target.id;
+      $activeProjectIdStore = target.id;
       sidebarOpen = true;
       currentFolderPath = target.folderPath;
       addOrUpdateRecent(target.folderPath, target.name);
@@ -451,13 +409,14 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       setTimeout(() => (statusNotification = ''), 3000);
     } finally {
       isSwitchingProject = false;
+      isSwitchingProjectStore.set(false);
     }
   }
 
   // Abre uma pasta como nova aba de projeto na barra ultra-slim
   async function openProjectByPath(folderPath: string) {
     const normPath = folderPath.replace(/[/\\]+$/, '');
-    const existing = openProjects.find(
+    const existing = $openProjectsStore.find(
       (p) => p.folderPath.toLowerCase() === normPath.toLowerCase()
     );
     if (existing) {
@@ -468,8 +427,8 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     const name = normPath.split(/[\\/]/).filter(Boolean).pop() || normPath;
 
     // Snapshot do projeto atual antes de criar novo
-    if (activeProjectId) {
-      const currentProj = openProjects.find((p) => p.id === activeProjectId);
+    if ($activeProjectIdStore) {
+      const currentProj = $openProjectsStore.find((p) => p.id === $activeProjectIdStore);
       if (currentProj) {
         currentProj.tabs = tabs;
         currentProj.activeTabId = activeTabId;
@@ -493,14 +452,14 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       lastOpenedAt: Date.now()
     };
 
-    openProjects = [...openProjects, newProject];
+    $openProjectsStore = [...$openProjectsStore, newProject];
     addOrUpdateRecent(newProject.folderPath, newProject.name);
     await switchToProject(newProject.id, false);
   }
 
   // Fecha uma aba de projeto
   async function closeProject(projectId: string) {
-    const idx = openProjects.findIndex((p) => p.id === projectId);
+    const idx = $openProjectsStore.findIndex((p) => p.id === projectId);
     if (idx === -1) return;
 
     // Encerra imediatamente as sessões PTY associadas a este projeto no backend Rust (Decision 2 / AC-ADV-003)
@@ -516,16 +475,16 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       guardrailsUnlisteners.delete(projectId);
     }
 
-    const closingActive = projectId === activeProjectId;
-    openProjects = openProjects.filter((p) => p.id !== projectId);
+    const closingActive = projectId === $activeProjectIdStore;
+    $openProjectsStore = $openProjectsStore.filter((p) => p.id !== projectId);
     projectFileTrees.delete(projectId);
 
     if (closingActive) {
-      if (openProjects.length > 0) {
-        const nextIdx = Math.min(idx, openProjects.length - 1);
-        await switchToProject(openProjects[nextIdx].id, false);
+      if ($openProjectsStore.length > 0) {
+        const nextIdx = Math.min(idx, $openProjectsStore.length - 1);
+        await switchToProject($openProjectsStore[nextIdx].id, false);
       } else {
-        activeProjectId = null;
+        $activeProjectIdStore = null;
         currentFolderPath = '';
         fileTree = [];
         const welcomeTab: TabItem = {
@@ -548,14 +507,14 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
   }
 
   function cycleProject(direction: 'next' | 'prev') {
-    if (openProjects.length <= 1) return;
-    const currentIndex = openProjects.findIndex((p) => p.id === activeProjectId);
+    if ($openProjectsStore.length <= 1) return;
+    const currentIndex = $openProjectsStore.findIndex((p) => p.id === $activeProjectIdStore);
     if (currentIndex === -1) return;
     const nextIndex =
       direction === 'next'
-        ? (currentIndex + 1) % openProjects.length
-        : (currentIndex - 1 + openProjects.length) % openProjects.length;
-    switchToProject(openProjects[nextIndex].id);
+        ? (currentIndex + 1) % $openProjectsStore.length
+        : (currentIndex - 1 + $openProjectsStore.length) % $openProjectsStore.length;
+    switchToProject($openProjectsStore[nextIndex].id);
   }
 
   function handleSelectRecent(recent: RecentProject) {
@@ -563,7 +522,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
   }
 
   function handleReorderProjects(reordered: ProjectWorkspace[]) {
-    openProjects = reordered;
+    $openProjectsStore = reordered;
     saveProjectsToStorage();
   }
 
@@ -576,12 +535,12 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     } catch {}
 
     // 1. Carrega projetos recentes
-    recentProjects = loadRecentProjectsFromStorage();
+    loadRecentProjectsFromStorage();
 
     // 2. Restaura o projeto ativo aberto
-    let projectsLoaded = openProjects.length > 0;
-    if (projectsLoaded && activeProjectId) {
-      await switchToProject(activeProjectId, false);
+    let projectsLoaded = $openProjectsStore.length > 0;
+    if (projectsLoaded && $activeProjectIdStore) {
+      await switchToProject($activeProjectIdStore, false);
     }
 
     // 3. Fallback de migração para versão anterior
@@ -628,8 +587,8 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
 
     // Escuta alterações de temas em tempo real e associa ao projeto ativo
     unsubscribeTheme = subscribeTheme((newTheme) => {
-      if (activeProjectId) {
-        const p = openProjects.find((x) => x.id === activeProjectId);
+      if ($activeProjectIdStore) {
+        const p = $openProjectsStore.find((x) => x.id === $activeProjectIdStore);
         if (p) {
           p.theme = newTheme;
           saveProjectsToStorage();
@@ -639,8 +598,8 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
 
     // Escuta notificações de alterações externas de arquivo (File Watcher nativo)
     unlistenWatcher = await listen('file-changed-externally', async (event: any) => {
-      if (activeProjectId && currentFolderPath) {
-        guardrailsStore.scheduleVerification(activeProjectId, currentFolderPath);
+      if ($activeProjectIdStore && currentFolderPath) {
+        guardrailsStore.scheduleVerification($activeProjectIdStore, currentFolderPath);
       }
       const changedPath = event.payload as string;
       const targetTab = tabs.find((t) => t.path === changedPath);
@@ -671,6 +630,23 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         console.warn('Erro ao ler arquivo sincronizado externamente:', err);
       }
     });
+
+    // Flush de auto-save pendente antes de fechar a janela nativa
+    const unlistenClose = await getCurrentWindow().onCloseRequested(async () => {
+      for (const [tabId, timer] of autoSaveTimeouts.entries()) {
+        clearTimeout(timer);
+        autoSaveTimeouts.delete(tabId);
+      }
+      const dirtyTabs = tabs.filter((t) => t.isDirty && t.path && !t.isImage);
+      for (const dt of dirtyTabs) {
+        await saveTab(dt);
+      }
+    });
+    const prevUnlistenWatcher = unlistenWatcher;
+    unlistenWatcher = () => {
+      if (prevUnlistenWatcher) prevUnlistenWatcher();
+      unlistenClose();
+    };
   });
 
   // Atalhos globais do teclado
@@ -793,8 +769,10 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
   }
 
   // Sincroniza estado de abas e terminal no projeto ativo
-  $: if (activeProjectId && !isSwitchingProject) {
-    const p = openProjects.find((x) => x.id === activeProjectId);
+  $: tabsStore.set(tabs);
+  $: activeTabIdStore.set(activeTabId);
+  $: if ($activeProjectIdStore && !isSwitchingProject) {
+    const p = $openProjectsStore.find((x) => x.id === $activeProjectIdStore);
     if (p) {
       p.terminalOrientation = terminalOrientation;
       p.terminalOpen = terminalOpen;
@@ -830,7 +808,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
   $: if (typeof window !== 'undefined') {
     const docTitle = activeTab?.title || '';
     const isDirty = !!activeTab?.isDirty;
-    const currentProj = openProjects.find((p) => p.id === activeProjectId);
+    const currentProj = $openProjectsStore.find((p) => p.id === $activeProjectIdStore);
     const projName = currentProj?.name || (currentFolderPath ? currentFolderPath.split(/[/\\]/).filter(Boolean).pop() : '');
     updateWindowTitle(docTitle, isDirty, projName);
   }
@@ -852,22 +830,22 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
   }
 
   function closeFolder() {
-    if (activeProjectId) {
-      closeProject(activeProjectId);
+    if ($activeProjectIdStore) {
+      closeProject($activeProjectIdStore);
     }
   }
 
   async function refreshFileTree(folderToScan?: string, targetProjId?: string) {
     const targetFolder = folderToScan || currentFolderPath;
     if (!targetFolder) return;
-    const projId = targetProjId || activeProjectId;
+    const projId = targetProjId || $activeProjectIdStore;
 
     try {
       const tree: FileNode[] = await fsService.readDirTree(targetFolder);
       if (projId) {
         projectFileTrees.set(projId, tree);
       }
-      if (!projId || projId === activeProjectId) {
+      if (!projId || projId === $activeProjectIdStore) {
         fileTree = tree;
       }
     } catch (err) {
@@ -875,12 +853,12 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       // Tentativa de recuperação após breve delay (caso unidade de disco estivesse acordando de repouso)
       setTimeout(async () => {
         try {
-          if (!projId || projId === activeProjectId) {
+          if (!projId || projId === $activeProjectIdStore) {
             const retryTree: FileNode[] = await fsService.readDirTree(targetFolder);
             if (projId) {
               projectFileTrees.set(projId, retryTree);
             }
-            if (!projId || projId === activeProjectId) {
+            if (!projId || projId === $activeProjectIdStore) {
               fileTree = retryTree;
             }
           }
@@ -969,17 +947,17 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     }
   }
 
-  $: if (activeProjectId) {
-    void ensureGuardrailsListener(activeProjectId);
+  $: if ($activeProjectIdStore) {
+    void ensureGuardrailsListener($activeProjectIdStore);
   }
 
-  $: activeGuardrailState = activeProjectId ? $guardrailsStore[activeProjectId] ?? null : null;
+  $: activeGuardrailState = $activeProjectIdStore ? $guardrailsStore[$activeProjectIdStore] ?? null : null;
   $: activeGuardrailStatus = activeGuardrailState?.overallStatus ?? 'idle';
 
   function handleVerifyGuardrailsNow() {
-    if (!activeProjectId || !currentFolderPath) return;
-    void ensureGuardrailsListener(activeProjectId);
-    void guardrailsStore.runNow(activeProjectId, currentFolderPath);
+    if (!$activeProjectIdStore || !currentFolderPath) return;
+    void ensureGuardrailsListener($activeProjectIdStore);
+    void guardrailsStore.runNow($activeProjectIdStore, currentFolderPath);
   }
 
   function handleInjectFailureToCli() {
@@ -1000,54 +978,6 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     setTimeout(() => {
       terminalPanelRef?.injectToActiveTerminal(prompt);
     }, 120);
-  }
-
-  async function handleTerminalDecisionSubmit(payload: {
-    choice: string;
-    rationale: string;
-    question: string;
-  }) {
-    const specPath = resolveSiblingSpecPath(
-      $taskLockStore?.sourceFilePath,
-      tabs.map((t) => t.path)
-    );
-    if (!specPath) {
-      statusNotification = 'Resposta enviada ao PTY (nenhuma spec.md vinculada para ADR).';
-      setTimeout(() => (statusNotification = ''), 4000);
-      return;
-    }
-
-    const openTab = tabs.find((t) => t.path === specPath);
-    if (openTab && openTab.isDirty) {
-      statusNotification =
-        'spec.md possui edições não salvas; ADR não gravado automaticamente para evitar sobrescrita.';
-      setTimeout(() => (statusNotification = ''), 5000);
-      return;
-    }
-
-    try {
-      const currentRaw = await fsService.readTextFile(specPath);
-      const updatedRaw = appendAdrToSpecMarkdown(currentRaw, {
-        question: payload.question,
-        choice: payload.choice,
-        rationale: payload.rationale
-      });
-      await fsService.writeTextFile(specPath, updatedRaw);
-
-      if (openTab && !openTab.isDirty) {
-        const parsed = extractFrontmatter(updatedRaw);
-        openTab.frontmatter = parsed.frontmatter;
-        openTab.content = parsed.body;
-        tabs = [...tabs];
-      }
-
-      statusNotification = 'Decisão ADR gravada em spec.md.';
-      setTimeout(() => (statusNotification = ''), 4000);
-    } catch (err) {
-      console.error('Erro ao persistir ADR em spec.md:', err);
-      statusNotification = 'Erro ao gravar ADR em spec.md.';
-      setTimeout(() => (statusNotification = ''), 4000);
-    }
   }
 
   async function handleCompleteLockedTask(task: LockedTask) {
@@ -1451,6 +1381,8 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       }
     } catch (err) {
       console.error('Erro ao salvar aba:', err);
+      statusNotification = `Erro ao salvar "${targetTab.title}": ${String(err)}`;
+      setTimeout(() => (statusNotification = ''), 5000);
     }
   }
 
@@ -1469,17 +1401,12 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         tabs = [...tabs];
 
         const tabId = activeTab.id;
-        if (autoSaveTimeouts.has(tabId)) {
-          clearTimeout(autoSaveTimeouts.get(tabId));
-        }
-        const timeout = setTimeout(() => {
-          autoSaveTimeouts.delete(tabId);
+        scheduleTabAutoSave(tabId, () => {
           const t = tabs.find((x) => x.id === tabId);
           if (t && t.isDirty) {
             saveTab(t);
           }
         }, 1000);
-        autoSaveTimeouts.set(tabId, timeout);
       } else {
         tabs = [...tabs];
       }
@@ -1496,17 +1423,12 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         tabs = [...tabs];
 
         const tabId = secondaryTab.id;
-        if (autoSaveTimeouts.has(tabId)) {
-          clearTimeout(autoSaveTimeouts.get(tabId));
-        }
-        const timeout = setTimeout(() => {
-          autoSaveTimeouts.delete(tabId);
+        scheduleTabAutoSave(tabId, () => {
           const t = tabs.find((x) => x.id === tabId);
           if (t && t.isDirty) {
             saveTab(t);
           }
         }, 1000);
-        autoSaveTimeouts.set(tabId, timeout);
       } else {
         tabs = [...tabs];
       }
@@ -1520,6 +1442,9 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         const candidate = tabs.find((t) => t.id !== activeTabId);
         secondaryTabId = candidate ? candidate.id : activeTabId;
       }
+    } else {
+      focusedPane = 'primary';
+      secondaryEditorView = null;
     }
   }
 
@@ -1531,9 +1456,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     const startRatio = splitRatio;
 
     function onMouseMove(ev: MouseEvent) {
-      if (!isResizingSplit) return;
-      const editorPaneEl = document.querySelector('.editor-pane') as HTMLElement;
-      if (!editorPaneEl) return;
+      if (!isResizingSplit || !editorPaneEl) return;
       const rect = editorPaneEl.getBoundingClientRect();
 
       if (splitOrientation === 'vertical') {
@@ -1752,6 +1675,29 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     }
   }
 
+  async function handleInsertImageFromPicker() {
+    try {
+      const selected = await open({
+        multiple: false,
+        filters: [
+          {
+            name: 'Imagens',
+            extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp']
+          }
+        ]
+      });
+      if (!selected || typeof selected !== 'string') return;
+      const base64Data = await fsService.readFileBase64(selected);
+      const ext = selected.split('.').pop()?.toLowerCase() || 'png';
+      const mime = ext === 'svg' ? 'image/svg+xml' : `image/${ext === 'jpg' ? 'jpeg' : ext}`;
+      await handlePasteImage(`data:${mime};base64,${base64Data}`);
+    } catch (err) {
+      console.error('Erro ao inserir imagem:', err);
+      statusNotification = `Erro ao inserir imagem: ${String(err)}`;
+      setTimeout(() => (statusNotification = ''), 4000);
+    }
+  }
+
   function handleJumpToHeading(pos: number) {
     if (editorRef) {
       editorRef.jumpToPos(pos);
@@ -1784,9 +1730,9 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
   <div class="workspace">
     <!-- Barra Lateral de Projetos Ultra-Slim (Abas de Projeto & Recentes & Botão Fixo de Alternância) -->
     <ProjectSidebar
-      projects={openProjects}
-      {activeProjectId}
-      {recentProjects}
+      projects={$openProjectsStore}
+      activeProjectId={$activeProjectIdStore}
+      recentProjects={$recentProjectsStore}
       {sidebarOpen}
       onSelectProject={switchToProject}
       onCloseProject={confirmCloseProject}
@@ -1829,13 +1775,14 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     <main class="center-stage">
       <!-- Barra Superior Estilo Word (estritamente sobre o documento) -->
       <TopBar
-        editorView={activeEditorView}
+        editorView={focusedEditorView}
         {themeSettingsOpen}
         hasFolder={!!currentFolderPath}
         onSave={saveCurrentFile}
         onPrint={() => window.print()}
         onCopyHtml={handleCopyAsHtml}
         onFormatDocument={handleFormatDocument}
+        onInsertImage={handleInsertImageFromPicker}
         onToggleThemeSettings={() => {
           themeSettingsOpen = !themeSettingsOpen;
         }}
@@ -1854,7 +1801,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       <FindReplaceBar
         bind:visible={findReplaceOpen}
         bind:showReplace={findReplaceShowReplace}
-        editorView={activeEditorView}
+        editorView={focusedEditorView}
         onClose={() => (findReplaceOpen = false)}
       />
 
@@ -1882,6 +1829,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       >
         <div
           class="editor-pane"
+          bind:this={editorPaneEl}
           class:hidden={terminalOpen && (terminalMaximized || !activeTab)}
           class:split-active={splitActive}
           class:split-vertical={splitOrientation === 'vertical'}
@@ -1890,6 +1838,10 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
           <!-- Painel Primário -->
           <div
             class="pane-container primary-pane"
+            role="region"
+            aria-label="Painel Primário"
+            on:focusin={() => (focusedPane = 'primary')}
+            on:pointerdown={() => (focusedPane = 'primary')}
             style={splitActive
               ? (splitOrientation === 'vertical' ? `width: ${splitRatio}%;` : `height: ${splitRatio}%;`)
               : 'width: 100%; height: 100%;'}
@@ -1954,6 +1906,10 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
             <!-- Painel Secundário -->
             <div
               class="pane-container secondary-pane"
+              role="region"
+              aria-label="Painel Secundário"
+              on:focusin={() => (focusedPane = 'secondary')}
+              on:pointerdown={() => (focusedPane = 'secondary')}
               style={splitOrientation === 'vertical'
                 ? `width: ${100 - splitRatio}%;`
                 : `height: ${100 - splitRatio}%;`}
@@ -1988,7 +1944,11 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
                   <button
                     class="pane-action-btn close-btn"
                     title="Fechar Painel Dividido (Ctrl+\)"
-                    on:click={() => (splitActive = false)}
+                    on:click={() => {
+                      splitActive = false;
+                      focusedPane = 'primary';
+                      secondaryEditorView = null;
+                    }}
                   >
                     <X size={13} />
                   </button>
@@ -2024,7 +1984,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
                       onChange={handleSecondaryEditorContentChange}
                       onHeadingsChange={() => {}}
                       onStatsChange={() => {}}
-                      onEditorReady={() => {}}
+                      onEditorReady={(view) => (secondaryEditorView = view)}
                       onPasteImage={handlePasteImage}
                       onOpenWikiLink={handleOpenWikiLink}
                       {smartPasteSanitizeAi}
@@ -2043,7 +2003,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         <!-- Terminal Integrado Contextualizado no Projeto (Persistente entre projetos) -->
         <TerminalPanel
           bind:this={terminalPanelRef}
-          projectId={activeProjectId || 'default'}
+          projectId={$activeProjectIdStore || 'default'}
           visible={terminalOpen}
           {currentFolderPath}
           projectFiles={fileTree}
@@ -2053,7 +2013,6 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
           bind:orientation={terminalOrientation}
           bind:isMaximized={terminalMaximized}
           onInsertText={handleInsertTerminalText}
-          onSubmitDecision={handleTerminalDecisionSubmit}
           onTerminalStatusChange={(st) => (terminalSessionStatus = st)}
           onClose={() => (terminalOpen = false)}
         />
@@ -2138,16 +2097,16 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
 
   <!-- Modal Nativo e Personalizado do Veu MD (Prompt, Confirm e Alert) -->
   <VeuModal
-    visible={modalVisible}
-    type={modalType}
-    title={modalTitle}
-    message={modalMessage}
-    defaultValue={modalDefaultValue}
-    placeholder={modalPlaceholder}
-    confirmText={modalConfirmText}
-    cancelText={modalCancelText}
-    danger={modalDanger}
-    iconType={modalIconType}
+    visible={$modalStore.visible}
+    type={$modalStore.type}
+    title={$modalStore.title}
+    message={$modalStore.message}
+    defaultValue={$modalStore.defaultValue}
+    placeholder={$modalStore.placeholder}
+    confirmText={$modalStore.confirmText}
+    cancelText={$modalStore.cancelText}
+    danger={$modalStore.danger}
+    iconType={$modalStore.iconType}
     onConfirm={handleModalConfirm}
     onCancel={handleModalCancel}
   />

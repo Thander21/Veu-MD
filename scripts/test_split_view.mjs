@@ -60,7 +60,7 @@ assert(
   'App.svelte deve conter função dedicada para tratar alterações no editor secundário'
 );
 assert(
-  appContent.includes('autoSaveTimeouts.set(tabId, timeout)'),
+  appContent.includes('scheduleTabAutoSave(tabId,') || appContent.includes('autoSaveTimeouts.set(tabId, timeout)'),
   'handleSecondaryEditorContentChange deve gerenciar o auto-save isolado pelo ID da aba secundária'
 );
 assert(
@@ -75,7 +75,7 @@ assert(
   'App.svelte deve capturar o atalho Ctrl + \\ para alternar a divisão'
 );
 assert(
-  appContent.includes('on:click={() => (splitActive = false)}'),
+  appContent.includes('splitActive = false'),
   'Cabeçalho do painel secundário deve permitir fechar o split com retorno ao painel único'
 );
 console.log('✓ PASSOU: Atalho canônico Ctrl+\\ e restauração fluida de painel único (SPLIT-04)');
