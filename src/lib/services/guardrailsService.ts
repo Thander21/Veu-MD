@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+import { ipcInvoke } from '../../types/ipc';
 
 /**
  * Serviço IPC para disparo e cancelamento de verificações determinísticas (SPEC-REF + Test Runner).
@@ -11,7 +11,7 @@ export const guardrailsService = {
     hasLockedTask: boolean;
     lockedTaskId?: string | null;
   }): Promise<void> {
-    return invoke('start_guardrails_verification', {
+    return ipcInvoke('start_guardrails_verification', {
       projectId: params.projectId,
       folderPath: params.folderPath,
       hasLockedTask: params.hasLockedTask,
@@ -20,6 +20,6 @@ export const guardrailsService = {
   },
 
   async cancelVerification(projectId: string): Promise<void> {
-    return invoke('cancel_guardrails_verification', { projectId });
+    return ipcInvoke('cancel_guardrails_verification', { projectId });
   }
 };

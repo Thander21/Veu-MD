@@ -102,8 +102,8 @@ T9 → T10 → T11
 
 **Done when**:
 
-- [ ] `src/lib/types.ts` re-exports `FileNode` from `../types/ipc`
-- [ ] `npm run check` passes with 0 errors
+- [x] `src/lib/types.ts` re-exports `FileNode` from `../types/ipc`
+- [x] `npm run check` passes with 0 errors
 
 **Tests**: unit
 **Gate**: quick
@@ -120,8 +120,8 @@ T9 → T10 → T11
 
 **Done when**:
 
-- [ ] All `invoke` calls in `fsService.ts` use `ipcInvoke`
-- [ ] `npm run check` and `npm run test:unit` pass
+- [x] All `invoke` calls in `fsService.ts` use `ipcInvoke`
+- [x] `npm run check` and `npm run test:unit` pass
 
 **Tests**: unit
 **Gate**: quick
@@ -138,8 +138,8 @@ T9 → T10 → T11
 
 **Done when**:
 
-- [ ] All `invoke` calls in `guardrailsService.ts` use `ipcInvoke`
-- [ ] `npm run check` and `npm run test:unit` pass
+- [x] All `invoke` calls in `guardrailsService.ts` use `ipcInvoke`
+- [x] `npm run check` and `npm run test:unit` pass
 
 **Tests**: unit
 **Gate**: quick
