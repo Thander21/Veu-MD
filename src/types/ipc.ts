@@ -1,3 +1,5 @@
+import { invoke } from '@tauri-apps/api/core';
+
 /**
  * Contratos e Tipagens Estritas de IPC para o Veu MD (TypeScript ↔ Rust)
  * Espelha rigorosamente os handlers registrados em src-tauri/src/lib.rs
@@ -79,6 +81,32 @@ export interface IpcCommandMap {
     args: { path: string };
     return: void;
   };
+  move_entry: {
+    args: { sourcePath: string; destinationFolder: string };
+    return: string;
+  };
+  duplicate_entry: {
+    args: { path: string };
+    return: string;
+  };
+  reveal_in_explorer: {
+    args: { path: string };
+    return: void;
+  };
+  get_workspace_diff: {
+    args: { folderPath: string };
+    return: Array<{
+      path: string;
+      status: string;
+      additions: number;
+      deletions: number;
+      diff: string;
+    }>;
+  };
+  rollback_file_changes: {
+    args: { folderPath: string; filePath: string };
+    return: void;
+  };
   save_image_asset: {
     args: { baseDir: string; filename: string; base64Data: string };
     return: string;
@@ -122,36 +150,6 @@ export interface IpcCommandMap {
     return: void;
   };
 
-  // --- Theme Commands (theme_cmd.rs) ---
-  save_custom_theme: {
-    args: { themeName: string; themeJson: string };
-    return: void;
-  };
-  load_custom_themes: {
-    args?: Record<string, never>;
-    return: Record<string, string>;
-  };
-
-  // --- AI CLI Commands (ai_cmd.rs) ---
-  check_ai_tools: {
-    args: { tools: string[] };
-    return: Record<string, boolean>;
-  };
-  run_ai_prompt: {
-    args: {
-      reqId: string;
-      cwd?: string;
-      cliTool?: string;
-      prompt: string;
-      continueSession: boolean;
-    };
-    return: void;
-  };
-  cancel_ai_prompt: {
-    args: { reqId: string };
-    return: void;
-  };
-
   // --- Guardrails & Test Runner Commands (guardrails_cmd.rs) ---
   start_guardrails_verification: {
     args: {
@@ -169,6 +167,15 @@ export interface IpcCommandMap {
 }
 
 export type IpcCommandName = keyof IpcCommandMap;
+
+export async function ipcInvoke<K extends IpcCommandName>(
+  command: K,
+  ...args: IpcCommandMap[K]['args'] extends Record<string, never> | undefined
+    ? [args?: IpcCommandMap[K]['args']]
+    : [args: IpcCommandMap[K]['args']]
+): Promise<IpcCommandMap[K]['return']> {
+  return await invoke<IpcCommandMap[K]['return']>(command, args[0]);
+}
 
 export interface IpcError {
   command: string;
