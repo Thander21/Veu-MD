@@ -32,7 +32,8 @@ const testSuites = [
   { name: 'Captura de Decisões (ADR) & Sincronização de Checklists', script: 'scripts/test_adr_decision_capture_task_sync.mjs' },
   { name: 'Terminal UX & Legacy Cleanup', script: 'scripts/test_terminal_ux_and_cleanup.mjs' },
   { name: 'AI Orchestrator & Harness Readiness', script: 'scripts/test_ai_orchestrator.mjs' },
-  { name: 'Architecture Structural Hardening', script: 'scripts/test_arch_hardening.mjs' }
+  { name: 'Architecture Structural Hardening', script: 'scripts/test_arch_hardening.mjs' },
+  { name: 'Performance Refactoring', script: 'scripts/test_performance_refactoring.mjs' }
 ];
 
 console.log('🚀 Executando Suíte Completa de Testes Automatizados (Modo Fail-Fast)\n');

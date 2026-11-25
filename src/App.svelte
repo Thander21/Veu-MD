@@ -751,11 +751,17 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     secondaryTabId = candidate ? candidate.id : (tabs[0]?.id || null);
   }
 
+  let prevActiveDirPath: string = '';
   $: if (activeTab?.path) {
     const p = activeTab.path;
-    const lastSlash = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'));
-    const dir = lastSlash > 0 ? p.substring(0, lastSlash) : currentFolderPath;
-    setActiveDocumentDir(dir);
+    if (p !== prevActiveDirPath) {
+      prevActiveDirPath = p;
+      const lastSlash = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'));
+      const dir = lastSlash > 0 ? p.substring(0, lastSlash) : currentFolderPath;
+      setActiveDocumentDir(dir);
+    }
+  } else {
+    prevActiveDirPath = '';
   }
 
   // Gerencia o arquivo sendo monitorado pelo File Watcher nativo
@@ -805,12 +811,17 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     }
   }
 
+  let prevTitleKey: string = '';
   $: if (typeof window !== 'undefined') {
     const docTitle = activeTab?.title || '';
     const isDirty = !!activeTab?.isDirty;
     const currentProj = $openProjectsStore.find((p) => p.id === $activeProjectIdStore);
     const projName = currentProj?.name || (currentFolderPath ? currentFolderPath.split(/[/\\]/).filter(Boolean).pop() : '');
-    updateWindowTitle(docTitle, isDirty, projName);
+    const titleKey = `${docTitle}\0${isDirty}\0${projName || ''}`;
+    if (titleKey !== prevTitleKey) {
+      prevTitleKey = titleKey;
+      updateWindowTitle(docTitle, isDirty, projName);
+    }
   }
 
   // ================= Ações de Arquivo & Pastas =================
@@ -1167,10 +1178,17 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     }, 300);
   }
 
-  $: if (activeTab?.path && currentFolderPath) {
-    refreshBacklinksForCurrentTab();
-  } else {
-    activeBacklinks = [];
+  let prevActivePath: string = '';
+  $: {
+    const nextKey = activeTab?.path && currentFolderPath ? `${activeTab.path}\0${currentFolderPath}` : '';
+    if (nextKey !== prevActivePath) {
+      prevActivePath = nextKey;
+      if (nextKey) {
+        refreshBacklinksForCurrentTab();
+      } else {
+        activeBacklinks = [];
+      }
+    }
   }
 
   async function createNewFolder() {
@@ -1397,8 +1415,11 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
 
       // Auto-save inteligente isolado por aba quando há uma pasta aberta
       if (currentFolderPath) {
+        const wasDirty = activeTab.isDirty;
         activeTab.isDirty = true;
-        tabs = [...tabs];
+        if (!wasDirty) {
+          tabs = [...tabs];
+        }
 
         const tabId = activeTab.id;
         scheduleTabAutoSave(tabId, () => {
@@ -1407,8 +1428,6 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
             saveTab(t);
           }
         }, 1000);
-      } else {
-        tabs = [...tabs];
       }
     }
   }
