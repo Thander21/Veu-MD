@@ -223,14 +223,16 @@
         ...themeExtensions,
         langExt,
         cm.EditorView.updateListener.of((update) => {
-          if (update.docChanged && !ignoreProgrammaticUpdate) {
-            const val = update.state.doc.toString();
-            rawOriginalContent = val;
-            content = val;
+          if (update.docChanged) {
             docLines = update.state.doc.lines;
-            isVisualFormatted = false;
-            if (onContentChange) {
-              onContentChange(val);
+            if (!ignoreProgrammaticUpdate) {
+              const val = update.state.doc.toString();
+              rawOriginalContent = val;
+              content = val;
+              isVisualFormatted = false;
+              if (onContentChange) {
+                onContentChange(val);
+              }
             }
           }
         }),

@@ -765,10 +765,10 @@
 
       allTabs = [...allTabs];
       // 4. Garante foco imediato e refresh de layout em múltiplos estágios
-      setTimeout(() => fitAll(), 30);
-      setTimeout(() => fitAll(), 100);
-      setTimeout(() => fitAll(), 250);
-      setTimeout(() => {
+      scheduleTimer(() => fitAll(), 30);
+      scheduleTimer(() => fitAll(), 100);
+      scheduleTimer(() => fitAll(), 250);
+      scheduleTimer(() => {
         fitAll();
         term.focus();
       }, 450);
@@ -899,6 +899,17 @@
     window.addEventListener("mouseup", onMouseUp);
   }
 
+  const trackedTimers = new Set<ReturnType<typeof setTimeout>>();
+
+  function scheduleTimer(fn: () => void, ms: number) {
+    const id = setTimeout(() => {
+      trackedTimers.delete(id);
+      fn();
+    }, ms);
+    trackedTimers.add(id);
+    return id;
+  }
+
   let isSpawningSession = false;
 
   async function ensureSessionForActiveProject() {
@@ -940,8 +951,8 @@
 
     if (visibilityChanged || projectChanged || currentTabs.length === 0) {
       ensureSessionForActiveProject();
-      setTimeout(() => fitAll(), 60);
-      setTimeout(() => {
+      scheduleTimer(() => fitAll(), 60);
+      scheduleTimer(() => {
         fitAll();
         getActiveTab()?.termInstance?.focus();
       }, 250);
@@ -1002,7 +1013,7 @@
     if (visible) {
       // No cold start com terminal previamente aberto, aguarda o primeiro frame e a
       // restauração inicial do projeto/tema antes de criar a sessão xterm/ConPTY.
-      setTimeout(async () => {
+      scheduleTimer(async () => {
         await tick();
         isMounted = true;
         prevVisible = true;
@@ -1015,7 +1026,7 @@
           inst.refresh(0, inst.rows - 1);
         }
         // Rodada pós-descarte de splash screen para garantir visibilidade contínua do cursor
-        setTimeout(() => {
+        scheduleTimer(() => {
           fitAll();
           const tab = getActiveTab();
           if (tab?.termInstance) {
@@ -1034,6 +1045,8 @@
     if (unsubscribeTaskLock) unsubscribeTaskLock();
     if (copyTimeout) clearTimeout(copyTimeout);
     if (insertTimeout) clearTimeout(insertTimeout);
+    trackedTimers.forEach((id) => clearTimeout(id));
+    trackedTimers.clear();
     if (activeResizeCleanup) {
       activeResizeCleanup();
       activeResizeCleanup = null;
