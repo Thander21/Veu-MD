@@ -24,6 +24,7 @@
   - Hoje executa `git status` + loop de `git diff` por arquivo **a cada `window.focus`** (`App.svelte:1770`), `saveTab` (`L1455`) e troca de pasta (`L108`), causando travamentos perceptíveis em repositórios médios/grandes.
   - `rollback_file_changes` hoje tem risco de *Path Traversal* (`fs_cmd.rs:676`).
 - **Recomendação:** **Decisão mista** — se você **usa** revisão visual rápida de alterações feitas pela IA, **manter apenas sob demanda** (abrir modal = rodar 1 único `git diff` async, removendo o trigger em `window.focus` e `saveTab`). Se prefere usar `git diff` / `git checkout` pela CLI ou IDE externa, **cortar**.
+- **Item herdado do Backlog 2 (`PERF-07`):** Caso o módulo de Diff permaneça após a decisão do Ponto B, substituir o loop de `git diff` por arquivo em `src-tauri/src/commands/fs_cmd.rs` (`get_workspace_diff_sync`) por uma única chamada `git diff` particionada por `diff --git` (e avaliar o equivalente em `src-tauri/src/commands/guardrails_cmd.rs` conforme decisão de `SCP-01`).
 
 ---
 

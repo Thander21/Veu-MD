@@ -9,7 +9,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 ---
 
 **Design**: Skipped (straightforward optimization & bug-fix refactoring)
-**Status**: Approved
+**Status**: Done
 **Approved**: 2026-11-25 - user: "aprovado"
 **Build**: `npm run check; npm run build`
 **Run unit**: `node scripts/test_performance_refactoring.mjs`
@@ -212,10 +212,10 @@ T6 → T7
 
 **Done when**:
 
-- [ ] `taskLockStore` subscription in `Sidebar.svelte` is unsubscribed in `onDestroy` (or via `$taskLockStore`)
-- [ ] `extractTasksFromMarkdown` only executes when `activeTab === 'outline'`
-- [ ] `scripts/test_performance_refactoring.mjs` passes all 15 check assertions
-- [ ] Full build gate passes: `npm run check; npm run test:unit; npm run build`
+- [x] `taskLockStore` subscription in `Sidebar.svelte` is unsubscribed in `onDestroy` (or via `$taskLockStore`)
+- [x] `extractTasksFromMarkdown` only executes when `activeTab === 'outline'`
+- [x] `scripts/test_performance_refactoring.mjs` passes all 15 check assertions
+- [x] Full build gate passes: `npm run check; npm run test:unit; npm run build`
 
 **Tests**: unit
 **Gate**: build

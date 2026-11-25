@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, onDestroy } from 'svelte';
   import {
     Folder,
     FolderOpen,
@@ -63,10 +63,13 @@
   let contextMenu: { x: number; y: number; node: FileNode } | null = null;
   let isRootDragOver = false;
   let activeLockedTask: LockedTask | null = null;
-  taskLockStore.subscribe((val) => {
+  const unsubscribeTaskLock = taskLockStore.subscribe((val) => {
     activeLockedTask = val;
   });
-  $: documentTasks = extractTasksFromMarkdown(activeDocumentContent, activeDocumentPath);
+  onDestroy(() => {
+    unsubscribeTaskLock();
+  });
+  $: documentTasks = activeTab === 'outline' ? extractTasksFromMarkdown(activeDocumentContent, activeDocumentPath) : [];
 
   function handleRootDragOver(e: DragEvent) {
     if (!currentFolderPath) return;

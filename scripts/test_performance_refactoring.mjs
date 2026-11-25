@@ -154,3 +154,19 @@ assert.ok(
   'TerminalPanel.svelte deve limpar unsubscribeTaskLock, timers e listeners de resize no onDestroy'
 );
 console.log('✓ PERF-04 AC2: TerminalPanel timers and window resize listeners cleaned up in onDestroy');
+
+// PERF-04 AC1 & PERF-08 AC4: Sidebar taskLockStore cleanup and outline-only task scan
+const sidebarSvelte = fs.readFileSync(path.join(root, 'src', 'lib', 'components', 'Sidebar.svelte'), 'utf8');
+assert.ok(
+  sidebarSvelte.includes('unsubscribeTaskLock') &&
+    sidebarSvelte.includes('onDestroy(') &&
+    termPanelSvelte.includes('unsubscribeTaskLock'),
+  'TerminalPanel.svelte e Sidebar.svelte devem limpar subscription de taskLockStore no onDestroy'
+);
+console.log('✓ PERF-04 AC1: taskLockStore subscriptions cleaned up on destroy');
+
+assert.ok(
+  sidebarSvelte.includes("activeTab === 'outline' ? extractTasksFromMarkdown(activeDocumentContent, activeDocumentPath) : []"),
+  'Sidebar.svelte deve guardar extractTasksFromMarkdown com activeTab === outline'
+);
+console.log('✓ PERF-08 AC4: Sidebar guards extractTasksFromMarkdown with activeTab === outline');
