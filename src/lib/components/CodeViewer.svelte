@@ -1,16 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
-  import { EditorView, lineNumbers, highlightActiveLineGutter } from '@codemirror/view';
-  import { EditorState } from '@codemirror/state';
-  import { syntaxHighlighting, foldGutter, defaultHighlightStyle } from '@codemirror/language';
-  import { oneDark, oneDarkHighlightStyle } from '@codemirror/theme-one-dark';
-  import { json } from '@codemirror/lang-json';
-  import { javascript } from '@codemirror/lang-javascript';
-  import { html } from '@codemirror/lang-html';
-  import { css } from '@codemirror/lang-css';
-  import { rust } from '@codemirror/lang-rust';
-  import { python } from '@codemirror/lang-python';
-  import { yaml } from '@codemirror/lang-yaml';
+  import type { EditorView } from '@codemirror/view';
   import { Copy, Check, Sparkles, FileCode2, Eye } from 'lucide-svelte';
   import { formatDocument } from '../utils/codeFormatter';
   import { getTheme } from '../theme/themeStore';
@@ -23,10 +13,47 @@
   let containerEl: HTMLDivElement;
   let view: EditorView | null = null;
   let copied = false;
-  let copyTimeout: any = null;
+  let copyTimeout: ReturnType<typeof setTimeout> | null = null;
   let isVisualFormatted = false;
   let rawOriginalContent = '';
   let ignoreProgrammaticUpdate = false;
+  let docLines = 0;
+  let isDestroyed = false;
+  let initSeq = 0;
+
+  let cmCorePromise: Promise<{
+    EditorView: typeof import('@codemirror/view').EditorView;
+    lineNumbers: typeof import('@codemirror/view').lineNumbers;
+    highlightActiveLineGutter: typeof import('@codemirror/view').highlightActiveLineGutter;
+    EditorState: typeof import('@codemirror/state').EditorState;
+    syntaxHighlighting: typeof import('@codemirror/language').syntaxHighlighting;
+    foldGutter: typeof import('@codemirror/language').foldGutter;
+    defaultHighlightStyle: typeof import('@codemirror/language').defaultHighlightStyle;
+    oneDark: typeof import('@codemirror/theme-one-dark').oneDark;
+    oneDarkHighlightStyle: typeof import('@codemirror/theme-one-dark').oneDarkHighlightStyle;
+  }> | null = null;
+
+  function loadCodeMirrorCore() {
+    if (!cmCorePromise) {
+      cmCorePromise = Promise.all([
+        import('@codemirror/view'),
+        import('@codemirror/state'),
+        import('@codemirror/language'),
+        import('@codemirror/theme-one-dark')
+      ]).then(([cmView, cmState, cmLang, cmTheme]) => ({
+        EditorView: cmView.EditorView,
+        lineNumbers: cmView.lineNumbers,
+        highlightActiveLineGutter: cmView.highlightActiveLineGutter,
+        EditorState: cmState.EditorState,
+        syntaxHighlighting: cmLang.syntaxHighlighting,
+        foldGutter: cmLang.foldGutter,
+        defaultHighlightStyle: cmLang.defaultHighlightStyle,
+        oneDark: cmTheme.oneDark,
+        oneDarkHighlightStyle: cmTheme.oneDarkHighlightStyle
+      }));
+    }
+    return cmCorePromise;
+  }
 
   function isLikelyMinified(text: string, name: string): boolean {
     if (!text || text.length <= 120 || text.length >= 500_000) return false;
@@ -48,37 +75,53 @@
     return rawOriginalContent;
   }
 
-  function getLanguageExtension(name: string) {
+  async function getLanguageExtension(name: string) {
     const ext = name.includes('.') ? (name.split('.').pop() || '').toLowerCase() : '';
     switch (ext) {
       case 'json':
-      case 'jsonc':
+      case 'jsonc': {
+        const { json } = await import('@codemirror/lang-json');
         return json();
+      }
       case 'html':
-      case 'htm':
+      case 'htm': {
+        const { html } = await import('@codemirror/lang-html');
         return html();
+      }
       case 'js':
       case 'mjs':
       case 'cjs':
-      case 'jsx':
+      case 'jsx': {
+        const { javascript } = await import('@codemirror/lang-javascript');
         return javascript({ jsx: true });
+      }
       case 'ts':
       case 'mts':
       case 'cts':
-      case 'tsx':
+      case 'tsx': {
+        const { javascript } = await import('@codemirror/lang-javascript');
         return javascript({ typescript: true, jsx: true });
+      }
       case 'css':
       case 'scss':
-      case 'less':
+      case 'less': {
+        const { css } = await import('@codemirror/lang-css');
         return css();
-      case 'rs':
+      }
+      case 'rs': {
+        const { rust } = await import('@codemirror/lang-rust');
         return rust();
+      }
       case 'py':
-      case 'pyw':
+      case 'pyw': {
+        const { python } = await import('@codemirror/lang-python');
         return python();
+      }
       case 'yaml':
-      case 'yml':
+      case 'yml': {
+        const { yaml } = await import('@codemirror/lang-yaml');
         return yaml();
+      }
       default:
         return [];
     }
@@ -111,84 +154,95 @@
     return map[ext] || (ext ? ext.toUpperCase() : 'Código Puro');
   }
 
-  const veuCodeTheme = EditorView.theme({
-    '&': {
-      height: '100%',
-      fontSize: '13.5px',
-      fontFamily: "ui-monospace, 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace",
-      backgroundColor: 'var(--veu-bg-editor, #1e1e2e) !important',
-      color: 'var(--veu-text-color, #cdd6f4)'
-    },
-    '.cm-scroller': {
-      overflow: 'auto',
-      fontFamily: 'inherit',
-      lineHeight: '1.6'
-    },
-    '.cm-content': {
-      padding: '16px 0',
-      caretColor: 'var(--veu-h1-color, #cba6f7)'
-    },
-    '.cm-gutters': {
-      backgroundColor: 'var(--veu-bg-sidebar, #181825)',
-      color: 'var(--veu-text-muted, #6c7086)',
-      borderRight: '1px solid var(--veu-border-color, rgba(255, 255, 255, 0.08))',
-      paddingRight: '6px'
-    },
-    '.cm-activeLineGutter': {
-      backgroundColor: 'rgba(203, 166, 247, 0.12)',
-      color: 'var(--veu-h1-color, #cba6f7)'
-    },
-    '.cm-activeLine': {
-      backgroundColor: 'rgba(255, 255, 255, 0.03)'
-    },
-    '.cm-selectionBackground, ::selection': {
-      backgroundColor: 'rgba(203, 166, 247, 0.25) !important'
-    }
-  });
+  async function initEditor() {
+    if (!containerEl || isDestroyed) return;
+    const seq = ++initSeq;
 
-  function initEditor() {
-    if (!containerEl) return;
+    const [cm, langExt] = await Promise.all([
+      loadCodeMirrorCore(),
+      getLanguageExtension(fileName)
+    ]);
+
+    if (isDestroyed || !containerEl || seq !== initSeq) return;
+
     if (view) {
       view.destroy();
       view = null;
     }
 
-    const langExt = getLanguageExtension(fileName);
+    const veuCodeTheme = cm.EditorView.theme({
+      '&': {
+        height: '100%',
+        fontSize: '13.5px',
+        fontFamily: "ui-monospace, 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace",
+        backgroundColor: 'var(--veu-bg-editor, #1e1e2e) !important',
+        color: 'var(--veu-text-color, #cdd6f4)'
+      },
+      '.cm-scroller': {
+        overflow: 'auto',
+        fontFamily: 'inherit',
+        lineHeight: '1.6'
+      },
+      '.cm-content': {
+        padding: '16px 0',
+        caretColor: 'var(--veu-h1-color, #cba6f7)'
+      },
+      '.cm-gutters': {
+        backgroundColor: 'var(--veu-bg-sidebar, #181825)',
+        color: 'var(--veu-text-muted, #6c7086)',
+        borderRight: '1px solid var(--veu-border-color, rgba(255, 255, 255, 0.08))',
+        paddingRight: '6px'
+      },
+      '.cm-activeLineGutter': {
+        backgroundColor: 'rgba(203, 166, 247, 0.12)',
+        color: 'var(--veu-h1-color, #cba6f7)'
+      },
+      '.cm-activeLine': {
+        backgroundColor: 'rgba(255, 255, 255, 0.03)'
+      },
+      '.cm-selectionBackground, ::selection': {
+        backgroundColor: 'rgba(203, 166, 247, 0.25) !important'
+      }
+    });
+
     const activeTheme = getTheme();
     const isDarkTheme = activeTheme?.isDark ?? true;
     const initialDoc = resolveInitialDisplayContent(content || '', fileName);
 
     const themeExtensions = isDarkTheme
-      ? [oneDark, syntaxHighlighting(oneDarkHighlightStyle, { fallback: true })]
-      : [syntaxHighlighting(defaultHighlightStyle, { fallback: true })];
+      ? [cm.oneDark, cm.syntaxHighlighting(cm.oneDarkHighlightStyle, { fallback: true })]
+      : [cm.syntaxHighlighting(cm.defaultHighlightStyle, { fallback: true })];
 
-    const state = EditorState.create({
+    const state = cm.EditorState.create({
       doc: initialDoc,
       extensions: [
-        lineNumbers(),
-        highlightActiveLineGutter(),
-        foldGutter(),
+        cm.lineNumbers(),
+        cm.highlightActiveLineGutter(),
+        cm.foldGutter(),
         veuCodeTheme,
         ...themeExtensions,
         langExt,
-        EditorView.updateListener.of((update) => {
+        cm.EditorView.updateListener.of((update) => {
           if (update.docChanged && !ignoreProgrammaticUpdate) {
             const val = update.state.doc.toString();
+            rawOriginalContent = val;
             content = val;
+            docLines = update.state.doc.lines;
             isVisualFormatted = false;
             if (onContentChange) {
               onContentChange(val);
             }
           }
         }),
-        EditorView.lineWrapping
+        cm.EditorView.lineWrapping
       ]
     });
 
-    view = new EditorView({
+    view = new cm.EditorView({
       state,
       parent: containerEl
     });
+    docLines = view.state.doc.lines;
 
     setTimeout(() => {
       try {
@@ -285,6 +339,7 @@
   });
 
   onDestroy(() => {
+    isDestroyed = true;
     if (copyTimeout) clearTimeout(copyTimeout);
     if (view) {
       view.destroy();
@@ -292,7 +347,7 @@
     }
   });
 
-  $: lineCount = content ? content.split('\n').length : 0;
+  $: lineCount = view ? docLines : (content ? content.split('\n').length : 0);
   $: charCount = content ? content.length : 0;
 </script>
 

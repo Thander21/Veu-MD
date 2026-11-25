@@ -109,10 +109,10 @@ Every ambiguity is resolved or recorded here - nothing is left silently unclear.
 | --- | --- | --- | --- |
 | PERF-01 | P1: Keystroke & Auto-Save Integrity | Execute | Verified |
 | PERF-02 | P1: Keystroke & Auto-Save Integrity | Execute | Verified |
-| PERF-03 | P1: Keystroke & Auto-Save Integrity | Specify | Pending |
-| PERF-04 | P2: Subscription, Timer & Sidebar Task-Scan Hygiene | Specify | Pending |
+| PERF-03 | P1: Keystroke & Auto-Save Integrity | Execute | Verified |
+| PERF-04 | P2: Subscription, Timer & Sidebar Task-Scan Hygiene | Execute | In Progress |
 | PERF-05 | P2: Editor Responsiveness, $O(N)$ Conversions & Lazy CodeMirror | Specify | Pending |
-| PERF-06 | P2: Editor Responsiveness, $O(N)$ Conversions & Lazy CodeMirror | Specify | Pending |
+| PERF-06 | P2: Editor Responsiveness, $O(N)$ Conversions & Lazy CodeMirror | Execute | Verified |
 | PERF-08 | P2: Subscription, Timer & Sidebar Task-Scan Hygiene | Specify | Pending |
 
 **Coverage:** 7 total, 0 mapped to tasks, 7 unmapped ⚠️

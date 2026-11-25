@@ -128,12 +128,12 @@ T6 → T7
 
 **Done when**:
 
-- [ ] `rawOriginalContent = val` is updated inside `updateListener`
-- [ ] `lineCount` uses `view.state.doc.lines`
-- [ ] `copyTimeout` is cleared in `onDestroy`
-- [ ] `@codemirror/*` modules are loaded via dynamic `import()` with an unmount guard
-- [ ] Unit tests in `scripts/test_performance_refactoring.mjs` cover `PERF-03`, `PERF-04` (AC 3), and `PERF-06`
-- [ ] Gate check passes: `npm run check; npm run test:unit`
+- [x] `rawOriginalContent = val` is updated inside `updateListener`
+- [x] `lineCount` uses `view.state.doc.lines`
+- [x] `copyTimeout` is cleared in `onDestroy`
+- [x] `@codemirror/*` modules are loaded via dynamic `import()` with an unmount guard
+- [x] Unit tests in `scripts/test_performance_refactoring.mjs` cover `PERF-03`, `PERF-04` (AC 3), and `PERF-06`
+- [x] Gate check passes: `npm run check; npm run test:unit`
 
 **Tests**: unit
 **Gate**: quick

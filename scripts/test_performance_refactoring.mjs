@@ -46,3 +46,32 @@ assert.ok(
   'App.svelte deve unificar handleEditorContentChange e handleSecondaryEditorContentChange em updateTabContent'
 );
 console.log('✓ PERF-02 AC5: unified content change handler used for both panes');
+
+// PERF-03 AC6 & AC7, PERF-04 AC3, PERF-06 AC4: CodeViewer fixes
+const codeViewerSvelte = fs.readFileSync(path.join(root, 'src', 'lib', 'components', 'CodeViewer.svelte'), 'utf8');
+assert.ok(
+  codeViewerSvelte.includes('rawOriginalContent = val;'),
+  'CodeViewer.svelte deve sincronizar rawOriginalContent = val no updateListener'
+);
+console.log('✓ PERF-03 AC6: CodeViewer syncs rawOriginalContent on edit');
+
+assert.ok(
+  codeViewerSvelte.includes('view.state.doc.lines'),
+  'CodeViewer.svelte deve ler view.state.doc.lines para lineCount'
+);
+console.log('✓ PERF-03 AC7: CodeViewer uses view.state.doc.lines for lineCount');
+
+assert.ok(
+  !codeViewerSvelte.includes("import { EditorView,") &&
+    codeViewerSvelte.includes("import('@codemirror/view')") &&
+    codeViewerSvelte.includes("import('@codemirror/lang-json')") &&
+    codeViewerSvelte.includes('isDestroyed'),
+  'CodeViewer.svelte deve carregar @codemirror/* dinamicamente via import() com guarda de unmount'
+);
+console.log('✓ PERF-06 AC4: CodeViewer lazy-loads CodeMirror modules via dynamic import');
+
+assert.ok(
+  codeViewerSvelte.includes('if (copyTimeout) clearTimeout(copyTimeout);'),
+  'CodeViewer.svelte deve limpar copyTimeout no onDestroy'
+);
+console.log('✓ PERF-04 AC3: CodeViewer clears copyTimeout in onDestroy');

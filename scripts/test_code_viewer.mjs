@@ -49,9 +49,9 @@ const codeViewerPath = join(root, 'src', 'lib', 'components', 'CodeViewer.svelte
 const codeViewerContent = readFileSync(codeViewerPath, 'utf8');
 
 assert(
-  codeViewerContent.includes("from '@codemirror/view'") &&
-  codeViewerContent.includes("from '@codemirror/state'") &&
-  codeViewerContent.includes("from '@codemirror/language'"),
+  (codeViewerContent.includes("from '@codemirror/view'") || codeViewerContent.includes("import('@codemirror/view')")) &&
+  (codeViewerContent.includes("from '@codemirror/state'") || codeViewerContent.includes("import('@codemirror/state')")) &&
+  (codeViewerContent.includes("from '@codemirror/language'") || codeViewerContent.includes("import('@codemirror/language')")),
   'CodeViewer.svelte deve utilizar os pacotes modulares centrais do CodeMirror 6'
 );
 
@@ -63,13 +63,13 @@ assert(
 );
 
 assert(
-  codeViewerContent.includes("from '@codemirror/lang-json'") &&
-  codeViewerContent.includes("from '@codemirror/lang-javascript'") &&
-  codeViewerContent.includes("from '@codemirror/lang-html'") &&
-  codeViewerContent.includes("from '@codemirror/lang-css'") &&
-  codeViewerContent.includes("from '@codemirror/lang-rust'") &&
-  codeViewerContent.includes("from '@codemirror/lang-python'") &&
-  codeViewerContent.includes("from '@codemirror/lang-yaml'"),
+  (codeViewerContent.includes("from '@codemirror/lang-json'") || codeViewerContent.includes("import('@codemirror/lang-json')")) &&
+  (codeViewerContent.includes("from '@codemirror/lang-javascript'") || codeViewerContent.includes("import('@codemirror/lang-javascript')")) &&
+  (codeViewerContent.includes("from '@codemirror/lang-html'") || codeViewerContent.includes("import('@codemirror/lang-html')")) &&
+  (codeViewerContent.includes("from '@codemirror/lang-css'") || codeViewerContent.includes("import('@codemirror/lang-css')")) &&
+  (codeViewerContent.includes("from '@codemirror/lang-rust'") || codeViewerContent.includes("import('@codemirror/lang-rust')")) &&
+  (codeViewerContent.includes("from '@codemirror/lang-python'") || codeViewerContent.includes("import('@codemirror/lang-python')")) &&
+  (codeViewerContent.includes("from '@codemirror/lang-yaml'") || codeViewerContent.includes("import('@codemirror/lang-yaml')")),
   'CodeViewer.svelte deve incluir extensões oficiais de linguagem (JSON, JS/TS, HTML, CSS, Rust, Python, YAML)'
 );
 
