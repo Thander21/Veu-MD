@@ -91,10 +91,10 @@ T2 → T3
 
 **Done when**:
 
-- [ ] `scripts/test_ipc_and_ringbuffer.mjs` no longer exists on disk
-- [ ] `git grep "appendBlockWithRingBuffer"` returns 0 matches in `scripts/` and `src/`
-- [ ] Gate check passes: `npm test`
-- [ ] Test count: 26 suites pass
+- [x] `scripts/test_ipc_and_ringbuffer.mjs` no longer exists on disk
+- [x] `git grep "appendBlockWithRingBuffer"` returns 0 matches in `scripts/` and `src/`
+- [x] Gate check passes: `npm test`
+- [x] Test count: 26 suites pass
 
 **Tests**: unit
 **Gate**: build
