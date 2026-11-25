@@ -37,7 +37,7 @@ const nodeViewPath = join(root, 'src', 'lib', 'editor', 'mathNodeView.ts');
 const nodeViewContent = readFileSync(nodeViewPath, 'utf8');
 
 assert(
-  nodeViewContent.includes("import katex from 'katex';"),
+  nodeViewContent.includes("import katex from 'katex';") || nodeViewContent.includes("import('katex')"),
   'mathNodeView.ts deve importar katex'
 );
 

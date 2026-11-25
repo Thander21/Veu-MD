@@ -1,6 +1,13 @@
-import katex from 'katex';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
+
+let katexPromise: Promise<typeof import('katex')['default']> | null = null;
+function getKatex() {
+  if (!katexPromise) {
+    katexPromise = import('katex').then((m) => m.default);
+  }
+  return katexPromise;
+}
 
 /**
  * Cria um NodeView para fórmulas matemáticas inline ($latex$)
@@ -29,8 +36,10 @@ export function createMathInlineNodeView(
 
   let isEditing = false;
 
-  function renderMath(latex: string) {
+  async function renderMath(latex: string) {
+    renderContainer.className = 'veu-math-render';
     try {
+      const katex = await getKatex();
       katex.render(latex || '\\dots', renderContainer, {
         throwOnError: false,
         displayMode: false
@@ -143,8 +152,10 @@ export function createMathBlockNodeView(
 
   let isEditing = false;
 
-  function renderMath(latex: string) {
+  async function renderMath(latex: string) {
+    renderContainer.className = 'veu-math-render';
     try {
+      const katex = await getKatex();
       katex.render(latex || '\\dots', renderContainer, {
         throwOnError: false,
         displayMode: true

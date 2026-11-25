@@ -1,4 +1,3 @@
-import mermaid from 'mermaid';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 
@@ -46,13 +45,25 @@ export const VEU_MERMAID_CONFIG = {
   securityLevel: 'strict' as const
 };
 
-// Inicializa o engine Mermaid de modo desacoplado
-let mermaidInitialized = false;
-function initMermaid() {
-  if (!mermaidInitialized) {
-    mermaid.initialize(VEU_MERMAID_CONFIG);
-    mermaidInitialized = true;
+// Inicializa o engine Mermaid sob demanda (lazy-load para preservar cold start)
+let mermaidPromise: Promise<typeof import('mermaid')['default']> | null = null;
+async function getMermaid() {
+  if (!mermaidPromise) {
+    mermaidPromise = import('mermaid').then((mod) => {
+      const m = mod.default;
+      m.initialize(VEU_MERMAID_CONFIG);
+      return m;
+    });
   }
+  return mermaidPromise;
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
 /**
@@ -63,8 +74,6 @@ export function createMermaidNodeView(
   view: EditorView,
   getPos: () => number | undefined
 ) {
-  initMermaid();
-
   const dom = document.createElement('div');
   dom.className = 'veu-mermaid-node';
   dom.setAttribute('data-mermaid', node.attrs.code || '');
@@ -136,6 +145,7 @@ export function createMermaidNodeView(
     const uniqueId = `mermaid-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
 
     try {
+      const mermaid = await getMermaid();
       const { svg } = await mermaid.render(uniqueId, cleanCode);
       if (currentRender === renderCounter) {
         renderContainer.innerHTML = svg;
@@ -155,7 +165,7 @@ export function createMermaidNodeView(
         renderContainer.innerHTML = `
           <div class="veu-mermaid-error">
             <strong>Erro no Diagrama Mermaid:</strong>
-            <p>${err?.message || 'Sintaxe inválida'}</p>
+            <p>${escapeHtml(String(err?.message || 'Sintaxe inválida'))}</p>
           </div>
         `;
       }

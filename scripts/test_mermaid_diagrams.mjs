@@ -32,7 +32,7 @@ const nodeViewPath = join(root, 'src', 'lib', 'editor', 'mermaidNodeView.ts');
 const nodeViewContent = readFileSync(nodeViewPath, 'utf8');
 
 assert(
-  nodeViewContent.includes("import mermaid from 'mermaid';"),
+  nodeViewContent.includes("import mermaid from 'mermaid';") || nodeViewContent.includes("import('mermaid')"),
   'mermaidNodeView.ts deve importar o engine mermaid'
 );
 
