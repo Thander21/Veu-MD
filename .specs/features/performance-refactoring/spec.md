@@ -108,7 +108,7 @@ Every ambiguity is resolved or recorded here - nothing is left silently unclear.
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
 | PERF-01 | P1: Keystroke & Auto-Save Integrity | Execute | Verified |
-| PERF-02 | P1: Keystroke & Auto-Save Integrity | Specify | Pending |
+| PERF-02 | P1: Keystroke & Auto-Save Integrity | Execute | Verified |
 | PERF-03 | P1: Keystroke & Auto-Save Integrity | Specify | Pending |
 | PERF-04 | P2: Subscription, Timer & Sidebar Task-Scan Hygiene | Specify | Pending |
 | PERF-05 | P2: Editor Responsiveness, $O(N)$ Conversions & Lazy CodeMirror | Specify | Pending |

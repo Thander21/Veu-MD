@@ -107,11 +107,11 @@ T6 → T7
 
 **Done when**:
 
-- [ ] `saveTab` only sets `targetTab.isDirty = false` when `targetTab.content === savedContent`
-- [ ] `handleSelectTab` strips YAML frontmatter via `extractFrontmatter(diskContent)` for Markdown tabs
-- [ ] Primary and secondary content changes use one shared parameterized helper
-- [ ] Unit tests in `scripts/test_performance_refactoring.mjs` cover `PERF-02` AC 3, AC 4, AC 5
-- [ ] Gate check passes: `npm run check; npm run test:unit`
+- [x] `saveTab` only sets `targetTab.isDirty = false` when `targetTab.content === savedContent`
+- [x] `handleSelectTab` strips YAML frontmatter via `extractFrontmatter(diskContent)` for Markdown tabs
+- [x] Primary and secondary content changes use one shared parameterized helper
+- [x] Unit tests in `scripts/test_performance_refactoring.mjs` cover `PERF-02` AC 3, AC 4, AC 5
+- [x] Gate check passes: `npm run check; npm run test:unit`
 
 **Tests**: unit
 **Gate**: quick

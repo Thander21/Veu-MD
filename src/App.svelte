@@ -1378,13 +1378,16 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     }
 
     try {
-      let contentToSave = targetTab.content;
+      const savedContent = targetTab.content;
+      let contentToSave = savedContent;
       if (targetTab.isMarkdown && targetTab.frontmatter) {
-        contentToSave = attachFrontmatter(targetTab.content, targetTab.frontmatter);
+        contentToSave = attachFrontmatter(savedContent, targetTab.frontmatter);
       }
       await fsService.writeTextFile(targetTab.path, contentToSave);
-      targetTab.isDirty = false;
-      tabs = [...tabs];
+      if (targetTab.content === savedContent) {
+        targetTab.isDirty = false;
+        tabs = [...tabs];
+      }
 
       // Sincronização em segundo plano não-bloqueante (Zero-Server Cloud Sync)
       if (targetTab.isMarkdown) {
@@ -1408,20 +1411,20 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     await saveTab(activeTab);
   }
 
-  function handleEditorContentChange(newMarkdown: string) {
-    if (!activeTab) return;
-    if (activeTab.content !== newMarkdown) {
-      activeTab.content = newMarkdown;
+  function updateTabContent(targetTab: TabItem | null, newMarkdown: string) {
+    if (!targetTab) return;
+    if (targetTab.content !== newMarkdown) {
+      targetTab.content = newMarkdown;
 
       // Auto-save inteligente isolado por aba quando há uma pasta aberta
       if (currentFolderPath) {
-        const wasDirty = activeTab.isDirty;
-        activeTab.isDirty = true;
+        const wasDirty = targetTab.isDirty;
+        targetTab.isDirty = true;
         if (!wasDirty) {
           tabs = [...tabs];
         }
 
-        const tabId = activeTab.id;
+        const tabId = targetTab.id;
         scheduleTabAutoSave(tabId, () => {
           const t = tabs.find((x) => x.id === tabId);
           if (t && t.isDirty) {
@@ -1432,26 +1435,12 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     }
   }
 
+  function handleEditorContentChange(newMarkdown: string) {
+    updateTabContent(activeTab, newMarkdown);
+  }
+
   function handleSecondaryEditorContentChange(newMarkdown: string) {
-    if (!secondaryTab) return;
-    if (secondaryTab.content !== newMarkdown) {
-      secondaryTab.content = newMarkdown;
-
-      if (currentFolderPath) {
-        secondaryTab.isDirty = true;
-        tabs = [...tabs];
-
-        const tabId = secondaryTab.id;
-        scheduleTabAutoSave(tabId, () => {
-          const t = tabs.find((x) => x.id === tabId);
-          if (t && t.isDirty) {
-            saveTab(t);
-          }
-        }, 1000);
-      } else {
-        tabs = [...tabs];
-      }
-    }
+    updateTabContent(secondaryTab, newMarkdown);
   }
 
   function toggleSplitView() {
@@ -1533,8 +1522,14 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       try {
         const diskContent = await fsService.readTextFile(targetTab.path);
         if (diskContent !== targetTab.content) {
-          targetTab.content = diskContent;
-          tabs = [...tabs];
+          const parsed = targetTab.isMarkdown
+            ? extractFrontmatter(diskContent)
+            : { frontmatter: null, body: diskContent };
+          if (parsed.body !== targetTab.content || parsed.frontmatter !== (targetTab.frontmatter ?? null)) {
+            targetTab.content = parsed.body;
+            targetTab.frontmatter = parsed.frontmatter;
+            tabs = [...tabs];
+          }
         }
       } catch {
         // Ignora silenciosamente se o arquivo não estiver disponível
