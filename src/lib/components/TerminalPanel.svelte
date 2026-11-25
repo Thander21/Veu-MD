@@ -317,7 +317,7 @@
   }
 
   let activeLockedTask: LockedTask | null = null;
-  taskLockStore.subscribe((task) => {
+  const unsubscribeTaskLock = taskLockStore.subscribe((task) => {
     activeLockedTask = task;
   });
 
@@ -848,8 +848,14 @@
     fitAll();
   }
 
+  let activeResizeCleanup: (() => void) | null = null;
+
   function startResize(e: MouseEvent) {
     if (isMaximized) return;
+    if (activeResizeCleanup) {
+      activeResizeCleanup();
+      activeResizeCleanup = null;
+    }
     isResizing = true;
     document.body.style.userSelect = "none";
     const startY = e.clientY;
@@ -875,14 +881,20 @@
       fitAll();
     }
 
-    function onMouseUp() {
+    function cleanup() {
       isResizing = false;
       document.body.style.userSelect = "";
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("mouseup", onMouseUp);
+    }
+
+    function onMouseUp() {
+      cleanup();
+      activeResizeCleanup = null;
       fitAll();
     }
 
+    activeResizeCleanup = cleanup;
     window.addEventListener("mousemove", onMouseMove);
     window.addEventListener("mouseup", onMouseUp);
   }
@@ -1019,6 +1031,13 @@
 
   onDestroy(() => {
     if (unsubscribeTheme) unsubscribeTheme();
+    if (unsubscribeTaskLock) unsubscribeTaskLock();
+    if (copyTimeout) clearTimeout(copyTimeout);
+    if (insertTimeout) clearTimeout(insertTimeout);
+    if (activeResizeCleanup) {
+      activeResizeCleanup();
+      activeResizeCleanup = null;
+    }
     if (resizeObserver) resizeObserver.disconnect();
     allTabs.forEach((t) => {
       if (t.unlisten) t.unlisten();

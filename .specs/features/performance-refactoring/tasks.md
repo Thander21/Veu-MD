@@ -191,11 +191,11 @@ T6 → T7
 
 **Done when**:
 
-- [ ] `taskLockStore` subscription is unsubscribed in `onDestroy`
-- [ ] `copyTimeout`, `insertTimeout`, and tracked resize/focus timers are cleared in `onDestroy`
-- [ ] Active `window` resize listeners (`mousemove`/`mouseup`) are removed in `onDestroy`
-- [ ] Unit tests in `scripts/test_performance_refactoring.mjs` cover `PERF-04` AC 1 and AC 2
-- [ ] Gate check passes: `npm run check; npm run test:unit`
+- [x] `taskLockStore` subscription is unsubscribed in `onDestroy`
+- [x] `copyTimeout`, `insertTimeout`, and tracked resize/focus timers are cleared in `onDestroy`
+- [x] Active `window` resize listeners (`mousemove`/`mouseup`) are removed in `onDestroy`
+- [x] Unit tests in `scripts/test_performance_refactoring.mjs` cover `PERF-04` AC 1 and AC 2
+- [x] Gate check passes: `npm run check; npm run test:unit`
 
 **Tests**: unit
 **Gate**: quick

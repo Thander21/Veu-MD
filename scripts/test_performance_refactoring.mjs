@@ -142,3 +142,15 @@ try {
   await viteServer.close();
 }
 console.log('✓ PERF-05 AC3: ProseMirror converters use single-pass reverse-order replacement');
+
+// PERF-04 AC2: TerminalPanel timers and window resize listeners cleaned up in onDestroy
+const termPanelSvelte = fs.readFileSync(path.join(root, 'src', 'lib', 'components', 'TerminalPanel.svelte'), 'utf8');
+assert.ok(
+  termPanelSvelte.includes('unsubscribeTaskLock') &&
+    termPanelSvelte.includes('if (unsubscribeTaskLock) unsubscribeTaskLock();') &&
+    termPanelSvelte.includes('if (copyTimeout) clearTimeout(copyTimeout);') &&
+    termPanelSvelte.includes('if (insertTimeout) clearTimeout(insertTimeout);') &&
+    termPanelSvelte.includes('if (activeResizeCleanup)'),
+  'TerminalPanel.svelte deve limpar unsubscribeTaskLock, timers e listeners de resize no onDestroy'
+);
+console.log('✓ PERF-04 AC2: TerminalPanel timers and window resize listeners cleaned up in onDestroy');
