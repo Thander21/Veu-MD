@@ -11,6 +11,8 @@ Regras operacionais derivadas de auditorias reais do repositório para prevenir 
 - **Diretivas `class:` em Componentes**: Nunca aplique `class:nome={cond}` diretamente em componentes importados (como ícones `lucide-svelte`); envolva o componente em um elemento HTML (`<span class:nome={cond}>...</span>`).
 - **Escape em Modais sobre `xterm.js`**: Modais que usam `<svelte:window>` para fechar com `Escape` devem usar o modificador `|capture` (`on:keydown|capture={...}`) com `e.stopPropagation()` para não serem bloqueados pelo handler do terminal.
 - **`CodeViewer.svelte` (`FILE-02`)**: Nunca adicione `EditorState.readOnly.of(true)` ou `EditorView.editable.of(false)` estáticos no `CodeViewer.svelte` (validado por `test_sidebar_refinement.mjs`).
+- **Métricas Derivadas vs `ignoreProgrammaticUpdate` (`CodeViewer.svelte`)**: Ao usar `ignoreProgrammaticUpdate = true` em `view.dispatch(...)`, atualize métricas de leitura da UI (como `docLines = update.state.doc.lines`) em `if (update.docChanged)` **antes** de checar `if (!ignoreProgrammaticUpdate)`, evitando contadores obsoletos em formatações ou trocas de aba.
+- **Timers Rastreados no `onDestroy`**: Nunca dispare `setTimeout` avulsos para retries de layout/foco (`fitAll`, `focus`) em componentes montáveis/desmontáveis; registre os handles em um `Set` (`scheduleTimer`) e limpe todos no `onDestroy`.
 
 ## 3. Backend Rust (Windows)
 - Todo `std::process::Command` em `src-tauri/src/` (como `git`, `explorer.exe` ou CLIs em background) **DEVE** configurar a flag `CREATE_NO_WINDOW` no Windows para evitar janelas de console piscando em builds release:
@@ -37,3 +39,4 @@ Regras operacionais derivadas de auditorias reais do repositório para prevenir 
 - **Conventional Commits no `check_commit.py`**: Use exclusivamente os tipos aceitos (`feat`, `fix`, `refactor`, `docs`, `test`, `style`, `perf`, `build`, `ci`, `chore`); tipos como `security` falham no gate.
 - **Validação Conjunta Unit + E2E**: Ao alterar contratos de UI, lazy-loading (`import()`) ou assinaturas (`async fn`), rode **ambos** `npm run test:unit` e `npm run test:e2e` para evitar divergência entre assertions estáticas (`scripts/test_*.mjs`) e testes reais Playwright.
 - **Edições Seguras em Arquivos Grandes**: Ao usar `edit_file` em arquivos grandes (como `src/App.svelte`), forneça sempre um `Target` multi-linha único (nunca fechamentos curtos como `  });`).
+- **Testes Estáticos com Escopo de Bloco (`scripts/test_*.mjs`)**: Evite `.includes(...)` no texto inteiro de um `.svelte`/`.ts`; recorte explicitamente o bloco alvo (`onDestroy`, `dispatchTransaction`, `updateListener`, função específica) antes de validar e combine com execução em runtime (`vite ssrLoadModule`) sempre que houver lógica pura testável.
