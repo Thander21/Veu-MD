@@ -75,3 +75,20 @@ assert.ok(
   'CodeViewer.svelte deve limpar copyTimeout no onDestroy'
 );
 console.log('✓ PERF-04 AC3: CodeViewer clears copyTimeout in onDestroy');
+
+// PERF-05 AC1 & AC2: Editor selection-only vs debounced docChanged metrics
+const editorSvelte = fs.readFileSync(path.join(root, 'src', 'lib', 'components', 'Editor.svelte'), 'utf8');
+const handleSelSlice = editorSvelte.slice(editorSvelte.indexOf('function handleSelection('), editorSvelte.indexOf('export function alignTypewriter('));
+assert.ok(
+  !handleSelSlice.includes('onHeadingsChange(') && !handleSelSlice.includes('onStatsChange('),
+  'handleSelection não deve recalcular headings ou stats em mudanças apenas de cursor'
+);
+console.log('✓ PERF-05 AC1: selection-only updates skip headings and stats recalculation');
+
+assert.ok(
+  editorSvelte.includes('scheduleMetricsUpdate(') &&
+    editorSvelte.includes('200') &&
+    editorSvelte.includes('if (statsDebounceTimer)'),
+  'Editor.svelte deve agendar recálculo de métricas com debounce de 200ms em docChanged e limpar no onDestroy'
+);
+console.log('✓ PERF-05 AC2: docChanged triggers 200ms debounced headings and stats update');

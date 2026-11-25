@@ -150,11 +150,11 @@ T6 → T7
 
 **Done when**:
 
-- [ ] Selection changes without `docChanged` do not call `onHeadingsChange` or `onStatsChange`
-- [ ] `docChanged === true` triggers a 200ms debounced recalculation of headings and stats
-- [ ] Pending debounce timer is cleared in `onDestroy`
-- [ ] Unit tests in `scripts/test_performance_refactoring.mjs` cover `PERF-05` AC 1 and AC 2
-- [ ] Gate check passes: `npm run check; npm run test:unit`
+- [x] Selection changes without `docChanged` do not call `onHeadingsChange` or `onStatsChange`
+- [x] `docChanged === true` triggers a 200ms debounced recalculation of headings and stats
+- [x] Pending debounce timer is cleared in `onDestroy`
+- [x] Unit tests in `scripts/test_performance_refactoring.mjs` cover `PERF-05` AC 1 and AC 2
+- [x] Gate check passes: `npm run check; npm run test:unit`
 
 **Tests**: unit
 **Gate**: quick

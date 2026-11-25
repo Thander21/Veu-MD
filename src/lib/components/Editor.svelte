@@ -47,6 +47,47 @@
     return lines.join('\n\n');
   }
 
+  let statsDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function recalculateDocumentMetrics(view: EditorView) {
+    const { state } = view;
+
+    // 1. Extrai Sumário (Headings H1..H6)
+    const headings: HeadingItem[] = [];
+    state.doc.descendants((node, pos) => {
+      if (node.type.name === 'heading') {
+        headings.push({
+          id: `h-${pos}`,
+          text: node.textContent,
+          level: node.attrs.level,
+          pos
+        });
+      }
+    });
+    onHeadingsChange(headings);
+
+    // 2. Estatísticas de Texto (Palavras / Caracteres / Tokens)
+    const text = state.doc.textContent;
+    const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+    const chars = text.length;
+    const tokens = chars === 0 ? 0 : estimateTokens(text);
+    const readMinutes = Math.max(1, Math.ceil(words / 200));
+    onStatsChange({
+      words,
+      chars,
+      tokens,
+      readTime: `${readMinutes} min de leitura`
+    });
+  }
+
+  function scheduleMetricsUpdate(view: EditorView) {
+    if (statsDebounceTimer) clearTimeout(statsDebounceTimer);
+    statsDebounceTimer = setTimeout(() => {
+      statsDebounceTimer = null;
+      recalculateDocumentMetrics(view);
+    }, 200);
+  }
+
   function handleSelection(view: EditorView) {
     const { state } = view;
     const { from, to, empty } = state.selection;
@@ -63,33 +104,6 @@
     } else {
       floatingVisible = false;
     }
-
-    // 2. Extrai Sumário (Headings H1..H6)
-    const headings: HeadingItem[] = [];
-    state.doc.descendants((node, pos) => {
-      if (node.type.name === 'heading') {
-        headings.push({
-          id: `h-${pos}`,
-          text: node.textContent,
-          level: node.attrs.level,
-          pos
-        });
-      }
-    });
-    onHeadingsChange(headings);
-
-    // 3. Estatísticas de Texto (Palavras / Caracteres / Tokens)
-    const text = state.doc.textContent;
-    const words = text.trim() ? text.trim().split(/\s+/).length : 0;
-    const chars = text.length;
-    const tokens = chars === 0 ? 0 : estimateTokens(text);
-    const readMinutes = Math.max(1, Math.ceil(words / 200));
-    onStatsChange({
-      words,
-      chars,
-      tokens,
-      readTime: `${readMinutes} min de leitura`
-    });
 
     if (typewriterMode) {
       alignTypewriter(view);
@@ -125,6 +139,7 @@
     if (!editorView) return;
     const newState = createEditorState(newContent, handleSelection, () => focusMode);
     editorView.updateState(newState);
+    recalculateDocumentMetrics(editorView);
     onChange(newContent);
   }
 
@@ -157,6 +172,7 @@
             ? veuMarkdownSerializer.serialize(newState.doc)
             : serializePlainText(newState.doc);
           onChange(newContent);
+          scheduleMetricsUpdate(editorView!);
         }
       },
       handlePaste(view, event) {
@@ -226,6 +242,7 @@
     (window as any).__veuActiveEditorView = editorView;
     onEditorReady(editorView);
     handleSelection(editorView);
+    recalculateDocumentMetrics(editorView);
   }
 
   onMount(() => {
@@ -244,6 +261,10 @@
   }
 
   onDestroy(() => {
+    if (statsDebounceTimer) {
+      clearTimeout(statsDebounceTimer);
+      statsDebounceTimer = null;
+    }
     if (editorView) {
       editorView.destroy();
     }
