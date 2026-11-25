@@ -156,9 +156,9 @@ T9 → T10 → T11
 
 **Done when**:
 
-- [ ] `rollback_file_changes` rejects `..` and paths outside canonical `workspace_root`
-- [ ] `read_dir_tree`, `search_in_files`, and `get_workspace_diff` execute in `tauri::async_runtime::spawn_blocking`
-- [ ] Rust unit test `test_rollback_rejects_path_traversal` passes in `cargo test`
+- [x] `rollback_file_changes` rejects `..` and paths outside canonical `workspace_root`
+- [x] `read_dir_tree`, `search_in_files`, and `get_workspace_diff` execute in `tauri::async_runtime::spawn_blocking`
+- [x] Rust unit test `test_rollback_rejects_path_traversal` passes in `cargo test`
 
 **Tests**: unit
 **Gate**: full
@@ -175,8 +175,8 @@ T9 → T10 → T11
 
 **Done when**:
 
-- [ ] `watcher_cmd.rs` debounces burst events (250ms) and skips self-writes (600ms)
-- [ ] Rust unit test `test_watcher_debounce_and_self_write_suppression` passes in `cargo test`
+- [x] `watcher_cmd.rs` debounces burst events (250ms) and skips self-writes (600ms)
+- [x] Rust unit test `test_watcher_debounce_and_self_write_suppression` passes in `cargo test`
 
 **Tests**: unit
 **Gate**: full
