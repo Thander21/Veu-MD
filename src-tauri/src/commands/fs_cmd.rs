@@ -845,4 +845,30 @@ mod tests {
         );
         assert!(res_abs.is_err());
     }
+
+    #[test]
+    fn test_async_fs_and_diff_commands() {
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let test_dir = std::env::temp_dir().join(format!("veu_md_async_test_{}", unique));
+        fs::create_dir_all(&test_dir).unwrap();
+        let sample_file = test_dir.join("hello.md");
+        fs::write(&sample_file, "# Hello").unwrap();
+
+        let tree = tauri::async_runtime::block_on(read_dir_tree(
+            test_dir.to_string_lossy().to_string(),
+        ))
+        .expect("read_dir_tree should succeed on temp dir");
+        assert!(tree.iter().any(|n| n.name == "hello.md"));
+
+        let diff = tauri::async_runtime::block_on(get_workspace_diff(
+            test_dir.to_string_lossy().to_string(),
+        ))
+        .expect("get_workspace_diff should succeed cleanly");
+        assert!(diff.is_empty());
+
+        let _ = fs::remove_dir_all(&test_dir);
+    }
 }

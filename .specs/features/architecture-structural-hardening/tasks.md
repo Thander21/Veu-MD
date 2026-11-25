@@ -288,7 +288,7 @@ Proof: run unit | ▶ Testando: Architecture Structural Hardening... ✓ PASSOU
 Proof: run rust | test commands::watcher_cmd::tests::test_watcher_debounce_and_self_write_suppression ... ok
 
 **C5** - `read_dir_tree`, `search_in_files`, and `get_workspace_diff` run inside `spawn_blocking` (ARCH-07, AC 3)
-Proof: run rust | test commands::fs_cmd::tests::test_search_empty_query ... ok
+Proof: run rust | test commands::fs_cmd::tests::test_async_fs_and_diff_commands ... ok
 
 **C6** - Split View tracks `focusedPane` (`'primary' | 'secondary'`) and routes `TopBar` / `FindReplaceBar` to the active pane (ARCH-06, AC 1, AC 2)
 Proof: run unit | ▶ Testando: Architecture Structural Hardening... ✓ PASSOU
