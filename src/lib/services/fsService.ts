@@ -1,6 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
-import type { FileNode } from '../types';
-import type { SearchMatch } from '../../types/ipc';
+import { ipcInvoke, type FileNode, type SearchMatch } from '../../types/ipc';
 
 export const fsService = {
   async searchInFiles(
@@ -10,7 +8,7 @@ export const fsService = {
     matchWholeWord = false,
     maxResults = 500
   ): Promise<SearchMatch[]> {
-    return await invoke('search_in_files', {
+    return await ipcInvoke('search_in_files', {
       folderPath,
       query,
       matchCase,
@@ -19,55 +17,55 @@ export const fsService = {
     });
   },
   async readDirTree(path: string): Promise<FileNode[]> {
-    return await invoke('read_dir_tree', { path });
+    return await ipcInvoke('read_dir_tree', { path });
   },
 
   async readTextFile(path: string): Promise<string> {
-    return await invoke('read_text_file', { path });
+    return await ipcInvoke('read_text_file', { path });
   },
 
   async readFileBase64(path: string): Promise<string> {
-    return await invoke('read_file_base64', { path });
+    return await ipcInvoke('read_file_base64', { path });
   },
 
   async writeTextFile(path: string, content: string): Promise<void> {
-    await invoke('write_text_file', { path, content });
+    await ipcInvoke('write_text_file', { path, content });
   },
 
   async createEntry(path: string, isDir: boolean): Promise<void> {
-    await invoke('create_entry', { path, isDir });
+    await ipcInvoke('create_entry', { path, isDir });
   },
 
   async renameEntry(oldPath: string, newPath: string): Promise<void> {
-    await invoke('rename_entry', { oldPath, newPath });
+    await ipcInvoke('rename_entry', { oldPath, newPath });
   },
 
   async deleteEntry(path: string): Promise<void> {
-    await invoke('delete_entry', { path });
+    await ipcInvoke('delete_entry', { path });
   },
 
   async moveEntry(sourcePath: string, destinationFolder: string): Promise<string> {
-    return await invoke('move_entry', { sourcePath, destinationFolder });
+    return await ipcInvoke('move_entry', { sourcePath, destinationFolder });
   },
 
   async duplicateEntry(path: string): Promise<string> {
-    return await invoke('duplicate_entry', { path });
+    return await ipcInvoke('duplicate_entry', { path });
   },
 
   async revealInExplorer(path: string): Promise<void> {
-    await invoke('reveal_in_explorer', { path });
+    await ipcInvoke('reveal_in_explorer', { path });
   },
 
   async saveImageAsset(baseDir: string, filename: string, base64Data: string): Promise<string> {
-    return await invoke('save_image_asset', { baseDir, filename, base64Data });
+    return await ipcInvoke('save_image_asset', { baseDir, filename, base64Data });
   },
 
   async watchFile(path: string): Promise<void> {
-    await invoke('watch_file', { path });
+    await ipcInvoke('watch_file', { path });
   },
 
   async unwatchFile(): Promise<void> {
-    await invoke('unwatch_file');
+    await ipcInvoke('unwatch_file');
   },
 
   async getWorkspaceDiff(folderPath: string): Promise<Array<{
@@ -77,10 +75,10 @@ export const fsService = {
     deletions: number;
     diff: string;
   }>> {
-    return await invoke('get_workspace_diff', { folderPath });
+    return await ipcInvoke('get_workspace_diff', { folderPath });
   },
 
   async rollbackFileChanges(folderPath: string, filePath: string): Promise<void> {
-    await invoke('rollback_file_changes', { folderPath, filePath });
+    await ipcInvoke('rollback_file_changes', { folderPath, filePath });
   }
 };
