@@ -193,8 +193,8 @@ T9 → T10 → T11
 
 **Done when**:
 
-- [ ] `tabStore.ts` exports tab state and auto-save schedule/flush helpers
-- [ ] `npm run check` passes with 0 errors
+- [x] `tabStore.ts` exports tab state and auto-save schedule/flush helpers
+- [x] `npm run check` passes with 0 errors
 
 **Tests**: unit
 **Gate**: quick
@@ -211,8 +211,8 @@ T9 → T10 → T11
 
 **Done when**:
 
-- [ ] `modalStore.ts` exports modal state and promise helpers
-- [ ] `npm run check` passes with 0 errors
+- [x] `modalStore.ts` exports modal state and promise helpers
+- [x] `npm run check` passes with 0 errors
 
 **Tests**: unit
 **Gate**: quick
