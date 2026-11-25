@@ -14,6 +14,7 @@
     ListTodo,
     Table,
     Link,
+    Image as ImageIcon,
     Minus,
     Undo,
     Redo,
@@ -48,6 +49,7 @@
   export let onPrint: () => void = () => {};
   export let onCopyHtml: (() => void) | undefined = undefined;
   export let onFormatDocument: () => void = () => {};
+  export let onInsertImage: (() => void) | undefined = undefined;
   export let onToggleThemeSettings: () => void;
   export let themeSettingsOpen: boolean = false;
   export let hasFolder: boolean = false;
@@ -65,6 +67,39 @@
   let currentHeading = 'p';
   let copiedHtmlNotice = false;
   let copyHtmlTimeout: any = null;
+  let linkPopoverOpen = false;
+  let linkUrlInput = '';
+  let linkTextInput = '';
+
+  function openLinkPopover() {
+    if (!editorView) return;
+    const { state } = editorView;
+    const { from, to, empty } = state.selection;
+    linkTextInput = empty ? '' : state.doc.textBetween(from, to, ' ');
+    linkUrlInput = '';
+    linkPopoverOpen = !linkPopoverOpen;
+  }
+
+  function applyLinkFromPopover() {
+    if (!editorView) return;
+    const href = linkUrlInput.trim();
+    if (!href) {
+      linkPopoverOpen = false;
+      return;
+    }
+    const { state, dispatch } = editorView;
+    const linkMark = veuSchema.marks.link.create({ href });
+    const { from, to, empty } = state.selection;
+    if (empty) {
+      const label = linkTextInput.trim() || href;
+      const node = state.schema.text(label, [linkMark]);
+      dispatch(state.tr.replaceSelectionWith(node, false));
+    } else {
+      dispatch(state.tr.addMark(from, to, linkMark));
+    }
+    linkPopoverOpen = false;
+    editorView.focus();
+  }
 
   function triggerCopyHtml() {
     if (onCopyHtml) {
@@ -304,6 +339,45 @@
     <button class="btn icon-btn" title="Linha Divisória" on:click={insertHorizontalRule}>
       <Minus size={16} />
     </button>
+    <div class="link-btn-wrapper">
+      <button class="btn icon-btn" class:active={linkPopoverOpen} title="Inserir Link (URL)" on:click={openLinkPopover}>
+        <Link size={16} />
+      </button>
+      {#if linkPopoverOpen}
+        <div
+          class="link-popover"
+          role="dialog"
+          tabindex="-1"
+          aria-label="Inserir Link"
+          on:keydown={(e) => {
+            if (e.key === 'Escape') linkPopoverOpen = false;
+            if (e.key === 'Enter') applyLinkFromPopover();
+          }}
+        >
+          <input
+            type="text"
+            class="link-input"
+            placeholder="https://..."
+            bind:value={linkUrlInput}
+          />
+          <input
+            type="text"
+            class="link-input"
+            placeholder="Texto do link (opcional)"
+            bind:value={linkTextInput}
+          />
+          <div class="link-popover-actions">
+            <button class="table-mini-btn" on:click={applyLinkFromPopover}>Aplicar</button>
+            <button class="table-mini-btn" on:click={() => (linkPopoverOpen = false)}>Cancelar</button>
+          </div>
+        </div>
+      {/if}
+    </div>
+    {#if onInsertImage}
+      <button class="btn icon-btn" title="Inserir Imagem Local" on:click={onInsertImage}>
+        <ImageIcon size={16} />
+      </button>
+    {/if}
 
     <div class="sub-divider"></div>
 
@@ -565,6 +639,44 @@
     font-size: 13px;
     outline: none;
     cursor: pointer;
+  }
+
+  .link-btn-wrapper {
+    position: relative;
+    display: inline-flex;
+  }
+
+  .link-popover {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 60;
+    width: 240px;
+    padding: 8px;
+    background-color: var(--veu-bg-sidebar);
+    border: 1px solid var(--veu-border-color);
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .link-input {
+    width: 100%;
+    padding: 4px 8px;
+    font-size: 12px;
+    background-color: var(--veu-bg-app);
+    color: var(--veu-text-color);
+    border: 1px solid var(--veu-border-color);
+    border-radius: 4px;
+    outline: none;
+  }
+
+  .link-popover-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 4px;
   }
 </style>
 

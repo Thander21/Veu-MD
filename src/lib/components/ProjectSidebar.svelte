@@ -204,13 +204,16 @@
         <div
           class="popover-backdrop"
           on:click={closeRecentMenu}
+          on:keydown={(e) => e.key === 'Escape' && closeRecentMenu()}
           role="presentation"
         ></div>
 
         <div
           class="recent-popover"
           role="dialog"
+          tabindex="-1"
           aria-label="Projetos Recentes"
+          on:keydown={(e) => e.key === 'Escape' && closeRecentMenu()}
         >
           <div class="popover-header">
             <div class="header-title">

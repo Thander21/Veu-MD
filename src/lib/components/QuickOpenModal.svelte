@@ -19,7 +19,17 @@
   let selectedIndex: number = 0;
   let inputEl: HTMLInputElement | null = null;
 
-  // Extrai todos os arquivos editáveis (.md, .txt, .markdown, .log) em memória
+  const BINARY_SKIP_EXTENSIONS = new Set([
+    'exe', 'dll', 'so', 'dylib', 'bin', 'iso', 'apk', 'msi',
+    'zip', 'rar', '7z', 'tar', 'gz', 'bz2',
+    'pdf', 'docx', 'xlsx', 'pptx',
+    'mp3', 'wav', 'ogg', 'flac', 'aac',
+    'mp4', 'mkv', 'avi', 'mov', 'webm', 'flv',
+    'woff', 'woff2', 'ttf', 'otf', 'eot', 'ico',
+    'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'tiff', 'psd'
+  ]);
+
+  // Extrai todos os arquivos de texto/código editáveis ou visualizáveis em memória
   function flattenFiles(nodes: FileNode[], baseDir: string): FlattenedFile[] {
     const list: FlattenedFile[] = [];
 
@@ -28,8 +38,8 @@
         if (item.is_dir && item.children) {
           traverse(item.children);
         } else if (!item.is_dir) {
-          const ext = item.extension?.toLowerCase();
-          if (ext === 'md' || ext === 'markdown' || ext === 'txt' || ext === 'log') {
+          const ext = item.extension?.toLowerCase() || '';
+          if (!ext || !BINARY_SKIP_EXTENSIONS.has(ext)) {
             const relPath = baseDir && item.path.startsWith(baseDir)
               ? item.path.slice(baseDir.length).replace(/^[\\\/]/, '')
               : item.name;

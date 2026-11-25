@@ -46,21 +46,29 @@
   } from "../stores/terminalStore";
 
   export let projectId: string = "default";
-  export const onSubmitDecision:
-    | ((payload: { choice: string; rationale: string; question: string }) => void)
-    | undefined = undefined;
 
   let outputTailBySession: Record<string, string> = {};
   let runningBySession: Record<string, boolean> = {};
+  let exitedBySession: Record<string, number | null> = {};
+  let pendingInitialPromptBySession: Record<string, string> = {};
+  let exitUnlistenBySession: Record<string, UnlistenFn> = {};
   let pendingAiLaunchId: OrchestratorProviderId | null = null;
 
   $: activeTail = activeTermId ? outputTailBySession[activeTermId] || "" : "";
   $: activeIsRunning = activeTermId ? Boolean(runningBySession[activeTermId]) : false;
+  $: activeExitCode = activeTermId ? (exitedBySession[activeTermId] ?? null) : null;
   $: footerState = resolveFooterActionsState({
     hasPendingDecision: false,
     stdoutTail: activeTail,
     isCommandRunning: activeIsRunning,
   });
+
+  function handleApproveCommand() {
+    const tab = getActiveTab();
+    if (!tab) return;
+    writeTerminalIpc(tab.id, "y\r");
+    tab.termInstance?.focus();
+  }
 
   function handleAbortCommand() {
     const tab = getActiveTab();
@@ -78,16 +86,19 @@
     }
     const tab = getActiveTab();
     if (!tab) return;
-    await injectToActiveTerminal(command + "\r");
-    runningBySession = { ...runningBySession, [tab.id]: true };
+    const targetTabId = tab.id;
     if (initialPrompt) {
-      const targetTabId = tab.id;
+      pendingInitialPromptBySession[targetTabId] = initialPrompt;
+      // Fallback de segurança caso a CLI não emita prompt detectável em 3.5s
       setTimeout(() => {
-        if (allTabs.some((t) => t.id === targetTabId)) {
+        if (pendingInitialPromptBySession[targetTabId] === initialPrompt && allTabs.some((t) => t.id === targetTabId)) {
+          delete pendingInitialPromptBySession[targetTabId];
           writeTerminalIpc(targetTabId, initialPrompt + "\r").catch(() => {});
         }
-      }, 2800);
+      }, 3500);
     }
+    await injectToActiveTerminal(command + "\r");
+    runningBySession = { ...runningBySession, [targetTabId]: true };
   }
   export let visible: boolean = false;
   export let currentFolderPath: string = "";
@@ -316,14 +327,14 @@
     injectToActiveTerminal(prompt);
   }
 
-  function syncTerminalVisuals(tab: TermTab) {
+  function syncTerminalVisuals(tab: TermTab, clearAtlas = true) {
     if (!tab.termInstance) return;
     const termTheme = getXtermTheme(currentThemeConfig || getTheme());
     tab.termInstance.options.theme = termTheme;
     tab.termInstance.options.cursorBlink = true;
     tab.termInstance.options.cursorStyle = "block";
     tab.termInstance.options.cursorInactiveStyle = "block";
-    if (tab.webglAddon) {
+    if (clearAtlas && tab.webglAddon) {
       try {
         tab.webglAddon.clearTextureAtlas();
       } catch {}
@@ -363,7 +374,7 @@
                   t.termInstance.rows,
                 ).catch(() => {});
               }
-              syncTerminalVisuals(t);
+              syncTerminalVisuals(t, false);
               if (keepBottom) {
                 t.termInstance.scrollToBottom();
               }
@@ -441,6 +452,15 @@
       console.warn(`[Terminal] Container DOM não localizado para ${id}`);
       allTabs = allTabs.filter((t) => t.id !== id);
       return;
+    }
+
+    // Aguarda brevemente o carregamento das fontes antes de abrir o xterm/WebGL
+    // para que o texture atlas inicial já seja construído com métricas e cores corretas.
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      await Promise.race([
+        document.fonts.ready.catch(() => {}),
+        new Promise((r) => setTimeout(r, 250)),
+      ]);
     }
 
     const termTheme = getXtermTheme(currentThemeConfig || getTheme());
@@ -660,7 +680,7 @@
         }
       });
 
-      // 1. Registra o listener IPC ANTES de disparar spawn_terminal,
+      // 1. Registra os listeners IPC ANTES de disparar spawn_terminal,
       // garantindo que nenhum byte do banner ou prompt inicial seja perdido!
       newTab.unlisten = await listen(`term-output-${id}`, (event: any) => {
         const payload = String(event.payload || "");
@@ -678,6 +698,17 @@
           runningBySession = { ...runningBySession, [id]: false };
         }
 
+        // Envia initialPrompt assim que a CLI emitir saída pronta (evita delay cego)
+        const pendingPrompt = pendingInitialPromptBySession[id];
+        if (pendingPrompt && (payload.includes(">") || payload.includes("?") || payload.includes("❯") || detectPromptIdle(nextTail))) {
+          delete pendingInitialPromptBySession[id];
+          setTimeout(() => {
+            if (allTabs.some((t) => t.id === id)) {
+              writeTerminalIpc(id, pendingPrompt + "\r").catch(() => {});
+            }
+          }, 150);
+        }
+
         if (!visible) {
           if (
             payload.includes("[y/N]") ||
@@ -692,6 +723,14 @@
             updateStatusNotify();
           }
         }
+      });
+
+      exitUnlistenBySession[id] = await listen(`term-exit-${id}`, (event: any) => {
+        const code = typeof event.payload === "number" ? event.payload : 0;
+        runningBySession = { ...runningBySession, [id]: false };
+        exitedBySession = { ...exitedBySession, [id]: code };
+        delete pendingInitialPromptBySession[id];
+        term.writeln(`\r\n\x1b[90m[Processo encerrado com código ${code}]\x1b[0m`);
       });
 
       term.onData((data) => {
@@ -744,6 +783,11 @@
     const tab = allTabs.find((t) => t.id === id);
     if (tab) {
       if (tab.unlisten) tab.unlisten();
+      if (exitUnlistenBySession[id]) {
+        exitUnlistenBySession[id]();
+        delete exitUnlistenBySession[id];
+      }
+      delete pendingInitialPromptBySession[id];
       if (tab.webglAddon) tab.webglAddon.dispose();
       if (tab.canvasAddon) tab.canvasAddon.dispose();
       if (tab.webLinksAddon) tab.webLinksAddon.dispose();
@@ -776,6 +820,11 @@
     const toClose = allTabs.filter((t) => t.projectId === targetProjectId);
     toClose.forEach((t) => {
       if (t.unlisten) t.unlisten();
+      if (exitUnlistenBySession[t.id]) {
+        exitUnlistenBySession[t.id]();
+        delete exitUnlistenBySession[t.id];
+      }
+      delete pendingInitialPromptBySession[t.id];
       if (t.webglAddon) t.webglAddon.dispose();
       if (t.canvasAddon) t.canvasAddon.dispose();
       if (t.webLinksAddon) t.webLinksAddon.dispose();
@@ -867,10 +916,11 @@
     }
   }
 
+  let isMounted = false;
   let prevVisible = false;
   let previousEffectiveProjectId = effectiveProjectId;
 
-  $: if (visible) {
+  $: if (isMounted && visible) {
     const visibilityChanged = !prevVisible;
     const projectChanged = effectiveProjectId !== previousEffectiveProjectId;
     prevVisible = true;
@@ -878,19 +928,17 @@
 
     if (visibilityChanged || projectChanged || currentTabs.length === 0) {
       ensureSessionForActiveProject();
-      setTimeout(() => fitAll(), 30);
-      setTimeout(() => fitAll(), 120);
-      setTimeout(() => fitAll(), 250);
+      setTimeout(() => fitAll(), 60);
       setTimeout(() => {
         fitAll();
         getActiveTab()?.termInstance?.focus();
-      }, 500);
+      }, 250);
     }
   } else if (!visible && prevVisible) {
     prevVisible = false;
   }
 
-  $: if (visible && activeTermId) {
+  $: if (isMounted && visible && activeTermId) {
     fitAll();
   }
 
@@ -940,29 +988,32 @@
     }
 
     if (visible) {
-      // No cold start com terminal previamente aberto, assegura criação da sessão inicial
-      ensureSessionForActiveProject();
-      setTimeout(() => ensureSessionForActiveProject(), 80);
-      setTimeout(() => ensureSessionForActiveProject(), 250);
-      setTimeout(() => fitAll(), 60);
-      setTimeout(() => fitAll(), 150);
-      setTimeout(() => fitAll(), 300);
-      setTimeout(() => {
+      // No cold start com terminal previamente aberto, aguarda o primeiro frame e a
+      // restauração inicial do projeto/tema antes de criar a sessão xterm/ConPTY.
+      setTimeout(async () => {
+        await tick();
+        isMounted = true;
+        prevVisible = true;
+        previousEffectiveProjectId = effectiveProjectId;
+        await ensureSessionForActiveProject();
         fitAll();
         const inst = getActiveTab()?.termInstance;
         if (inst) {
           inst.focus();
           inst.refresh(0, inst.rows - 1);
         }
-      }, 600);
-      // Rodada pós-descarte de splash screen para garantir visibilidade contínua do cursor
-      setTimeout(() => {
-        fitAll();
-        const tab = getActiveTab();
-        if (tab?.termInstance) {
-          tab.termInstance.refresh(0, tab.termInstance.rows - 1);
-        }
-      }, 950);
+        // Rodada pós-descarte de splash screen para garantir visibilidade contínua do cursor
+        setTimeout(() => {
+          fitAll();
+          const tab = getActiveTab();
+          if (tab?.termInstance) {
+            tab.termInstance.focus();
+            tab.termInstance.refresh(0, tab.termInstance.rows - 1);
+          }
+        }, 550);
+      }, 80);
+    } else {
+      isMounted = true;
     }
   });
 
@@ -971,6 +1022,10 @@
     if (resizeObserver) resizeObserver.disconnect();
     allTabs.forEach((t) => {
       if (t.unlisten) t.unlisten();
+      if (exitUnlistenBySession[t.id]) {
+        exitUnlistenBySession[t.id]();
+        delete exitUnlistenBySession[t.id];
+      }
       if (t.webglAddon) t.webglAddon.dispose();
       if (t.canvasAddon) t.canvasAddon.dispose();
       if (t.webLinksAddon) t.webLinksAddon.dispose();
@@ -1190,11 +1245,22 @@
       <!-- Rodapé Contextual do Terminal -->
       <div class="terminal-footer-bar">
         <div class="footer-status">
-          {#if footerState.showAbort}
+          {#if activeExitCode !== null}
+            <span class="running-indicator">Encerrado (código {activeExitCode})</span>
+          {:else if footerState.showAbort}
             <span class="running-indicator">Em execução...</span>
           {/if}
         </div>
         <div class="footer-actions">
+          {#if footerState.showApprove}
+            <button
+              class="deck-btn quick-approve"
+              title="Aprovar confirmação pendente (y)"
+              on:click={handleApproveCommand}
+            >
+              <span>Aprovar (y)</span>
+            </button>
+          {/if}
           {#if footerState.showAbort}
             <button
               class="deck-btn quick-abort"

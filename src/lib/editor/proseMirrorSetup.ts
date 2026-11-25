@@ -707,17 +707,21 @@ export function handleSmartPaste(
   const hasMarkdownStructures =
     /(?:^|\n)(?:#{1,6}\s|>\s|[-*+]\s|\|\s*.+?\s*\||```|\[[ xX]\]|\d+\.\s)/.test(text) ||
     /(\*\*|__)[^\s].+?\1/.test(text) ||
+    /(?:^|[^\w*])\*[^*\s][^*\n]*?\*(?!\*)/.test(text) ||
+    /(?:^|[^\w_])_[^_\s][^_\n]*?_(?!_)/.test(text) ||
     /~~[^\s].+?~~/.test(text) ||
     /`[^`\n]+`/.test(text) ||
-    /\[.+?\]\(.+?\)/.test(text);
+    /\[.+?\]\(.+?\)/.test(text) ||
+    /\[\[[^\]]+\]\]/.test(text);
 
   if (hasMarkdownStructures) {
     try {
       const parsedDoc = veuMarkdownParser.parse(text);
       if (parsedDoc && parsedDoc.content.size > 0) {
+        const convertedDoc = convertWikiLinksInDoc(parsedDoc, veuSchema);
         event.preventDefault();
         const { state, dispatch } = view;
-        const slice = new Slice(parsedDoc.content, 0, 0);
+        const slice = new Slice(convertedDoc.content, 0, 0);
         const tr = state.tr.replaceSelection(slice);
         dispatch(tr.scrollIntoView());
         return true;

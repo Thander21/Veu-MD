@@ -103,7 +103,7 @@ export async function run() {
   assert.ok(!termSrcForCleanup.includes('Injetar Regras'), 'Command Deck não deve ter Injetar Regras');
   assert.ok(!termSrcForCleanup.includes('Injetar Spec'), 'Command Deck não deve ter Injetar Spec');
   assert.ok(!termSrcForCleanup.includes('Executar ['), 'Command Deck não deve ter Executar [task]');
-  assert.ok(!termSrcForCleanup.includes('Aprovar (y)'), 'Rodapé não deve ter botão Aprovar (y)');
+  assert.ok(termSrcForCleanup.includes('footerState.showApprove') && termSrcForCleanup.includes('Aprovar (y)'), 'Rodapé deve exibir Aprovar (y) apenas quando footerState.showApprove estiver ativo');
   assert.ok(termSrcForCleanup.includes('Abortar') && termSrcForCleanup.includes('Limpar'), 'Rodapé deve manter Abortar e Limpar');
   console.log('✓ TerminalPanel Command Deck and footer cleaned up (Orquestrador Veu, Abortar, Limpar)');
 

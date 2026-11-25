@@ -11,6 +11,7 @@
     Check,
     Image as ImageIcon
   } from 'lucide-svelte';
+  import { fsService } from '../services/fsService';
 
   export let src: string = '';
   export let title: string = '';
@@ -29,6 +30,8 @@
   let svgSourceCode: string = '';
   let copied: boolean = false;
 
+  let lastSvgPathLoaded: string = '';
+
   $: isSvg = (title || '').toLowerCase().endsWith('.svg');
 
   $: if (isSvg && src.startsWith('data:image/svg+xml;base64,')) {
@@ -43,6 +46,16 @@
         svgSourceCode = '';
       }
     }
+  } else if (isSvg && path && path !== lastSvgPathLoaded) {
+    lastSvgPathLoaded = path;
+    fsService
+      .readTextFile(path)
+      .then((xml) => {
+        svgSourceCode = xml;
+      })
+      .catch(() => {
+        svgSourceCode = '';
+      });
   }
 
   function handleImageLoad(e: Event) {

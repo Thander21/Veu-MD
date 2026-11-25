@@ -25,6 +25,7 @@
   export let smartPasteSanitizeAi: boolean = true;
   export let typewriterMode: boolean = false;
   export let focusMode: boolean = false;
+  export let autoFocus: boolean = true;
 
   let editorContainer: HTMLDivElement;
   let scrollAreaEl: HTMLDivElement;
@@ -229,7 +230,7 @@
 
   onMount(() => {
     initEditor();
-    if (editorView) {
+    if (editorView && autoFocus) {
       setTimeout(() => {
         try { editorView?.focus(); } catch {}
       }, 50);
