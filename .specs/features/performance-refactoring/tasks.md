@@ -274,5 +274,5 @@ Proof: run unit | ✓ PERF-08 AC4: Sidebar guards extractTasksFromMarkdown with 
 ## Handoff
 
 **Settled mid-build:** none
-**Dispatched:** none
+**Dispatched:** Verifier at `d013c5a` returned (findings closed at `6cea056`)
 **Walked:** none
