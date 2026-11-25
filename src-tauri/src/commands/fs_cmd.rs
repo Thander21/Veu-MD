@@ -110,14 +110,26 @@ fn scan_directory_with_depth(dir: &Path, depth: usize, max_depth: usize) -> Resu
     Ok(entries)
 }
 
+fn validate_no_parent_traversal(path: &str) -> Result<(), String> {
+    if Path::new(path)
+        .components()
+        .any(|c| matches!(c, Component::ParentDir))
+    {
+        return Err(format!("Segmento '..' não permitido no caminho: {}", path));
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub fn read_text_file(path: String) -> Result<String, String> {
+    validate_no_parent_traversal(&path)?;
     let bytes = fs::read(&path).map_err(|e| format!("Erro ao ler arquivo: {}", e))?;
     Ok(String::from_utf8_lossy(&bytes).to_string())
 }
 
 #[tauri::command]
 pub fn read_file_base64(path: String) -> Result<String, String> {
+    validate_no_parent_traversal(&path)?;
     let bytes = fs::read(&path).map_err(|e| format!("Erro ao ler arquivo: {}", e))?;
     let ext = Path::new(&path)
         .extension()
@@ -144,6 +156,7 @@ pub fn write_text_file(
     path: String,
     content: String,
 ) -> Result<(), String> {
+    validate_no_parent_traversal(&path)?;
     if let Some(parent) = Path::new(&path).parent() {
         if !parent.exists() {
             fs::create_dir_all(parent).map_err(|e| e.to_string())?;
@@ -159,6 +172,7 @@ pub fn write_text_file(
 
 #[tauri::command]
 pub fn create_entry(path: String, is_dir: bool) -> Result<(), String> {
+    validate_no_parent_traversal(&path)?;
     let p = Path::new(&path);
     if p.exists() {
         return Err("Arquivo ou pasta já existe".to_string());
@@ -177,6 +191,8 @@ pub fn create_entry(path: String, is_dir: bool) -> Result<(), String> {
 
 #[tauri::command]
 pub fn rename_entry(old_path: String, new_path: String) -> Result<(), String> {
+    validate_no_parent_traversal(&old_path)?;
+    validate_no_parent_traversal(&new_path)?;
     fs::rename(old_path, new_path).map_err(|e| e.to_string())
 }
 
@@ -185,6 +201,7 @@ pub fn validate_safe_deletion_path(path: &str) -> Result<std::path::PathBuf, Str
     if trimmed.is_empty() {
         return Err("Caminho não pode ser vazio".to_string());
     }
+    validate_no_parent_traversal(trimmed)?;
 
     let p = Path::new(trimmed);
     if !p.exists() {
@@ -870,5 +887,13 @@ mod tests {
         assert!(diff.is_empty());
 
         let _ = fs::remove_dir_all(&test_dir);
+    }
+
+    #[test]
+    fn test_fs_commands_reject_parent_traversal() {
+        assert!(read_text_file("foo/../secret.txt".to_string()).is_err());
+        assert!(create_entry("foo/../evil.md".to_string(), false).is_err());
+        assert!(rename_entry("a.md".to_string(), "../b.md".to_string()).is_err());
+        assert!(validate_safe_deletion_path("foo/../bar.md").is_err());
     }
 }

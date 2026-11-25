@@ -53,7 +53,15 @@ pub fn watch_file(app: AppHandle, state: State<'_, AppState>, path: String) -> R
                         let self_write_time = self_write_ref
                             .lock()
                             .ok()
-                            .and_then(|g| g.as_ref().and_then(|(p, t)| if p == &watched_path { Some(*t) } else { None }));
+                            .and_then(|g| {
+                                g.as_ref().and_then(|(p, t)| {
+                                    if std::path::Path::new(p) == std::path::Path::new(&watched_path) {
+                                        Some(*t)
+                                    } else {
+                                        None
+                                    }
+                                })
+                            });
                         let mut emit_guard = match last_emit_at.lock() {
                             Ok(g) => g,
                             Err(_) => return,
