@@ -22,7 +22,6 @@ pub struct TerminalSession {
 #[derive(Default)]
 pub struct WatcherState {
     pub watcher: Option<RecommendedWatcher>,
-    pub current_path: Option<String>,
     pub last_self_write: Arc<Mutex<Option<(String, std::time::Instant)>>>,
 }
 
@@ -30,5 +29,4 @@ pub struct WatcherState {
 pub struct AppState {
     pub terminals: Arc<Mutex<HashMap<String, TerminalSession>>>,
     pub file_watcher: Arc<Mutex<WatcherState>>,
-    pub ai_processes: Arc<Mutex<HashMap<String, u32>>>,
 }

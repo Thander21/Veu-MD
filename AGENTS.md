@@ -122,7 +122,7 @@ O **Veu MD** é um editor de Markdown e texto puro focado em alta velocidade, le
 
 ## 3. Permissões e Segurança (Tauri v2 Capabilities)
 
-* **`src-tauri/capabilities/default.json`**: concede à janela `main` apenas `core:default`, `shell:default`, `fs:default` e `dialog:default` (validado em build pelo `tauri-build`).
+* **`src-tauri/capabilities/default.json`**: concede à janela `main` apenas `core:default` e `dialog:default` (validado em build pelo `tauri-build`); `shell`/`fs` removidos em 1.0.1 por não terem chamadores (frontend usa `invoke` direto).
 * **Contenção em `delete_entry`**: validar canonicamente com `validate_safe_deletion_path`, proibindo caminhos vazios, raízes (`/`, `C:\`) e pastas críticas (`C:\Windows`).
 
 ---
