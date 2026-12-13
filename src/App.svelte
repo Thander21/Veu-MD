@@ -14,7 +14,7 @@
   import CodeViewer from './lib/components/CodeViewer.svelte';
   import FrontmatterBanner from './lib/components/FrontmatterBanner.svelte';
   import ThemeSettings from './lib/components/ThemeSettings.svelte';
-  import TerminalPanel from './lib/components/TerminalPanel.svelte';
+  import type TerminalPanel from './lib/components/TerminalPanel.svelte';
   import StatusBar from './lib/components/StatusBar.svelte';
   import FindReplaceBar from './lib/components/FindReplaceBar.svelte';
   import QuickOpenModal from './lib/components/QuickOpenModal.svelte';
@@ -1854,25 +1854,28 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         </div>
 
         <!-- Terminal Integrado Contextualizado no Projeto (Persistente entre projetos) -->
-        <TerminalPanel
-          bind:this={terminalPanelRef}
-          projectId={$activeProjectIdStore || 'default'}
-          visible={terminalOpen}
-          {currentFolderPath}
-          hasActiveFile={!!activeTab}
-          bind:orientation={terminalOrientation}
-          bind:isMaximized={terminalMaximized}
-          onInsertText={handleInsertTerminalText}
-          onTerminalStatusChange={(st) => {
-            terminalSessionStatus = st;
-            const now = Date.now();
-            if (currentFolderPath && now - lastFocusGitCheck > 1500) {
-              lastFocusGitCheck = now;
-              diffAuditStore.refreshStatus(currentFolderPath);
-            }
-          }}
-          onClose={() => (terminalOpen = false)}
-        />
+        <!-- Chunk sob demanda: xterm fora do entry; após carregar, permanece montado -->
+        {#await import('./lib/components/TerminalPanel.svelte') then { default: TerminalPanel }}
+          <TerminalPanel
+            bind:this={terminalPanelRef}
+            projectId={$activeProjectIdStore || 'default'}
+            visible={terminalOpen}
+            {currentFolderPath}
+            hasActiveFile={!!activeTab}
+            bind:orientation={terminalOrientation}
+            bind:isMaximized={terminalMaximized}
+            onInsertText={handleInsertTerminalText}
+            onTerminalStatusChange={(st) => {
+              terminalSessionStatus = st;
+              const now = Date.now();
+              if (currentFolderPath && now - lastFocusGitCheck > 1500) {
+                lastFocusGitCheck = now;
+                diffAuditStore.refreshStatus(currentFolderPath);
+              }
+            }}
+            onClose={() => (terminalOpen = false)}
+          />
+        {/await}
       </div>
     </main>
 

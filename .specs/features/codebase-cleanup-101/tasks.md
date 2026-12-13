@@ -20,7 +20,7 @@
 - [x] **S4** CSS + boot assets + katex dedupe - CLN-08, CLN-15, CLN-16, CLN-20
   Where: `src/app.css`, `src/main.ts`, `src/lib/editor/mathNodeView.ts`, `index.html`, `package.json`
   Gate also runs: `npm run build` (dist asserts)
-- [ ] **S5** Bundle surgery - CLN-17, CLN-18, CLN-19
+- [x] **S5** Bundle surgery - CLN-17, CLN-18, CLN-19
   Where: `src/App.svelte`, `src/lib/components/TerminalPanel.svelte`, `src/lib/editor/mermaidNodeView.ts`, `vite.config.ts`
   Gate also runs: `npm run build`, `npx playwright test 01_wysiwyg_editor 02_projects_and_tabs 04_terminal_and_ai`
 - [ ] **S6** Correctness fixes - CLN-21, CLN-26, CLN-27, CLN-28

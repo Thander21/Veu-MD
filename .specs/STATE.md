@@ -372,15 +372,18 @@ Como este repo testa (linhas `Run`/`Build` em `tasks.md` rodam via Git Bash — 
 
 ## Handoff
 
-- **Feature**: Terminal lazy suspend + TLC v5.1.0 sync (sessão 2026-12-13)
-- **Phase / Task**: Concluído — `dcefd0d` lazy (TLS-01..08), `642b192` TLC sync; suite 23/23, e2e 6/6, svelte-check 0/0, judge APPROVE (F1 fechado por medição release)
+- **Feature**: codebase-cleanup-101 (S1–S5 commitados)
+- **Phase / Task**: Execute — S5 bundle surgery; suite 24/24, e2e 7/7, svelte-check 0/0, clippy limpo, rust 11/11
 - **Completed**:
-  - Lazy suspende ociosas do projeto ativo ao ocultar (running/outros projetos/Zen preservados), scrollback 500, toggle Lazy default-on, spec validada 0/0 (AD-043)
-  - TLC 4.1.0→5.1.0 + the-judge + tlc-spec-lean; AGENTS.md §4 e STATE ## Testing atualizados
-  - Release medido: ~400MB WS / ~250MB Private ocioso sem terminal; shell PTY ocioso ≈ 83MB WS (alvo do lazy)
-- **In-progress**: none
-- **Next step**: Decidir commit do trabalho pré-existente ainda não commitado (App.svelte, Sidebar, Rust, etc.); acompanhar issue do template v5 no upstream
-- **Blockers**: none (contentHash do skill-lock obsoleto aguarda refresh do gerenciador)
-- **Uncommitted files**: apenas trabalho pré-existente do usuário — intocado nesta sessão
+  - S1: plugins shell/fs removidos (JS + grants + Rust), serde/dirs/uuid removidos, tool_path e campos mortos deletados, suíte test_cleanup_101 criada
+  - S2: veu-logo.png deletado (icon.png virou fonte), 2 suítes IA deletadas, AD-040/041 superseded, dirs vazios removidos, 1.0.1 nos manifestos
+  - S3: handlers/props mortos removidos, símbolos internos desexportados, imports Editor limpos, cadeia GhostDiff + IpcError removidos
+  - S4: CSS morto removido, KaTeX CSS lazy, fontes via injeção runtime, katex deduplicado (0.18 única)
+  - S5: TerminalPanel dynamic-import (entry 1.3MB→202KB máx), dagre fixado (fim do fetch elk 1.5MB), vendor chunk separado
+  - image.png sumiu do disco entre S1 e S2 sem comando meu que o mirasse (fim previsto e aprovado em Q3; S13 apenas afirma ausência)
+- **In-progress**: S6 Correctness fixes (próximo)
+- **Next step**: Retomar em S6 com `validate_tasks.py codebase-cleanup-101 --execute`
+- **Blockers**: none
+- **Uncommitted files**: none
 - **Branch**: master
 

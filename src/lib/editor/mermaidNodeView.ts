@@ -4,6 +4,8 @@ import type { EditorView } from 'prosemirror-view';
 // Configuração harmonizada de tema escuro e contraste alto para diagramas Mermaid
 export const VEU_MERMAID_CONFIG = {
   startOnLoad: false,
+  // dagre explícito: o padrão puxaria 1.5MB de layout extra em todo render (CLN-18)
+  layout: 'dagre',
   theme: 'base' as const,
   themeVariables: {
     darkMode: true,

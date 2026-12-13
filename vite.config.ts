@@ -18,7 +18,21 @@ export default defineConfig({
     // don't minify for debug builds
     minify: !process.env.TAURI_ENV_DEBUG ? 'esbuild' : false,
     // produce sourcemaps for debug builds
-    sourcemap: !!process.env.TAURI_ENV_DEBUG
+    sourcemap: !!process.env.TAURI_ENV_DEBUG,
+    rollupOptions: {
+      output: {
+        // Eager deps compartilhadas num chunk só; xterm/mermaid/katex/codemirror
+        // ficam fora de propósito para preservar as fronteiras lazy (CLN-17/18)
+        manualChunks(id) {
+          if (
+            id.includes('node_modules') &&
+            /node_modules\/(svelte|prosemirror-[^/]+|@tauri-apps\/api|lucide-svelte)(\/|$)/.test(id)
+          ) {
+            return 'vendor';
+          }
+        }
+      }
+    }
   }
 });
 

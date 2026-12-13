@@ -164,6 +164,25 @@ export async function run() {
   assert.ok(!exists('node_modules/mermaid/node_modules/katex'), 'nested mermaid katex must not be installed');
   console.log('✓ CLN-20: katex deduped to one copy');
 
+  // CLN-17: TerminalPanel (and xterm) loads on demand, never in the entry
+  const appSrcLines = appSrc.split('\n').filter((l) => l.trim().startsWith('import'));
+  assert.ok(!appSrcLines.some((l) => /import\s+TerminalPanel\s+from/.test(l)), 'App must not statically import TerminalPanel');
+  assert.ok(appSrc.includes("import('./lib/components/TerminalPanel.svelte')"), 'App must dynamic-import TerminalPanel');
+  assert.ok(appSrc.includes('import type TerminalPanel'), 'App must keep the TerminalPanel type import');
+  assert.ok(appSrc.includes('onTerminalStatusChange'), 'App must keep wiring onTerminalStatusChange');
+  console.log('✓ CLN-17: TerminalPanel dynamically imported');
+
+  // CLN-18: default diagram renders never pull the elk layout chunk
+  assert.ok(!read('src/lib/editor/mermaidNodeView.ts').includes('elk'), 'mermaidNodeView must never name elk');
+  assert.ok(read('src/lib/editor/mermaidNodeView.ts').includes("layout: 'dagre'"), 'mermaid config must pin the dagre layout');
+  console.log('✓ CLN-18: no elk reference in mermaid loader (e2e locks network behavior)');
+
+  // CLN-19: vendor split configured in the build
+  const viteCfg = read('vite.config.ts');
+  assert.ok(viteCfg.includes('manualChunks'), 'vite.config must define manualChunks');
+  assert.ok(viteCfg.includes('vendor'), 'vite.config must emit a vendor chunk');
+  console.log('✓ CLN-19: manualChunks vendor split configured');
+
   // CLN-14: standing gate green (reached only when every assert above passed)
   console.log('✓ CLN-14: cleanup slice gates green');
 }
