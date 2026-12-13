@@ -68,11 +68,11 @@ assert(
   'app.css deve conter estilos visuais dedicados para nós matemáticos'
 );
 
-const mainPath = join(root, 'src', 'main.ts');
-const mainContent = readFileSync(mainPath, 'utf8');
+const mathViewPath = join(root, 'src', 'lib', 'editor', 'mathNodeView.ts');
+const mathViewContent = readFileSync(mathViewPath, 'utf8');
 assert(
-  mainContent.includes("import 'katex/dist/katex.min.css';"),
-  'main.ts deve importar os estilos canônicos do KaTeX'
+  mathViewContent.includes("import('katex/dist/katex.min.css')"),
+  'mathNodeView deve carregar os estilos canônicos do KaTeX sob demanda junto com o JS'
 );
 
 console.log('✓ PASSOU: Renderização vetorial KaTeX e integração tipográfica com o tema (MATH-02)');

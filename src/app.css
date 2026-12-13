@@ -273,15 +273,6 @@ body {
   margin: 2em 0;
 }
 
-/* Placeholder quando vazio */
-.ProseMirror p.is-editor-empty:first-child::before {
-  content: "Comece a escrever ou digite # para títulos ou / para blocos...";
-  color: rgba(140, 150, 170, 0.4);
-  float: left;
-  pointer-events: none;
-  height: 0;
-}
-
 /* Modo Máquina de Escrever (Typewriter Scrolling) e Foco por Parágrafo (TYPE-01..TYPE-04) */
 .editor-scroll-area.typewriter-active {
   padding-bottom: 50vh !important;
@@ -472,17 +463,14 @@ body {
    Refinamento e Correção de Diagramas Mermaid (Flowchart & Sequence)
    Elimina caixas brancas estouradas e textos pretos ilegíveis
    ======================================================== */
-.veu-mermaid-render svg,
-.ai-mermaid-render svg {
+.veu-mermaid-render svg {
   color: var(--veu-text-color, #cdd6f4);
   font-family: var(--veu-font-family, 'Roboto', sans-serif);
 }
 
 /* Sequence Diagram: Atores (Engenheiro, Host, Hooks, etc.) */
 .veu-mermaid-render svg .actor,
-.ai-mermaid-render svg .actor,
-.veu-mermaid-render svg rect[class*="actor"],
-.ai-mermaid-render svg rect[class*="actor"] {
+.veu-mermaid-render svg rect[class*="actor"] {
   stroke: var(--veu-h1-color, #cba6f7) !important;
   fill: #1e1e2e !important;
   stroke-width: 1.5px !important;
@@ -491,16 +479,13 @@ body {
 }
 
 .veu-mermaid-render svg text.actor,
-.ai-mermaid-render svg text.actor,
-.veu-mermaid-render svg text.actor > tspan,
-.ai-mermaid-render svg text.actor > tspan {
+.veu-mermaid-render svg text.actor > tspan {
   fill: var(--veu-text-color, #cdd6f4) !important;
   font-weight: 600 !important;
   font-size: 12.5px !important;
 }
 
 .veu-mermaid-render svg .actor-line,
-.ai-mermaid-render svg .actor-line,
 .veu-mermaid-render svg line[class*="actor-line"] {
   stroke: #585b70 !important;
   stroke-width: 1.5px !important;
@@ -509,7 +494,6 @@ body {
 
 /* Sequence Diagram: Mensagens, Chamadas e Textos (Sempre Nítidos) */
 .veu-mermaid-render svg .messageText,
-.ai-mermaid-render svg .messageText,
 .veu-mermaid-render svg text[class*="messageText"] {
   fill: var(--veu-text-color, #cdd6f4) !important;
   stroke: none !important;
@@ -518,16 +502,13 @@ body {
 }
 
 .veu-mermaid-render svg .messageLine0,
-.veu-mermaid-render svg .messageLine1,
-.ai-mermaid-render svg .messageLine0,
-.ai-mermaid-render svg .messageLine1 {
+.veu-mermaid-render svg .messageLine1 {
   stroke: var(--veu-h2-color, #89b4fa) !important;
   stroke-width: 1.5px !important;
 }
 
 /* Sequence Diagram: Loops e Blocos de Agente */
-.veu-mermaid-render svg .labelBox,
-.ai-mermaid-render svg .labelBox {
+.veu-mermaid-render svg .labelBox {
   stroke: var(--veu-h1-color, #cba6f7) !important;
   fill: rgba(203, 166, 247, 0.08) !important;
   stroke-dasharray: 3 3 !important;
@@ -535,9 +516,7 @@ body {
 }
 
 .veu-mermaid-render svg .labelText,
-.ai-mermaid-render svg .labelText,
-.veu-mermaid-render svg .loopText,
-.ai-mermaid-render svg .loopText {
+.veu-mermaid-render svg .loopText {
   fill: var(--veu-h1-color, #cba6f7) !important;
   font-weight: 600 !important;
   font-size: 12px !important;
@@ -546,10 +525,7 @@ body {
 /* Flowchart & State: Nós e Caixas */
 .veu-mermaid-render svg .node rect,
 .veu-mermaid-render svg .node polygon,
-.veu-mermaid-render svg .node circle,
-.ai-mermaid-render svg .node rect,
-.ai-mermaid-render svg .node polygon,
-.ai-mermaid-render svg .node circle {
+.veu-mermaid-render svg .node circle {
   fill: #1e1e2e !important;
   stroke: var(--veu-h2-color, #89b4fa) !important;
   stroke-width: 1.5px !important;
@@ -558,17 +534,14 @@ body {
 }
 
 .veu-mermaid-render svg .node .label,
-.ai-mermaid-render svg .node .label,
-.veu-mermaid-render svg .node text,
-.ai-mermaid-render svg .node text {
+.veu-mermaid-render svg .node text {
   fill: var(--veu-text-color, #cdd6f4) !important;
   font-weight: 500 !important;
   font-size: 12.5px !important;
 }
 
 /* Flowchart: Subgrafos / Clusters (Context Forking, Progressive Disclosure, etc.) */
-.veu-mermaid-render svg .cluster rect,
-.ai-mermaid-render svg .cluster rect {
+.veu-mermaid-render svg .cluster rect {
   fill: rgba(24, 24, 37, 0.85) !important;
   stroke: #45475a !important;
   stroke-width: 1.5px !important;
@@ -578,23 +551,19 @@ body {
 }
 
 .veu-mermaid-render svg .cluster-label span,
-.ai-mermaid-render svg .cluster-label span,
-.veu-mermaid-render svg .cluster text,
-.ai-mermaid-render svg .cluster text {
+.veu-mermaid-render svg .cluster text {
   fill: var(--veu-h1-color, #cba6f7) !important;
   color: var(--veu-h1-color, #cba6f7) !important;
   font-weight: 700 !important;
   font-size: 13.5px !important;
 }
 
-.veu-mermaid-render svg .edgePaths path,
-.ai-mermaid-render svg .edgePaths path {
+.veu-mermaid-render svg .edgePaths path {
   stroke: var(--veu-h2-color, #89b4fa) !important;
   stroke-width: 1.5px !important;
 }
 
-.veu-mermaid-render svg .edgeLabel,
-.ai-mermaid-render svg .edgeLabel {
+.veu-mermaid-render svg .edgeLabel {
   background-color: #1e1e2e !important;
   color: var(--veu-text-color, #cdd6f4) !important;
   fill: var(--veu-text-color, #cdd6f4) !important;
@@ -617,7 +586,7 @@ body {
   .tabbar,
   .terminal-panel,
   .statusbar,
-  .theme-settings,
+  .theme-drawer,
   .find-replace-container,
   .floating-menu,
   .slash-menu,

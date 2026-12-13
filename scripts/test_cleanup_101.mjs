@@ -138,6 +138,32 @@ export async function run() {
   assert.ok(!ipcTypesSrc.includes('formatIpcError'), 'ipc.ts must not define formatIpcError');
   console.log('✓ CLN-10: GhostDiff chain and IpcError cleaned');
 
+  // CLN-08: dead CSS gone, live mermaid rules kept, print hides drawer
+  const appCss = read('src/app.css');
+  assert.ok(!appCss.includes('ai-mermaid-render'), 'app.css must not contain ai-mermaid-render selectors');
+  assert.ok(!appCss.includes('is-editor-empty'), 'app.css must not contain is-editor-empty rule');
+  assert.ok(appCss.includes('.veu-mermaid-render svg'), 'app.css must keep veu-mermaid-render rules');
+  assert.ok(!appCss.includes('.theme-settings'), 'app.css must not reference theme-settings');
+  assert.ok(appCss.includes('.theme-drawer,'), 'print block must hide theme-drawer');
+  console.log('✓ CLN-08: dead CSS removed, print fixed');
+
+  // CLN-15: KaTeX CSS loads lazily with the JS
+  assert.ok(!read('src/main.ts').includes('katex/dist/katex.min.css'), 'main.ts must not import katex CSS eagerly');
+  assert.ok(read('src/lib/editor/mathNodeView.ts').includes("import('katex/dist/katex.min.css')"), 'mathNodeView must lazy-load katex CSS');
+  console.log('✓ CLN-15: KaTeX CSS lazy-loaded');
+
+  // CLN-16: Google Fonts never block first paint
+  const indexHtml = read('index.html');
+  assert.ok(!/rel="stylesheet"[^>]*fonts\.googleapis/.test(indexHtml) && !/fonts\.googleapis[^>]*rel="stylesheet"/.test(indexHtml), 'index.html must not block on fonts stylesheet');
+  assert.ok(read('src/main.ts').includes('fonts.googleapis.com/css2'), 'fonts must load via runtime injection');
+  console.log('✓ CLN-16: fonts load async at runtime');
+
+  // CLN-20: single katex copy for app and mermaid
+  const pkgLock = read('package-lock.json');
+  assert.ok(!pkgLock.includes('mermaid/node_modules/katex'), 'lockfile must not nest katex under mermaid');
+  assert.ok(!exists('node_modules/mermaid/node_modules/katex'), 'nested mermaid katex must not be installed');
+  console.log('✓ CLN-20: katex deduped to one copy');
+
   // CLN-14: standing gate green (reached only when every assert above passed)
   console.log('✓ CLN-14: cleanup slice gates green');
 }

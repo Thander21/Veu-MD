@@ -4,7 +4,9 @@ import type { EditorView } from 'prosemirror-view';
 let katexPromise: Promise<typeof import('katex')['default']> | null = null;
 function getKatex() {
   if (!katexPromise) {
-    katexPromise = import('katex').then((m) => m.default);
+    katexPromise = Promise.all([import('katex'), import('katex/dist/katex.min.css')]).then(
+      ([m]) => m.default
+    );
   }
   return katexPromise;
 }
