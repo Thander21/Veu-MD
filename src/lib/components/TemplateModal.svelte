@@ -8,6 +8,7 @@
     interpolateFilename,
     type DocumentTemplate
   } from '../utils/templateRegistry';
+  import VeuModal from './VeuModal.svelte';
 
   export let visible: boolean = false;
   export let currentFolderPath: string = '';
@@ -85,17 +86,8 @@
     onClose();
   }
 
-  function handleBackdropClick(e: MouseEvent) {
-    if (e.target === e.currentTarget) {
-      onClose();
-    }
-  }
-
   function handleKeydown(e: KeyboardEvent) {
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      onClose();
-    } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
       e.stopPropagation();
       handleConfirm();
     }
@@ -105,14 +97,15 @@
 <svelte:window on:keydown={handleKeydown} />
 
 {#if visible}
-  <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <div class="modal-backdrop" on:click={handleBackdropClick} role="presentation">
+  <VeuModal
+    mode="shell"
+    {visible}
+    shellLabel="Novo Documento a partir de Modelo"
+    zIndex={1000}
+    onClose={onClose}
+  >
     <div
       class="template-dialog"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="template-dialog-title"
-      tabindex="-1"
     >
       <!-- Cabeçalho -->
       <div class="dialog-header">
@@ -216,24 +209,10 @@
         </div>
       </div>
     </div>
-  </div>
+  </VeuModal>
 {/if}
 
 <style>
-  .modal-backdrop {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: rgba(0, 0, 0, 0.65);
-    backdrop-filter: blur(4px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 1000;
-  }
-
   .template-dialog {
     width: 860px;
     max-width: 95vw;

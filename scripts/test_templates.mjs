@@ -72,19 +72,27 @@ console.log('✓ PASSOU: Registro de templates embutidos e interpolação determ
 const modalPath = join(root, 'src', 'lib', 'components', 'TemplateModal.svelte');
 const modalContent = readFileSync(modalPath, 'utf8');
 
+const veuModalPath = join(root, 'src', 'lib', 'components', 'VeuModal.svelte');
+const veuModalContent = readFileSync(veuModalPath, 'utf8');
+
 assert(
-  modalContent.includes('role="dialog"') && modalContent.includes('tabindex="-1"'),
-  'TemplateModal deve cumprir a regra de acessibilidade do AGENTS.md com role="dialog" e tabindex="-1"'
+  veuModalContent.includes('role="dialog"') && veuModalContent.includes('tabindex="-1"'),
+  'VeuModal deve cumprir a regra de acessibilidade do AGENTS.md com role="dialog" e tabindex="-1"'
 );
 
 assert(
-  modalContent.includes('handleBackdropClick') && modalContent.includes('e.target === e.currentTarget'),
-  'TemplateModal deve fechar ao clicar no backdrop sem stopPropagation intrusivo'
+  modalContent.includes('<VeuModal') && modalContent.includes('mode="shell"'),
+  'TemplateModal deve reusar o shell acessível do VeuModal'
 );
 
 assert(
-  modalContent.includes("e.key === 'Escape'") && modalContent.includes("e.key === 'Enter' && (e.ctrlKey || e.metaKey)"),
-  'TemplateModal deve responder a Escape para fechar e Ctrl+Enter para criar'
+  veuModalContent.includes('e.target === e.currentTarget'),
+  'VeuModal deve fechar ao clicar no backdrop sem stopPropagation intrusivo'
+);
+
+assert(
+  veuModalContent.includes("e.key === 'Escape'") && modalContent.includes("e.key === 'Enter' && (e.ctrlKey || e.metaKey)"),
+  'VeuModal deve fechar com Escape e TemplateModal deve criar com Ctrl+Enter'
 );
 
 assert(

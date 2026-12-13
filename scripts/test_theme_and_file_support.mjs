@@ -37,9 +37,13 @@ const treeNodePath = path.join(rootDir, 'src', 'lib', 'components', 'FileTreeNod
 assert(fs.existsSync(treeNodePath), 'FileTreeNode.svelte deve existir');
 const treeNodeContent = fs.readFileSync(treeNodePath, 'utf-8');
 
-// Arquivos conhecidos
-assert(treeNodeContent.includes('html') || treeNodeContent.includes('json') || treeNodeContent.includes('css'), 'FileTreeNode deve mapear arquivos conhecidos html/json/css');
-assert(treeNodeContent.includes('ts') || treeNodeContent.includes('jsx') || treeNodeContent.includes('mjs'), 'FileTreeNode deve mapear js/ts e variantes');
+// Arquivos conhecidos (mapeamento canônico em fileIcon.ts, consumido via import)
+const fileIconPath = path.join(rootDir, 'src', 'lib', 'fileIcon.ts');
+assert(fs.existsSync(fileIconPath), 'fileIcon.ts deve existir');
+const fileIconContent = fs.readFileSync(fileIconPath, 'utf-8');
+assert(fileIconContent.includes('html') && fileIconContent.includes('json') && fileIconContent.includes('css'), 'fileIcon deve mapear arquivos conhecidos html/json/css');
+assert(fileIconContent.includes('ts') && fileIconContent.includes('mts') && fileIconContent.includes('cts'), 'fileIcon deve mapear js/ts e variantes');
+assert(treeNodeContent.includes("from '../fileIcon'"), 'FileTreeNode deve importar o mapeamento canônico');
 
 console.log('SUCCESS: Todos os contratos do tema Catppuccin Mocha e arquivos conhecidos passaram!');
 process.exit(0);

@@ -3,6 +3,7 @@
   import { Search, FileText, X, CaseSensitive, WholeWord, Loader2, ArrowRight } from 'lucide-svelte';
   import { fsService } from '../services/fsService';
   import type { SearchMatch } from '../../types/ipc';
+  import VeuModal from './VeuModal.svelte';
 
   export let visible: boolean = false;
   export let currentFolderPath: string = '';
@@ -127,9 +128,6 @@
       if (flatMatches.length > 0 && flatMatches[selectedFlatIndex]) {
         handleSelect(flatMatches[selectedFlatIndex]);
       }
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      onClose();
     }
   }
 
@@ -152,20 +150,18 @@
 </script>
 
 {#if visible}
-  <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div
-    class="modal-backdrop"
-    role="presentation"
-    on:click={(e) => e.target === e.currentTarget && onClose()}
+  <VeuModal
+    mode="shell"
+    {visible}
+    shellLabel="Busca Global no Workspace"
+    shellAlign="top"
+    zIndex={100}
+    onClose={onClose}
   >
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
       class="search-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Busca Global no Workspace"
-      tabindex="-1"
       on:keydown={handleKeyDown}
     >
       <!-- Cabeçalho com Campo de Busca e Filtros -->
@@ -272,32 +268,10 @@
         {/if}
       </div>
     </div>
-  </div>
+  </VeuModal>
 {/if}
 
 <style>
-  .modal-backdrop {
-    position: fixed;
-    inset: 0;
-    background-color: rgba(0, 0, 0, 0.55);
-    backdrop-filter: blur(3px);
-    display: flex;
-    justify-content: center;
-    align-items: flex-start;
-    padding-top: 60px;
-    z-index: 100;
-    animation: fadeIn 0.12s ease-out;
-  }
-
-  @keyframes fadeIn {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
-
   .search-modal {
     width: 640px;
     max-width: 90vw;

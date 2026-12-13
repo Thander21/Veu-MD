@@ -8,6 +8,7 @@
     CheckCircle2
   } from 'lucide-svelte';
   import GhostDiffViewer from './GhostDiffViewer.svelte';
+  import VeuModal from './VeuModal.svelte';
   import { diffAuditStore, selectedDiffItem, type FileDiffItem } from '../stores/diffAuditStore';
 
   export let visible: boolean = false;
@@ -57,17 +58,16 @@
     diffAuditStore.refresh(currentFolderPath);
   }
 
-  function handleKeyDown(e: KeyboardEvent) {
-    if (e.key === 'Escape') {
-      onClose();
-    }
-  }
 </script>
 
-<svelte:window on:keydown={handleKeyDown} />
-
 {#if visible}
-  <div class="modal-backdrop" role="dialog" aria-modal="true" tabindex="-1">
+  <VeuModal
+    mode="shell"
+    {visible}
+    shellLabel="Cockpit de Auditoria SDD"
+    zIndex={100}
+    onClose={onClose}
+  >
     <div class="modal-card">
       <!-- Cabeçalho -->
       <header class="modal-header">
@@ -193,23 +193,10 @@
         {/if}
       </div>
     </div>
-  </div>
+  </VeuModal>
 {/if}
 
 <style>
-  .modal-backdrop {
-    position: fixed;
-    inset: 0;
-    background-color: rgba(0, 0, 0, 0.65);
-    backdrop-filter: blur(4px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 100;
-    padding: 24px;
-    box-sizing: border-box;
-  }
-
   .modal-card {
     display: flex;
     flex-direction: column;

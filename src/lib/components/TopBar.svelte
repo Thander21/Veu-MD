@@ -43,6 +43,7 @@
     deleteTable,
     isInTable
   } from '../editor/proseMirrorSetup';
+  import { insertTable, insertHorizontalRule } from '../editor/editorCommands';
 
   export let editorView: EditorView | null = null;
   export let onSave: () => void;
@@ -183,20 +184,9 @@
     editorView.focus();
   }
 
-  function insertTable() {
-    if (!editorView) return;
-    const { schema } = editorView.state;
-    const headerRow = schema.nodes.table_row.create(null, [
-      schema.nodes.table_header.create(null, schema.text('Cabeçalho 1')),
-      schema.nodes.table_header.create(null, schema.text('Cabeçalho 2'))
-    ]);
-    const bodyRow = schema.nodes.table_row.create(null, [
-      schema.nodes.table_cell.create(null, schema.text('Item 1')),
-      schema.nodes.table_cell.create(null, schema.text('Item 2'))
-    ]);
-    const table = schema.nodes.table.create(null, [headerRow, bodyRow]);
-    editorView.dispatch(editorView.state.tr.replaceSelectionWith(table));
-    editorView.focus();
+  function handleInsertTable() {
+    insertTable(editorView);
+    if (editorView) editorView.focus();
   }
 
   function handleAddRow() {
@@ -234,11 +224,9 @@
     }
   }
 
-  function insertHorizontalRule() {
-    if (!editorView) return;
-    const hr = veuSchema.nodes.horizontal_rule.create();
-    editorView.dispatch(editorView.state.tr.replaceSelectionWith(hr));
-    editorView.focus();
+  function handleInsertHorizontalRule() {
+    insertHorizontalRule(editorView);
+    if (editorView) editorView.focus();
   }
 
   function doUndo() {
@@ -326,7 +314,7 @@
       class="btn icon-btn"
       class:active={inTable}
       title={inTable ? "Ações da Tabela" : "Inserir Tabela"}
-      on:click={insertTable}
+      on:click={handleInsertTable}
     >
       <Table size={16} />
     </button>
@@ -351,7 +339,7 @@
       </div>
     {/if}
 
-    <button class="btn icon-btn" title="Linha Divisória" on:click={insertHorizontalRule}>
+    <button class="btn icon-btn" title="Linha Divisória" on:click={handleInsertHorizontalRule}>
       <Minus size={16} />
     </button>
     <div class="link-btn-wrapper">

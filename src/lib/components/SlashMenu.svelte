@@ -19,6 +19,7 @@
   import { setBlockType } from 'prosemirror-commands';
   import { wrapInList } from 'prosemirror-schema-list';
   import { veuSchema } from '../editor/proseMirrorSetup';
+  import { insertTable, insertHorizontalRule } from '../editor/editorCommands';
 
   export let editorView: EditorView | null = null;
   export let visible: boolean = false;
@@ -56,27 +57,6 @@
   function applyOrderedList() {
     if (!editorView) return;
     wrapInList(veuSchema.nodes.ordered_list)(editorView.state, editorView.dispatch);
-  }
-
-  function insertTable() {
-    if (!editorView) return;
-    const { schema } = editorView.state;
-    const headerRow = schema.nodes.table_row.create(null, [
-      schema.nodes.table_header.create(null, schema.text('Cabeçalho 1')),
-      schema.nodes.table_header.create(null, schema.text('Cabeçalho 2'))
-    ]);
-    const bodyRow = schema.nodes.table_row.create(null, [
-      schema.nodes.table_cell.create(null, schema.text('Item 1')),
-      schema.nodes.table_cell.create(null, schema.text('Item 2'))
-    ]);
-    const table = schema.nodes.table.create(null, [headerRow, bodyRow]);
-    editorView.dispatch(editorView.state.tr.replaceSelectionWith(table));
-  }
-
-  function insertHorizontalRule() {
-    if (!editorView) return;
-    const hr = veuSchema.nodes.horizontal_rule.create();
-    editorView.dispatch(editorView.state.tr.replaceSelectionWith(hr));
   }
 
   function insertMathBlock() {
@@ -156,11 +136,11 @@
         <ListOrdered size={15} color="#fbbf24" />
         <span>Lista Numerada</span>
       </button>
-      <button class="item" on:click={() => selectOption(insertTable)}>
+      <button class="item" on:click={() => selectOption(() => insertTable(editorView))}>
         <Table size={15} color="#38bdf8" />
         <span>Tabela GFM</span>
       </button>
-      <button class="item" on:click={() => selectOption(insertHorizontalRule)}>
+      <button class="item" on:click={() => selectOption(() => insertHorizontalRule(editorView))}>
         <Minus size={15} color="#94a3b8" />
         <span>Linha Divisória</span>
       </button>

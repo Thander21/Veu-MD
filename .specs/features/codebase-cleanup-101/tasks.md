@@ -30,7 +30,7 @@
 - [x] **S8** Backend hot paths - CLN-24, CLN-25
   Where: `src-tauri/src/commands/fs_cmd.rs`, `src-tauri/src/commands/pty_cmd.rs`, `src-tauri/src/commands/watcher_cmd.rs`, `src-tauri/src/utils/base64.rs`
   Gate also runs: `npm run check:clippy`, `npm run test:rust`
-- [ ] **S9** Editor + file + modal modules - CLN-29, CLN-30, CLN-31
+- [x] **S9** Editor + file + modal modules - CLN-29, CLN-30, CLN-31
   Where: `src/lib/editor/editorCommands.ts` (new), `src/lib/fileIcon.ts` (new), `src/lib/components/VeuModal.svelte` (new) + 5 modal shells
 - [ ] **S10** Converter + node-view merges - CLN-32, CLN-33
   Where: converters, `src/lib/editor/proseMirrorSetup.ts`, node-view base (new)

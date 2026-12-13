@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { X, FileText, FileCode, FileCode2, FileJson, FileQuestion, Image } from 'lucide-svelte';
+  import { X, FileText, FileQuestion, Image } from 'lucide-svelte';
   import VeuMdIcon from './VeuMdIcon.svelte';
+  import { getFileIcon, getFileIconColor, isViewable } from '../fileIcon';
   import type { TabItem } from '../types';
 
   export let tabs: TabItem[] = [];
@@ -9,30 +10,21 @@
   export let onCloseTab: (id: string) => void;
 
   function getTabIcon(tab: TabItem) {
-    const lower = (tab.title || '').toLowerCase();
-    const ext = lower.split('.').pop() || '';
+    const ext = (tab.title || '').toLowerCase().split('.').pop() || '';
     if (ext === 'txt' || ext === 'log') return FileText;
     if (tab.isMarkdown || ext === 'md' || ext === 'markdown') return VeuMdIcon;
-    if (tab.isImage || ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'bmp', 'ico'].includes(ext)) return Image;
-    if (ext === 'html' || ext === 'htm') return FileCode;
-    if (ext === 'json' || ext === 'jsonc') return FileJson;
-    if (['css', 'scss', 'sass', 'less'].includes(ext)) return FileCode;
-    if (['js', 'jsx', 'ts', 'tsx', 'mjs', 'cjs', 'mts', 'cts'].includes(ext)) return FileCode2;
-    return FileQuestion;
+    if (tab.isImage) return Image;
+    if (!isViewable(ext)) return FileQuestion;
+    return getFileIcon(ext);
   }
 
   function getTabIconColor(tab: TabItem): string {
-    const lower = (tab.title || '').toLowerCase();
-    const ext = lower.split('.').pop() || '';
+    const ext = (tab.title || '').toLowerCase().split('.').pop() || '';
     if (ext === 'txt' || ext === 'log') return '#94a3b8';
     if (tab.isMarkdown || ext === 'md' || ext === 'markdown') return '#ab47bc';
-    if (tab.isImage || ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'bmp', 'ico'].includes(ext)) return '#a78bfa';
-    if (ext === 'html' || ext === 'htm') return '#f97316';
-    if (ext === 'json' || ext === 'jsonc') return '#facc15';
-    if (['css', 'scss', 'sass', 'less'].includes(ext)) return '#38bdf8';
-    if (['js', 'jsx', 'mjs', 'cjs'].includes(lower)) return '#fde047';
-    if (['ts', 'tsx', 'mts', 'cts'].includes(lower)) return '#60a5fa';
-    return 'var(--veu-text-color)';
+    if (tab.isImage) return '#a78bfa';
+    if (!isViewable(ext)) return 'var(--veu-text-color)';
+    return getFileIconColor(ext);
   }
 </script>
 

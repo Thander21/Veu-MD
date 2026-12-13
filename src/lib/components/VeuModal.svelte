@@ -25,6 +25,12 @@
   export let cancelText: string = 'Cancelar';
   export let danger: boolean = false;
   export let iconType: 'file' | 'folder' | 'edit' | 'warning' | 'info' | 'question' = 'question';
+  export let mode: 'dialog' | 'shell' = 'dialog';
+  export let shellLabel: string = '';
+  export let shellAlign: 'center' | 'top' = 'center';
+  export let topOffset: string = '60px';
+  export let zIndex: number = 99999;
+  export let onClose: () => void = () => {};
 
   export let onConfirm: (value?: string) => void = () => {};
   export let onCancel: () => void = () => {};
@@ -34,7 +40,7 @@
   let dialogEl: HTMLDivElement | null = null;
 
   let prevVisible = false;
-  $: if (visible && !prevVisible) {
+  $: if (visible && !prevVisible && mode === 'dialog') {
     prevVisible = true;
     inputValue = defaultValue || '';
     tick().then(() => {
@@ -59,8 +65,14 @@
     if (!visible) return;
     if (e.key === 'Escape') {
       e.preventDefault();
-      handleCancel();
-    } else if (e.key === 'Enter') {
+      // Capture phase (see svelte:window below): focused xterm and nested
+      // stopPropagation shields swallow the bubble phase, so shell Escape
+      // must arrive via capture and consume the event like AiLaunch always did.
+      if (mode === 'shell') {
+        e.stopPropagation();
+        onClose();
+      } else handleCancel();
+    } else if (e.key === 'Enter' && mode === 'dialog') {
       e.preventDefault();
       handleConfirm();
     }
@@ -81,14 +93,15 @@
 
   function handleBackdropClick(e: MouseEvent) {
     if (e.target === e.currentTarget) {
-      handleCancel();
+      if (mode === 'shell') onClose();
+      else handleCancel();
     }
   }
 </script>
 
-<svelte:window on:keydown={handleKeydown} />
+<svelte:window on:keydown|capture={handleKeydown} />
 
-{#if visible}
+{#if visible && mode === 'dialog'}
   <div
     class="veu-modal-backdrop"
     on:click={handleBackdropClick}
@@ -180,7 +193,40 @@
   </div>
 {/if}
 
+{#if visible && mode === 'shell'}
+  <div
+    class="veu-modal-backdrop"
+    class:top-align={shellAlign === 'top'}
+    style="z-index: {zIndex}; {shellAlign === 'top' ? `padding-top: ${topOffset};` : ''}"
+    on:click={handleBackdropClick}
+    role="presentation"
+  >
+    <div
+      class="veu-modal-shell-card"
+      role="dialog"
+      aria-modal="true"
+      aria-label={shellLabel}
+      tabindex="-1"
+    >
+      <slot />
+    </div>
+  </div>
+{/if}
+
 <style>
+  .veu-modal-backdrop.top-align {
+    align-items: flex-start;
+  }
+
+  .veu-modal-shell-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    outline: none;
+    min-width: 0;
+    max-width: 100%;
+  }
+
   .veu-modal-backdrop {
     position: fixed;
     inset: 0;

@@ -2,6 +2,7 @@
   import { tick } from 'svelte';
   import { Search, FileText, X } from 'lucide-svelte';
   import type { FileNode } from '../types';
+  import VeuModal from './VeuModal.svelte';
 
   export let visible: boolean = false;
   export let fileTree: FileNode[] = [];
@@ -118,13 +119,18 @@
 </script>
 
 {#if visible}
-  <div class="modal-backdrop" role="presentation" on:click={onClose}>
+  <VeuModal
+    mode="shell"
+    {visible}
+    shellLabel="Localizador Rápido de Arquivos"
+    shellAlign="top"
+    topOffset="12vh"
+    zIndex={1000}
+    onClose={onClose}
+  >
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
       class="quick-open-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Localizador Rápido de Arquivos"
-      tabindex="-1"
       on:click|stopPropagation
       on:keydown|stopPropagation
     >
@@ -179,22 +185,10 @@
         <span><strong>Esc</strong> para fechar</span>
       </div>
     </div>
-  </div>
+  </VeuModal>
 {/if}
 
 <style>
-  .modal-backdrop {
-    position: fixed;
-    inset: 0;
-    background-color: rgba(0, 0, 0, 0.45);
-    backdrop-filter: blur(2px);
-    z-index: 1000;
-    display: flex;
-    justify-content: center;
-    align-items: flex-start;
-    padding-top: 12vh;
-  }
-
   .quick-open-modal {
     width: 580px;
     max-width: 90vw;

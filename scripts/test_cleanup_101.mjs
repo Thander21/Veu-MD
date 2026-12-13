@@ -281,6 +281,66 @@ export async function run() {
   assert.ok(!base64Rs.includes('let mut decode_table'), 'base64 must not rebuild the table per call');
   console.log('✓ CLN-25: non-blocking kill, cached shell and table');
 
+  // CLN-29: one editorCommands module owns insertTable and insertHorizontalRule
+  assert.ok(exists('src/lib/editor/editorCommands.ts'), 'editorCommands.ts must exist');
+  const editorCmds = read('src/lib/editor/editorCommands.ts');
+  assert.ok(editorCmds.includes('export function insertTable('), 'module must export insertTable');
+  assert.ok(editorCmds.includes('export function insertHorizontalRule('), 'module must export insertHorizontalRule');
+  const slashSrc = read('src/lib/components/SlashMenu.svelte');
+  const topbarSrc = read('src/lib/components/TopBar.svelte');
+  for (const [name, src] of [['SlashMenu', slashSrc], ['TopBar', topbarSrc]]) {
+    assert.ok(!src.includes('function insertTable()'), `${name} must not define its own insertTable`);
+    assert.ok(!src.includes('function insertHorizontalRule()'), `${name} must not define its own insertHorizontalRule`);
+    assert.ok(src.includes("from '../editor/editorCommands'"), `${name} must import the shared module`);
+  }
+  assert.ok(slashSrc.includes('insertTable(editorView)'), 'SlashMenu must call shared insertTable');
+  assert.ok(topbarSrc.includes('insertTable(editorView)'), 'TopBar must call shared insertTable');
+  assert.ok(topbarSrc.includes('handleInsertTable'), 'TopBar must keep its focus behavior in a wrapper');
+  console.log('✓ CLN-29: editor commands unified');
+
+  // CLN-30: one fileIcon module owns icons, colors and type sets
+  assert.ok(exists('src/lib/fileIcon.ts'), 'fileIcon.ts must exist');
+  const fileIconSrc = read('src/lib/fileIcon.ts');
+  assert.ok(fileIconSrc.includes('IMAGE_EXTENSIONS'), 'module must own the image set');
+  assert.ok(fileIconSrc.includes('BINARY_EXTENSIONS'), 'module must own the binary set');
+  assert.ok(fileIconSrc.includes('export function getFileIcon('), 'module must export getFileIcon');
+  assert.ok(fileIconSrc.includes('export function getFileIconColor('), 'module must export getFileIconColor');
+  assert.ok(fileIconSrc.includes('export function isViewable('), 'module must export isViewable');
+  assert.ok(!fileTreeNodeSrc.includes('const IMAGE_EXTENSIONS'), 'tree must not keep a local image set');
+  assert.ok(!fileTreeNodeSrc.includes('const BINARY_EXTENSIONS'), 'tree must not keep a local binary set');
+  assert.ok(!fileTreeNodeSrc.includes('function getFileIcon('), 'tree must not keep local getFileIcon');
+  assert.ok(!fileTreeNodeSrc.includes('BINARY_EXTENSIONS'), 'tree must resolve types via the module');
+  const tabbarSrc = read('src/lib/components/TabBar.svelte');
+  assert.ok(!tabbarSrc.includes("'webp', 'bmp', 'ico'"), 'tabs must not keep an inline image list');
+  assert.ok(!tabbarSrc.includes("'mts', 'cts'"), 'tabs must not keep inline script lists');
+  assert.ok(tabbarSrc.includes("from '../fileIcon'"), 'tabs must import the shared module');
+  assert.ok(tabbarSrc.includes('#94a3b8'), 'tabs must keep their txt tint');
+  assert.ok(tabbarSrc.includes('tab.isMarkdown'), 'tabs must keep flag-based icons');
+  console.log('✓ CLN-30: file icons unified');
+
+  // CLN-31: all modal shells reuse VeuModal backdrop, card, close and Escape
+  const veuModalSrc = read('src/lib/components/VeuModal.svelte');
+  assert.ok(veuModalSrc.includes("mode === 'shell'"), 'VeuModal must offer a shell mode');
+  assert.ok(veuModalSrc.includes('<slot'), 'VeuModal shell must project content');
+  assert.ok(veuModalSrc.includes('veu-modal-shell-card'), 'VeuModal shell must render a dialog wrapper');
+  const shells = [
+    ['AiLaunchModal', read('src/lib/components/AiLaunchModal.svelte'), 'ai-launch-backdrop'],
+    ['AuditDiffModal', auditModalSrc, 'modal-backdrop'],
+    ['GlobalSearchModal', searchModalSrc, 'modal-backdrop'],
+    ['QuickOpenModal', read('src/lib/components/QuickOpenModal.svelte'), 'modal-backdrop'],
+    ['TemplateModal', read('src/lib/components/TemplateModal.svelte'), 'modal-backdrop']
+  ];
+  for (const [name, src, backdrop] of shells) {
+    assert.ok(src.includes('<VeuModal'), `${name} must reuse VeuModal`);
+    assert.ok(src.includes('mode="shell"'), `${name} must use shell mode`);
+    assert.ok(!src.includes(backdrop), `${name} must not keep its own backdrop`);
+  }
+  for (const [name, src] of [['AiLaunchModal', shells[0][1]], ['AuditDiffModal', shells[1][1]], ['GlobalSearchModal', shells[2][1]], ['TemplateModal', shells[4][1]]]) {
+    assert.ok(!src.includes("'Escape'"), `${name} must reuse VeuModal Escape`);
+  }
+  assert.ok(veuModalSrc.includes("type === 'prompt'"), 'VeuModal dialog mode must stay intact');
+  console.log('✓ CLN-31: modal shells unified');
+
   // CLN-14: standing gate green (reached only when every assert above passed)
   console.log('✓ CLN-14: cleanup slice gates green');
 }

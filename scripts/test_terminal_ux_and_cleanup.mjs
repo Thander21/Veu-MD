@@ -85,13 +85,15 @@ export async function run() {
   }
   console.log('✓ AI_CLI_LAUNCH_MODES defines exact Normal and Full Permission commands with caution note for all 4 CLIs');
 
-  // C5: AiLaunchModal structure & Escape handling
+  // C5: AiLaunchModal structure & Escape handling (shell unificado no VeuModal)
   const modalSrc = fs.readFileSync(path.join(rootDir, 'src/lib/components/AiLaunchModal.svelte'), 'utf8');
-  assert.ok(modalSrc.includes('role="dialog"'), 'Modal deve ter role=dialog');
-  assert.ok(modalSrc.includes('tabindex="-1"'), 'Modal deve ter tabindex=-1');
+  const veuModalSrc = fs.readFileSync(path.join(rootDir, 'src/lib/components/VeuModal.svelte'), 'utf8');
+  assert.ok(modalSrc.includes('<VeuModal') && modalSrc.includes('mode="shell"'), 'Modal deve reusar o shell do VeuModal');
+  assert.ok(veuModalSrc.includes('role="dialog"'), 'Modal deve ter role=dialog');
+  assert.ok(veuModalSrc.includes('tabindex="-1"'), 'Modal deve ter tabindex=-1');
   assert.ok(modalSrc.includes('Modo Normal'), 'Modal deve exibir Modo Normal');
   assert.ok(modalSrc.includes('Modo Full Permission'), 'Modal deve exibir Modo Full Permission');
-  assert.ok(modalSrc.includes("e.key === 'Escape'"), 'Modal deve fechar com Escape');
+  assert.ok(veuModalSrc.includes("e.key === 'Escape'"), 'Modal deve fechar com Escape');
   console.log('✓ AiLaunchModal renders both modes, caution warning, and Escape handler');
 
   // TERM-03: Command Deck cleanup & footer cleanup (no Aprovar, no Injetar Regras/Spec/Executar, no Orquestrador Veu)

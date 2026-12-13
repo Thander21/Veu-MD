@@ -6,6 +6,7 @@
     X
   } from 'lucide-svelte';
   import { AI_CLI_LAUNCH_MODES, type AiCliId } from '../utils/terminalContext';
+  import VeuModal from './VeuModal.svelte';
 
   export let providerId: AiCliId | null = null;
   export let onSelectMode: (command: string) => void;
@@ -13,28 +14,15 @@
 
   $: config = providerId ? AI_CLI_LAUNCH_MODES[providerId] : null;
 
-  function handleWindowKeydown(e: KeyboardEvent) {
-    if (providerId && e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      onClose();
-    }
-  }
 </script>
 
-<svelte:window on:keydown|capture={handleWindowKeydown} />
-
 {#if providerId && config}
-  <div
-    class="ai-launch-backdrop"
-    role="dialog"
-    aria-modal="true"
-    aria-label={`Iniciar ${config.name}`}
-    tabindex="-1"
-    on:click={(e) => {
-      if (e.target === e.currentTarget) onClose();
-    }}
-    on:keydown={(e) => e.key === 'Escape' && onClose()}
+  <VeuModal
+    mode="shell"
+    visible
+    shellLabel={`Iniciar ${config.name}`}
+    zIndex={60}
+    onClose={onClose}
   >
     <div class="ai-launch-card">
       <div class="ai-launch-header">
@@ -81,21 +69,10 @@
         <button class="cancel-btn" on:click={onClose}>Fechar</button>
       </div>
     </div>
-  </div>
+  </VeuModal>
 {/if}
 
 <style>
-  .ai-launch-backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.55);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 60;
-    backdrop-filter: blur(2px);
-  }
-
   .ai-launch-card {
     width: min(460px, 92vw);
     background: var(--veu-bg-secondary, #181825);
