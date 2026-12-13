@@ -47,7 +47,6 @@
     tabsStore,
     activeTabIdStore,
     isSwitchingProjectStore,
-    getAutoSaveTimeoutsMap,
     scheduleTabAutoSave,
     clearTabAutoSave,
     clearAllTabAutoSaves
@@ -99,7 +98,7 @@
   let terminalSessionStatus = { hasActiveSession: false, sessionTitle: '', attentionNeeded: false };
   let findReplaceOpen = false;
   let findReplaceShowReplace = false;
-  let smartPasteSanitizeAi = true;
+  const smartPasteSanitizeAi = true;
   let quickOpenVisible = false;
   let globalSearchVisible = false;
   let templateModalOpen = false;
@@ -258,7 +257,11 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
   let isSwitchingProject: boolean = false;
   let storageSaveTimeout: any = null;
 
-  // Persistência no LocalStorage com debounce
+  /**
+   * Immediate workspace persist: a pending debounced save is superseded (this
+   * writes current state now), then the store writes synchronously. Discrete
+   * actions only; rapid-fire updates must use debouncedSaveProjects (500ms).
+   */
   function saveProjectsToStorage() {
     if (storageSaveTimeout) {
       clearTimeout(storageSaveTimeout);
@@ -565,7 +568,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         const p = $openProjectsStore.find((x) => x.id === $activeProjectIdStore);
         if (p) {
           p.theme = newTheme;
-          saveProjectsToStorage();
+          debouncedSaveProjects();
         }
       }
     });
@@ -605,10 +608,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     // Flush de auto-save pendente antes de fechar a janela nativa
     const unlistenClose = await getCurrentWindow().onCloseRequested(async () => {
       try {
-        for (const [tabId, timer] of autoSaveTimeouts.entries()) {
-          clearTimeout(timer);
-          autoSaveTimeouts.delete(tabId);
-        }
+        clearAllTabAutoSaves();
         const dirtyTabs = tabs.filter((t) => t.isDirty && t.path && !t.isImage);
         for (const dt of dirtyTabs) {
           await saveTab(dt);
@@ -712,8 +712,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     if (unsubscribeTheme) unsubscribeTheme();
     if (unlistenWatcher) unlistenWatcher();
     fsService.unwatchFile().catch(() => {});
-    autoSaveTimeouts.forEach((t) => clearTimeout(t));
-    autoSaveTimeouts.clear();
+    clearAllTabAutoSaves();
   });
 
   $: activeTab = tabs.find((t) => t.id === activeTabId) || null;
@@ -1213,8 +1212,6 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     }
   }
 
-  let autoSaveTimeouts: Map<string, any> = new Map();
-
   async function saveTab(targetTab: TabItem | null | undefined) {
     if (!targetTab || targetTab.isImage) return;
     if (!currentFolderPath) {
@@ -1229,10 +1226,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     if (!targetTab.path) return;
 
     // Cancela timeout pendente dessa aba se existir
-    if (autoSaveTimeouts.has(targetTab.id)) {
-      clearTimeout(autoSaveTimeouts.get(targetTab.id));
-      autoSaveTimeouts.delete(targetTab.id);
-    }
+    clearTabAutoSave(targetTab.id);
 
     try {
       const savedContent = targetTab.content;
@@ -1341,10 +1335,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
   async function closeTab(tabId: string) {
     const tabToClose = tabs.find((t) => t.id === tabId);
     if (tabToClose) {
-      if (autoSaveTimeouts.has(tabId)) {
-        clearTimeout(autoSaveTimeouts.get(tabId));
-        autoSaveTimeouts.delete(tabId);
-      }
+      clearTabAutoSave(tabId);
       // Flush imediato de alterações não salvas antes de fechar a aba
       if (tabToClose.isDirty && currentFolderPath) {
         await saveTab(tabToClose);
@@ -1471,8 +1462,10 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     if (!activeEditorView) return;
     const html = serializeDocToHtml(activeEditorView.state.doc);
     const plainText = activeTab?.content || activeEditorView.state.doc.textContent;
-    await copyFormattedHtml(html, plainText);
-    statusNotification = 'Documento copiado como HTML formatado para a área de transferência.';
+    const copyOk = await copyFormattedHtml(html, plainText);
+    statusNotification = copyOk
+      ? 'Documento copiado como HTML formatado para a área de transferência.'
+      : 'Falha ao copiar para a área de transferência.';
     setTimeout(() => (statusNotification = ''), 3500);
   }
 

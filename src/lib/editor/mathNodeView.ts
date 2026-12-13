@@ -37,11 +37,14 @@ export function createMathInlineNodeView(
   dom.appendChild(inputEl);
 
   let isEditing = false;
+  let renderSeq = 0;
 
   async function renderMath(latex: string) {
+    const seq = ++renderSeq;
     renderContainer.className = 'veu-math-render';
     try {
       const katex = await getKatex();
+      if (seq !== renderSeq) return;
       katex.render(latex || '\\dots', renderContainer, {
         throwOnError: false,
         displayMode: false
@@ -153,11 +156,14 @@ export function createMathBlockNodeView(
   dom.appendChild(textareaEl);
 
   let isEditing = false;
+  let renderSeq = 0;
 
   async function renderMath(latex: string) {
+    const seq = ++renderSeq;
     renderContainer.className = 'veu-math-render';
     try {
       const katex = await getKatex();
+      if (seq !== renderSeq) return;
       katex.render(latex || '\\dots', renderContainer, {
         throwOnError: false,
         displayMode: true

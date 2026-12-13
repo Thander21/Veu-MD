@@ -183,6 +183,45 @@ export async function run() {
   assert.ok(viteCfg.includes('vendor'), 'vite.config must emit a vendor chunk');
   console.log('✓ CLN-19: manualChunks vendor split configured');
 
+  // CLN-21: tab close/save cancel autosave via store helpers, no local shadow map
+  assert.ok(!appSrc.includes('let autoSaveTimeouts'), 'App must not keep a local autoSaveTimeouts map');
+  assert.ok(!appSrc.includes('clearTimeout(autoSaveTimeouts'), 'App must not clearTimeout the raw map');
+  assert.ok(!appSrc.includes('getAutoSaveTimeoutsMap'), 'App must not import the raw map getter');
+  const clearTabCalls = (appSrc.match(/clearTabAutoSave\(/g) || []).length;
+  assert.ok(clearTabCalls >= 2, `App must call clearTabAutoSave on save+close paths (found ${clearTabCalls})`);
+  const clearAllCalls = (appSrc.match(/clearAllTabAutoSaves\(\)/g) || []).length;
+  assert.ok(clearAllCalls >= 2, `App must call clearAllTabAutoSaves on teardown paths (found ${clearAllCalls})`);
+  assert.ok(read('src/lib/stores/tabStore.ts').includes('export function getAutoSaveTimeoutsMap'), 'tabStore must keep the getter test boundary');
+  console.log('✓ CLN-21: autosave cancelled via store helpers');
+
+  // CLN-26: versioned katex renders, fresh alt/title, guarded src resolution
+  const mathSrc = read('src/lib/editor/mathNodeView.ts');
+  assert.strictEqual((mathSrc.match(/\+\+renderSeq/g) || []).length, 2, 'both math views must version renders');
+  assert.strictEqual((mathSrc.match(/seq !== renderSeq/g) || []).length, 2, 'both math views must drop stale renders');
+  const pmSetupSrc = read('src/lib/editor/proseMirrorSetup.ts');
+  assert.ok(pmSetupSrc.includes('newSrc !== currentSrc'), 'image update must skip redundant src resolution');
+  assert.ok(pmSetupSrc.includes("removeAttribute('alt')"), 'image update must drop stale alt');
+  assert.ok(pmSetupSrc.includes("removeAttribute('title')"), 'image update must drop stale title');
+  console.log('✓ CLN-26: katex versioned, image attrs fresh');
+
+  // CLN-27: no execCommand, destroyed views clear the global ref
+  assert.ok(!pmSetupSrc.includes('execCommand'), 'copy path must not use execCommand');
+  assert.ok(pmSetupSrc.includes('writeText(plainText)'), 'copy fallback must use clipboard.writeText');
+  assert.ok(appSrc.includes('const copyOk = await copyFormattedHtml(html, plainText);'), 'copy caller must branch on the result');
+  const editorSrc = read('src/lib/components/Editor.svelte');
+  assert.ok(editorSrc.includes('__veuActiveEditorView === editorView'), 'destroy must identify its own global ref');
+  assert.ok(editorSrc.includes('__veuActiveEditorView = null'), 'destroy must clear the global ref');
+  console.log('✓ CLN-27: modern clipboard, global ref cleared');
+
+  // CLN-28: debounce path documented and used, smart-paste flag constant
+  const projectStoreSrc = read('src/lib/stores/projectStore.ts');
+  assert.ok(projectStoreSrc.includes('debounced path'), 'store save must document the debounce path');
+  const debouncedCalls = (appSrc.match(/debouncedSaveProjects\(\);/g) || []).length;
+  assert.ok(debouncedCalls >= 2, `rapid-fire sites must use debouncedSaveProjects (found ${debouncedCalls})`);
+  assert.ok(appSrc.includes('const smartPasteSanitizeAi = true;'), 'smart-paste flag must be a constant');
+  assert.ok(!appSrc.includes('let smartPasteSanitizeAi'), 'smart-paste flag must not be a mutable let');
+  console.log('✓ CLN-28: debounce documented and used');
+
   // CLN-14: standing gate green (reached only when every assert above passed)
   console.log('✓ CLN-14: cleanup slice gates green');
 }

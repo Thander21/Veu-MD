@@ -268,6 +268,9 @@
     if (editorView) {
       editorView.destroy();
     }
+    if ((window as any).__veuActiveEditorView === editorView) {
+      (window as any).__veuActiveEditorView = null;
+    }
   });
 
   // Atualiza decorações de foco e alinhamento de máquina de escrever sem loop reativo

@@ -31,6 +31,11 @@ export function loadProjectsFromStorage(): {
   return { projects: [], activeId: null };
 }
 
+/**
+ * Immediate synchronous write of the workspace snapshot to localStorage.
+ * Rapid-fire callers (theme tweaks, reactive tab sync) must use the debounced path
+ * (App.debouncedSaveProjects, 500ms) to avoid re-serializing on every tick.
+ */
 export function saveProjectsToStorage(projects?: ProjectWorkspace[], activeId?: string | null): void {
   try {
     if (projects && projects !== get(openProjects)) {

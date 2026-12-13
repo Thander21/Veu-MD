@@ -262,6 +262,7 @@ export function resolveImageSrc(src: string, docDir = activeDocumentDir): string
 export function createImageNodeView(node: ProseMirrorNode) {
   const dom = document.createElement('img');
   const rawSrc = node.attrs.src || '';
+  let currentSrc = rawSrc;
   dom.src = resolveImageSrc(rawSrc);
   if (node.attrs.alt) dom.alt = node.attrs.alt;
   if (node.attrs.title) dom.title = node.attrs.title;
@@ -272,9 +273,16 @@ export function createImageNodeView(node: ProseMirrorNode) {
     update(updatedNode: ProseMirrorNode) {
       if (updatedNode.type.name !== 'image') return false;
       const newSrc = updatedNode.attrs.src || '';
-      dom.src = resolveImageSrc(newSrc);
-      if (updatedNode.attrs.alt) dom.alt = updatedNode.attrs.alt;
-      if (updatedNode.attrs.title) dom.title = updatedNode.attrs.title;
+      if (newSrc !== currentSrc) {
+        currentSrc = newSrc;
+        dom.src = resolveImageSrc(newSrc);
+      }
+      const newAlt = updatedNode.attrs.alt || '';
+      if (newAlt) dom.alt = newAlt;
+      else dom.removeAttribute('alt');
+      const newTitle = updatedNode.attrs.title || '';
+      if (newTitle) dom.title = newTitle;
+      else dom.removeAttribute('title');
       return true;
     }
   };
@@ -721,16 +729,17 @@ export async function copyFormattedHtml(html: string, plainText: string): Promis
       ]);
       return true;
     } catch {
-      // Fallback para document.execCommand caso a API de ClipboardItem seja restrita
+      // Fallback para clipboard.writeText caso a API de ClipboardItem seja restrita
     }
   }
 
-  const listener = (e: ClipboardEvent) => {
-    e.preventDefault();
-    e.clipboardData?.setData('text/html', html);
-    e.clipboardData?.setData('text/plain', plainText);
-  };
-  document.addEventListener('copy', listener, { once: true });
-  document.execCommand('copy');
-  return true;
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(plainText);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
 }

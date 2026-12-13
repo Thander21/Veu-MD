@@ -8,9 +8,17 @@ console.log('🧪 Iniciando Testes Automatizados de Resiliência Arquitetural e 
 const appSveltePath = join(process.cwd(), 'src', 'App.svelte');
 const appSvelteContent = readFileSync(appSveltePath, 'utf8');
 
+const tabStorePath = join(process.cwd(), 'src', 'lib', 'stores', 'tabStore.ts');
+const tabStoreContent = readFileSync(tabStorePath, 'utf8');
+
 assert(
-  appSvelteContent.includes('autoSaveTimeouts: Map<string, any> = new Map()'),
-  'App.svelte deve isolar os timers de auto-save em um Map indexado por tabId'
+  tabStoreContent.includes('autoSaveTimeouts = new Map<string, ReturnType<typeof setTimeout>>()') &&
+    tabStoreContent.includes('export function scheduleTabAutoSave(tabId: string'),
+  'tabStore deve isolar os timers de auto-save em um Map indexado por tabId'
+);
+assert(
+  appSvelteContent.includes('clearTabAutoSave('),
+  'App.svelte deve cancelar os timers de auto-save via os helpers do store'
 );
 assert(
   appSvelteContent.includes('async function saveTab('),
