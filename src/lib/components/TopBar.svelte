@@ -61,8 +61,6 @@
   export let onToggleTypewriterMode: (() => void) | undefined = undefined;
   export let focusMode: boolean = false;
   export let onToggleFocusMode: (() => void) | undefined = undefined;
-  export let diffFileCount: number = 0;
-  export let onOpenAuditDiff: (() => void) | undefined = undefined;
 
   let currentHeading = 'p';
   let copiedHtmlNotice = false;
@@ -494,17 +492,6 @@
       </button>
     {/if}
 
-    {#if diffFileCount > 0 && onOpenAuditDiff}
-      <button
-        class="btn icon-btn audit-diff-btn"
-        title={`Auditar ${diffFileCount} arquivo(s) modificado(s) pelo agente de IA (Ghost Diff)`}
-        on:click={onOpenAuditDiff}
-      >
-        <span class="audit-icon">⚖️</span>
-        <span>Diff ({diffFileCount})</span>
-      </button>
-    {/if}
-
     <button
       class="btn icon-btn"
       class:active={themeSettingsOpen}
@@ -518,24 +505,6 @@
 </header>
 
 <style>
-  .audit-diff-btn {
-    border: 1px solid var(--veu-h1-color, #cba6f7);
-    background-color: rgba(203, 166, 247, 0.12);
-    color: var(--veu-h1-color, #cba6f7);
-    font-weight: 600;
-    gap: 5px;
-    padding: 0 8px;
-  }
-
-  .audit-diff-btn:hover {
-    background-color: var(--veu-h1-color, #cba6f7);
-    color: #11111b;
-  }
-
-  .audit-icon {
-    font-size: 13px;
-  }
-
   .topbar {
     display: flex;
     align-items: center;

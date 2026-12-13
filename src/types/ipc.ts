@@ -65,6 +65,14 @@ export interface IpcCommandMap {
     args: { path: string };
     return: void;
   };
+  get_git_status: {
+    args: { folderPath: string };
+    return: Array<{
+      path: string;
+      status: string;
+      staged: boolean;
+    }>;
+  };
   get_workspace_diff: {
     args: { folderPath: string };
     return: Array<{

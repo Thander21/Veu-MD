@@ -68,6 +68,14 @@ export const fsService = {
     await ipcInvoke('unwatch_file');
   },
 
+  async getGitStatus(folderPath: string): Promise<Array<{
+    path: string;
+    status: string;
+    staged: boolean;
+  }>> {
+    return await ipcInvoke('get_git_status', { folderPath });
+  },
+
   async getWorkspaceDiff(folderPath: string): Promise<Array<{
     path: string;
     status: string;

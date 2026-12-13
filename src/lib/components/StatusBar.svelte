@@ -11,8 +11,6 @@
   export let terminalOpen: boolean = false;
   export let notification: string = '';
   export let onToggleTerminal: () => void;
-  export let diffFileCount: number = 0;
-  export let onOpenAuditDiff: (() => void) | undefined = undefined;
   export let terminalSessionStatus: {
     hasActiveSession: boolean;
     sessionTitle: string;
@@ -54,17 +52,6 @@
 
   <div class="right-group">
     <span class="stat-item">UTF-8</span>
-    {#if diffFileCount > 0 && onOpenAuditDiff}
-      <button
-        type="button"
-        class="audit-peek-chip"
-        title={`Auditar ${diffFileCount} arquivo(s) modificado(s) (Ghost Diff)`}
-        on:click={onOpenAuditDiff}
-      >
-        <span class="scale-icon">⚖️</span>
-        <span>Diff ({diffFileCount})</span>
-      </button>
-    {/if}
     {#if !terminalOpen && terminalSessionStatus.hasActiveSession}
       <button
         type="button"
@@ -165,27 +152,6 @@
 
   .dot {
     opacity: 0.4;
-  }
-
-  .audit-peek-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    height: 18px;
-    padding: 0 6px;
-    border-radius: 9999px;
-    border: 1px solid var(--veu-h1-color, #cba6f7);
-    background-color: rgba(203, 166, 247, 0.12);
-    color: var(--veu-h1-color, #cba6f7);
-    font-size: 10px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.12s;
-  }
-
-  .audit-peek-chip:hover {
-    background-color: var(--veu-h1-color, #cba6f7);
-    color: #11111b;
   }
 
   .terminal-peek-chip {

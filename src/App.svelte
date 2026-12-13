@@ -22,7 +22,7 @@
   import TemplateModal from './lib/components/TemplateModal.svelte';
   import VeuModal, { type ModalType } from './lib/components/VeuModal.svelte';
   import AuditDiffModal from './lib/components/AuditDiffModal.svelte';
-  import { diffAuditStore } from './lib/stores/diffAuditStore';
+  import { diffAuditStore, gitStatusMap } from './lib/stores/diffAuditStore';
   import { formatDocument } from './lib/utils/codeFormatter';
   import type { DocumentTemplate } from './lib/utils/templateRegistry';
   import { scanBacklinksForFile, type BacklinkItem } from './lib/utils/backlinkScanner';
@@ -105,8 +105,10 @@
   let templateModalOpen = false;
   let auditModalOpen = false;
 
+  let lastFocusGitCheck = 0;
+
   $: if (currentFolderPath) {
-    diffAuditStore.refresh(currentFolderPath);
+    diffAuditStore.refreshStatus(currentFolderPath);
   }
 
   // Estados de Split View (Edição Lado a Lado)
@@ -262,7 +264,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       clearTimeout(storageSaveTimeout);
       storageSaveTimeout = null;
     }
-    storeSaveProjects($openProjectsStore, $activeProjectIdStore);
+    storeSaveProjects();
   }
 
   function debouncedSaveProjects() {
@@ -602,13 +604,17 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
 
     // Flush de auto-save pendente antes de fechar a janela nativa
     const unlistenClose = await getCurrentWindow().onCloseRequested(async () => {
-      for (const [tabId, timer] of autoSaveTimeouts.entries()) {
-        clearTimeout(timer);
-        autoSaveTimeouts.delete(tabId);
-      }
-      const dirtyTabs = tabs.filter((t) => t.isDirty && t.path && !t.isImage);
-      for (const dt of dirtyTabs) {
-        await saveTab(dt);
+      try {
+        for (const [tabId, timer] of autoSaveTimeouts.entries()) {
+          clearTimeout(timer);
+          autoSaveTimeouts.delete(tabId);
+        }
+        const dirtyTabs = tabs.filter((t) => t.isDirty && t.path && !t.isImage);
+        for (const dt of dirtyTabs) {
+          await saveTab(dt);
+        }
+      } catch (err) {
+        console.warn('Erro ao fazer flush de abas ao fechar:', err);
       }
     });
     const prevUnlistenWatcher = unlistenWatcher;
@@ -824,6 +830,9 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       }
       if (!projId || projId === $activeProjectIdStore) {
         fileTree = tree;
+        if (targetFolder === currentFolderPath) {
+          diffAuditStore.refreshStatus(targetFolder);
+        }
       }
     } catch (err) {
       console.error('Erro ao ler árvore de diretórios:', err);
@@ -1244,7 +1253,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       }
 
       if (currentFolderPath) {
-        diffAuditStore.refresh(currentFolderPath);
+        diffAuditStore.refreshStatus(currentFolderPath);
       }
     } catch (err) {
       console.error('Erro ao salvar aba:', err);
@@ -1568,7 +1577,11 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
 <svelte:window
   on:keydown={handleGlobalKeydown}
   on:focus={() => {
-    if (currentFolderPath) diffAuditStore.refresh(currentFolderPath);
+    const now = Date.now();
+    if (currentFolderPath && now - lastFocusGitCheck > 1500) {
+      lastFocusGitCheck = now;
+      diffAuditStore.refreshStatus(currentFolderPath);
+    }
   }}
 />
 
@@ -1629,6 +1642,12 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         onQuickOpen={() => (quickOpenVisible = true)}
         onGlobalSearch={() => (globalSearchVisible = true)}
         onOpenTemplates={() => (templateModalOpen = true)}
+        gitStatusMap={$gitStatusMap}
+        onOpenAuditDiff={() => (auditModalOpen = true)}
+        onOpenFileDiff={(relPath) => {
+          diffAuditStore.selectFile(relPath);
+          auditModalOpen = true;
+        }}
       />
     {/if}
 
@@ -1654,8 +1673,6 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         onToggleTypewriterMode={toggleTypewriterMode}
         {focusMode}
         onToggleFocusMode={toggleFocusMode}
-        diffFileCount={$diffAuditStore.files.length}
-        onOpenAuditDiff={() => (auditModalOpen = true)}
       />
 
       <FindReplaceBar
@@ -1863,7 +1880,14 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
           bind:orientation={terminalOrientation}
           bind:isMaximized={terminalMaximized}
           onInsertText={handleInsertTerminalText}
-          onTerminalStatusChange={(st) => (terminalSessionStatus = st)}
+          onTerminalStatusChange={(st) => {
+            terminalSessionStatus = st;
+            const now = Date.now();
+            if (currentFolderPath && now - lastFocusGitCheck > 1500) {
+              lastFocusGitCheck = now;
+              diffAuditStore.refreshStatus(currentFolderPath);
+            }
+          }}
           onClose={() => (terminalOpen = false)}
         />
       </div>
@@ -1881,8 +1905,6 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     {stats}
     {terminalOpen}
     {terminalSessionStatus}
-    diffFileCount={$diffAuditStore.files.length}
-    onOpenAuditDiff={() => (auditModalOpen = true)}
     notification={statusNotification}
     onToggleTerminal={() => (terminalOpen = !terminalOpen)}
   />

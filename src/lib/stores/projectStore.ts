@@ -33,10 +33,10 @@ export function loadProjectsFromStorage(): {
 
 export function saveProjectsToStorage(projects?: ProjectWorkspace[], activeId?: string | null): void {
   try {
-    if (projects) {
+    if (projects && projects !== get(openProjects)) {
       openProjects.set(projects);
     }
-    if (activeId !== undefined) {
+    if (activeId !== undefined && activeId !== get(activeProjectId)) {
       activeProjectId.set(activeId);
     }
     const currentProjects = projects ?? get(openProjects);

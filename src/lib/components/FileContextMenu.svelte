@@ -13,7 +13,8 @@
     TerminalSquare,
     Sparkles,
     MessageSquare,
-    Files
+    Files,
+    GitBranch
   } from 'lucide-svelte';
 
   export let x: number;
@@ -28,6 +29,8 @@
   export let onDuplicateEntry: (path: string) => void = () => {};
   export let onOpenTerminalInFolder: (path: string) => void = () => {};
   export let onCopyContext: (node: FileNode) => void = () => {};
+  export let hasGitChanges: boolean = false;
+  export let onOpenFileDiff: (() => void) | undefined = undefined;
 
   let menuEl: HTMLDivElement;
   let posX = x;
@@ -80,6 +83,10 @@
     }
     onClose();
   }
+  function runActionAndClose(action: () => void) {
+    action();
+    queueMicrotask(() => onClose());
+  }
 </script>
 
 <svelte:window on:keydown={handleWindowKeyDown} on:mousedown={(e) => {
@@ -95,16 +102,18 @@
   style="left: {posX}px; top: {posY}px;"
   role="menu"
   tabindex="-1"
+  on:mousedown|stopPropagation
   on:contextmenu|preventDefault|stopPropagation
 >
   {#if node.is_dir}
     <!-- Opções de Pasta -->
     <button
+      type="button"
       class="menu-item"
       role="menuitem"
       on:click={() => {
-        onClose();
-        onCreateInFolder(node.path, false);
+        const targetPath = node.path;
+        runActionAndClose(() => onCreateInFolder(targetPath, false));
       }}
     >
       <FilePlus size={14} class="menu-icon" />
@@ -112,11 +121,12 @@
     </button>
 
     <button
+      type="button"
       class="menu-item"
       role="menuitem"
       on:click={() => {
-        onClose();
-        onCreateInFolder(node.path, true);
+        const targetPath = node.path;
+        runActionAndClose(() => onCreateInFolder(targetPath, true));
       }}
     >
       <FolderPlus size={14} class="menu-icon" />
@@ -126,11 +136,12 @@
     <div class="menu-separator"></div>
 
     <button
+      type="button"
       class="menu-item"
       role="menuitem"
       on:click={() => {
-        onClose();
-        onOpenTerminalInFolder(node.path);
+        const targetPath = node.path;
+        runActionAndClose(() => onOpenTerminalInFolder(targetPath));
       }}
     >
       <TerminalSquare size={14} class="menu-icon" />
@@ -139,11 +150,13 @@
   {:else}
     <!-- Opções de Arquivo -->
     <button
+      type="button"
       class="menu-item"
       role="menuitem"
       on:click={() => {
-        onClose();
-        onOpenFile(node.path, node.name);
+        const targetPath = node.path;
+        const targetName = node.name;
+        runActionAndClose(() => onOpenFile(targetPath, targetName));
       }}
     >
       <FileText size={14} class="menu-icon" />
@@ -151,27 +164,44 @@
     </button>
 
     <button
+      type="button"
       class="menu-item"
       role="menuitem"
       on:click={() => {
-        onClose();
-        onDuplicateEntry(node.path);
+        const targetPath = node.path;
+        runActionAndClose(() => onDuplicateEntry(targetPath));
       }}
     >
       <Files size={14} class="menu-icon" />
       <span>Duplicar Arquivo</span>
     </button>
+
+    {#if hasGitChanges && onOpenFileDiff}
+      <button
+        type="button"
+        class="menu-item"
+        role="menuitem"
+        on:click={() => {
+          runActionAndClose(() => onOpenFileDiff?.());
+        }}
+      >
+        <GitBranch size={14} class="menu-icon" />
+        <span>Ver alterações Git</span>
+      </button>
+    {/if}
   {/if}
 
   <div class="menu-separator"></div>
 
   <!-- Ações Comuns de Arquivo/Pasta -->
   <button
+    type="button"
     class="menu-item"
     role="menuitem"
     on:click={() => {
-      onClose();
-      onRenameEntry(node.path, node.name);
+      const targetPath = node.path;
+      const targetName = node.name;
+      runActionAndClose(() => onRenameEntry(targetPath, targetName));
     }}
   >
     <Edit3 size={14} class="menu-icon" />
@@ -180,11 +210,14 @@
   </button>
 
   <button
+    type="button"
     class="menu-item danger"
     role="menuitem"
     on:click={() => {
-      onClose();
-      onDeleteEntry(node.path, node.name, node.is_dir);
+      const targetPath = node.path;
+      const targetName = node.name;
+      const isDir = node.is_dir;
+      runActionAndClose(() => onDeleteEntry(targetPath, targetName, isDir));
     }}
   >
     <Trash2 size={14} class="menu-icon" />
@@ -194,17 +227,17 @@
 
   <div class="menu-separator"></div>
 
-  <button class="menu-item" role="menuitem" on:click={handleCopyPath}>
+  <button type="button" class="menu-item" role="menuitem" on:click={handleCopyPath}>
     <Copy size={14} class="menu-icon" />
     <span>Copiar Caminho</span>
   </button>
 
-  <button class="menu-item" role="menuitem" on:click={handleCopyRelativePath}>
+  <button type="button" class="menu-item" role="menuitem" on:click={handleCopyRelativePath}>
     <Copy size={14} class="menu-icon" />
     <span>Copiar Caminho Relativo</span>
   </button>
 
-  <button class="menu-item" role="menuitem" on:click={handleRevealInExplorer}>
+  <button type="button" class="menu-item" role="menuitem" on:click={handleRevealInExplorer}>
     <FolderOpen size={14} class="menu-icon" />
     <span>Revelar no Explorador de Arquivos</span>
   </button>
@@ -213,11 +246,12 @@
 
   <!-- Ações de IA -->
   <button
+    type="button"
     class="menu-item ai-action"
     role="menuitem"
     on:click={() => {
-      onClose();
-      onCopyContext(node);
+      const targetNode = node;
+      runActionAndClose(() => onCopyContext(targetNode));
     }}
   >
     <Sparkles size={14} class="menu-icon sparkle-color" />

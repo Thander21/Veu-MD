@@ -21,13 +21,15 @@
     FolderX,
     X,
     Sparkles,
-    Link2
+    Link2,
+    GitBranch
   } from 'lucide-svelte';
   import FileTreeNode from './FileTreeNode.svelte';
   import FileContextMenu from './FileContextMenu.svelte';
   import VeuMdIcon from './VeuMdIcon.svelte';
   import type { FileNode, HeadingItem } from '../types';
   import type { BacklinkItem } from '../utils/backlinkScanner';
+  import type { GitStatusItem } from '../stores/diffAuditStore';
 
   export let fileTree: FileNode[] = [];
   export let currentFolderPath: string = '';
@@ -52,6 +54,13 @@
   export let onOpenTemplates: (() => void) | undefined = undefined;
   export let onQuickOpen: (() => void) | undefined = undefined;
   export let onGlobalSearch: (() => void) | undefined = undefined;
+  export let gitStatusMap: Record<string, GitStatusItem> = {};
+  export let onOpenAuditDiff: (() => void) | undefined = undefined;
+  export let onOpenFileDiff: ((relPath: string) => void) | undefined = undefined;
+
+  $: gitEntries = Object.values(gitStatusMap);
+  $: gitChangedCount = gitEntries.length;
+  $: gitStagedCount = gitEntries.filter((e) => e.staged).length;
 
   let activeTab: 'explorer' | 'outline' = 'explorer';
   let searchQuery = '';
@@ -303,6 +312,8 @@
             <FileTreeNode
               node={item}
               level={0}
+              {currentFolderPath}
+              {gitStatusMap}
               {expandedFolders}
               onToggleFolder={toggleFolder}
               {onOpenFile}
@@ -313,31 +324,67 @@
               {onCopyContext}
               {onDuplicateEntry}
               {onMoveEntry}
+              {onOpenFileDiff}
               onContextMenu={(e, node) => (contextMenu = { x: e.clientX, y: e.clientY, node })}
             />
           {/each}
         {/if}
       </div>
 
+      <!-- Rodapé compacto de resumo Git próximo à árvore de arquivos -->
+      <button
+        type="button"
+        class="sidebar-git-footer"
+        class:has-changes={gitChangedCount > 0}
+        on:click={() => onOpenAuditDiff && onOpenAuditDiff()}
+        title="Abrir resumo de alterações Git e Diff"
+      >
+        <span class="git-footer-left">
+          <GitBranch size={13} />
+          <span class="git-footer-dot" class:active={gitChangedCount > 0}></span>
+          {#if gitChangedCount > 0}
+            <span class="git-footer-text">
+              {gitChangedCount} {gitChangedCount === 1 ? 'alterado' : 'alterados'}
+              {#if gitStagedCount > 0}
+                <span class="git-staged-hint">({gitStagedCount} staged)</span>
+              {/if}
+            </span>
+          {:else}
+            <span class="git-footer-text clean">Git limpo</span>
+          {/if}
+        </span>
+        <span class="git-footer-cta">Resumo</span>
+      </button>
+
       {#if contextMenu}
-        <FileContextMenu
-          x={contextMenu.x}
-          y={contextMenu.y}
-          node={contextMenu.node}
-          {currentFolderPath}
-          onClose={() => (contextMenu = null)}
-          {onOpenFile}
-          {onCreateInFolder}
-          {onRenameEntry}
-          {onDeleteEntry}
-          onDuplicateEntry={(path) => {
-            if (onDuplicateEntry) onDuplicateEntry(path);
-          }}
-          {onOpenTerminalInFolder}
-          onCopyContext={(node) => {
-            if (onCopyContext) onCopyContext(node);
-          }}
-        />
+        {@const ctxNode = contextMenu?.node}
+        {@const ctxRelPath = currentFolderPath && ctxNode
+          ? ctxNode.path.replace(/\\/g, '/').slice(currentFolderPath.replace(/\\/g, '/').replace(/\/+$/, '').length + 1)
+          : ''}
+        {#if ctxNode}
+          <FileContextMenu
+            x={contextMenu?.x ?? 0}
+            y={contextMenu?.y ?? 0}
+            node={ctxNode}
+            {currentFolderPath}
+            hasGitChanges={!ctxNode.is_dir && !!gitStatusMap[ctxRelPath]}
+            onOpenFileDiff={() => {
+              if (onOpenFileDiff && ctxRelPath) onOpenFileDiff(ctxRelPath);
+            }}
+            onClose={() => (contextMenu = null)}
+            {onOpenFile}
+            {onCreateInFolder}
+            {onRenameEntry}
+            {onDeleteEntry}
+            onDuplicateEntry={(path) => {
+              if (onDuplicateEntry) onDuplicateEntry(path);
+            }}
+            {onOpenTerminalInFolder}
+            onCopyContext={(node) => {
+              if (onCopyContext) onCopyContext(node);
+            }}
+          />
+        {/if}
       {/if}
   {/if}
 {:else}
@@ -819,6 +866,76 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .sidebar-git-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 12px;
+    background-color: var(--veu-bg-app);
+    border: none;
+    border-top: 1px solid var(--veu-border-color);
+    color: var(--veu-text-color);
+    font-size: 11.5px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease;
+  }
+
+  .sidebar-git-footer:hover {
+    background-color: var(--veu-active-item-bg);
+  }
+
+  .git-footer-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .git-footer-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: #4ade80;
+    opacity: 0.55;
+    flex-shrink: 0;
+  }
+
+  .git-footer-dot.active {
+    background-color: #f59e0b;
+    opacity: 1;
+  }
+
+  .git-footer-text {
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .git-footer-text.clean {
+    font-weight: 500;
+    opacity: 0.7;
+  }
+
+  .git-staged-hint {
+    color: #38bdf8;
+    font-weight: 500;
+    margin-left: 3px;
+  }
+
+  .git-footer-cta {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background-color: var(--veu-active-item-bg);
+    color: var(--veu-h1-color, #cba6f7);
+    flex-shrink: 0;
   }
 </style>
 

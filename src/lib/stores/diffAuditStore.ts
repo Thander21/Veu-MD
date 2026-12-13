@@ -1,6 +1,12 @@
 import { writable, derived } from 'svelte/store';
 import { fsService } from '../services/fsService';
 
+export interface GitStatusItem {
+  path: string;
+  status: 'modified' | 'added' | 'deleted' | 'untracked' | string;
+  staged: boolean;
+}
+
 export interface FileDiffItem {
   path: string;
   status: 'modified' | 'added' | 'deleted' | 'untracked' | string;
@@ -10,6 +16,7 @@ export interface FileDiffItem {
 }
 
 export interface DiffAuditState {
+  statusEntries: GitStatusItem[];
   files: FileDiffItem[];
   totalAdditions: number;
   totalDeletions: number;
@@ -19,6 +26,7 @@ export interface DiffAuditState {
 }
 
 const initialState: DiffAuditState = {
+  statusEntries: [],
   files: [],
   totalAdditions: 0,
   totalDeletions: 0,
@@ -32,6 +40,26 @@ function createDiffAuditStore() {
 
   return {
     subscribe,
+    refreshStatus: async (folderPath: string) => {
+      if (!folderPath) {
+        set(initialState);
+        return [];
+      }
+      try {
+        const rawStatus = await fsService.getGitStatus(folderPath);
+        const statusEntries = Array.isArray(rawStatus) ? rawStatus : [];
+        update((s) => ({
+          ...s,
+          statusEntries,
+          lastUpdated: Date.now()
+        }));
+        return statusEntries;
+      } catch (err) {
+        console.error('Erro ao atualizar status Git:', err);
+        return [];
+      }
+    },
+
     refresh: async (folderPath: string) => {
       if (!folderPath) {
         set(initialState);
@@ -40,7 +68,10 @@ function createDiffAuditStore() {
 
       update((s) => ({ ...s, isLoading: true }));
       try {
-        const rawList = await fsService.getWorkspaceDiff(folderPath);
+        const [rawList, statusEntries] = await Promise.all([
+          fsService.getWorkspaceDiff(folderPath),
+          fsService.getGitStatus(folderPath)
+        ]);
         const files: FileDiffItem[] = rawList.map((item) => ({
           path: item.path,
           status: item.status,
@@ -61,6 +92,7 @@ function createDiffAuditStore() {
           }
 
           return {
+            statusEntries,
             files,
             totalAdditions,
             totalDeletions,
@@ -85,8 +117,10 @@ function createDiffAuditStore() {
     rollback: async (folderPath: string, filePath: string) => {
       try {
         await fsService.rollbackFileChanges(folderPath, filePath);
-        // Atualiza a lista após rollback
-        const rawList = await fsService.getWorkspaceDiff(folderPath);
+        const [rawList, statusEntries] = await Promise.all([
+          fsService.getWorkspaceDiff(folderPath),
+          fsService.getGitStatus(folderPath)
+        ]);
         const files: FileDiffItem[] = rawList.map((item) => ({
           path: item.path,
           status: item.status,
@@ -105,6 +139,7 @@ function createDiffAuditStore() {
           }
           return {
             ...s,
+            statusEntries,
             files,
             totalAdditions,
             totalDeletions,
@@ -125,6 +160,14 @@ function createDiffAuditStore() {
 }
 
 export const diffAuditStore = createDiffAuditStore();
+
+export const gitStatusMap = derived(diffAuditStore, ($s) => {
+  const map: Record<string, GitStatusItem> = {};
+  for (const item of $s.statusEntries || []) {
+    map[item.path] = item;
+  }
+  return map;
+});
 
 export const selectedDiffItem = derived(diffAuditStore, ($s) => {
   return $s.files.find((f) => f.path === $s.selectedFilePath) || null;

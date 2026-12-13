@@ -19,10 +19,13 @@
     Sparkles
   } from 'lucide-svelte';
   import type { FileNode } from '../types';
+  import type { GitStatusItem } from '../stores/diffAuditStore';
   import VeuMdIcon from './VeuMdIcon.svelte';
 
   export let node: FileNode;
   export let level: number = 0;
+  export let currentFolderPath: string = '';
+  export let gitStatusMap: Record<string, GitStatusItem> = {};
   export let expandedFolders: Record<string, boolean> = {};
   export let onToggleFolder: (path: string) => void;
   export let onOpenFile: (path: string, name: string) => void;
@@ -34,6 +37,23 @@
   export let onDuplicateEntry: ((path: string) => void) | undefined = undefined;
   export let onMoveEntry: ((sourcePath: string, targetFolderPath: string) => void) | undefined = undefined;
   export let onContextMenu: ((e: MouseEvent, node: FileNode) => void) | undefined = undefined;
+  export let onOpenFileDiff: ((relPath: string) => void) | undefined = undefined;
+
+  function toRelativeGitPath(fullPath: string, rootPath: string): string {
+    if (!rootPath) return '';
+    const normFull = fullPath.replace(/\\/g, '/');
+    const normRoot = rootPath.replace(/\\/g, '/').replace(/\/+$/, '');
+    if (normFull.toLowerCase().startsWith(normRoot.toLowerCase() + '/')) {
+      return normFull.slice(normRoot.length + 1);
+    }
+    return '';
+  }
+
+  $: relativeGitPath = toRelativeGitPath(node.path, currentFolderPath);
+  $: fileGitStatus = !node.is_dir && relativeGitPath ? gitStatusMap[relativeGitPath] : undefined;
+  $: folderHasChanges = node.is_dir && relativeGitPath
+    ? Object.keys(gitStatusMap).some((p) => p.startsWith(relativeGitPath + '/'))
+    : false;
 
   let isDragOver = false;
 
@@ -187,6 +207,10 @@
       </span>
       <span class="node-name" title={node.name}>{node.name}</span>
 
+      {#if folderHasChanges}
+        <span class="git-folder-dot" title="Contém arquivos alterados no Git"></span>
+      {/if}
+
       <!-- Ações ao passar o mouse na pasta -->
       <span class="node-actions" role="toolbar" tabindex="-1" on:click|stopPropagation on:keydown|stopPropagation>
         <button
@@ -243,6 +267,8 @@
           <svelte:self
             node={child}
             level={level + 1}
+            {currentFolderPath}
+            {gitStatusMap}
             {expandedFolders}
             {onToggleFolder}
             {onOpenFile}
@@ -254,6 +280,7 @@
             {onDuplicateEntry}
             {onMoveEntry}
             {onContextMenu}
+            {onOpenFileDiff}
           />
         {/each}
       </div>
@@ -280,6 +307,38 @@
         color={getFileIconColor(node.extension)}
       />
       <span class="node-name" title={node.name}>{node.name}</span>
+
+      {#if fileGitStatus}
+        <button
+          type="button"
+          class="git-status-badge"
+          class:git-staged={fileGitStatus.staged}
+          class:git-untracked={!fileGitStatus.staged && fileGitStatus.status === 'untracked'}
+          class:git-deleted={!fileGitStatus.staged && fileGitStatus.status === 'deleted'}
+          class:git-modified={!fileGitStatus.staged && fileGitStatus.status !== 'untracked' && fileGitStatus.status !== 'deleted'}
+          title={fileGitStatus.staged
+            ? 'Pronto para commit (staged) — Clique para ver diff'
+            : fileGitStatus.status === 'untracked'
+              ? 'Arquivo novo não rastreado — Clique para ver diff'
+              : fileGitStatus.status === 'deleted'
+                ? 'Arquivo removido — Clique para ver diff'
+                : 'Alterado (não commitado) — Clique para ver diff'}
+          on:click|stopPropagation={() => {
+            if (onOpenFileDiff && relativeGitPath) onOpenFileDiff(relativeGitPath);
+          }}
+        >
+          <span class="git-dot"></span>
+          <span class="git-letter">
+            {fileGitStatus.staged
+              ? 'S'
+              : fileGitStatus.status === 'untracked'
+                ? 'U'
+                : fileGitStatus.status === 'deleted'
+                  ? 'D'
+                  : 'M'}
+          </span>
+        </button>
+      {/if}
 
       <!-- Ações ao passar o mouse no arquivo -->
       <span class="node-actions" role="toolbar" tabindex="-1" on:click|stopPropagation on:keydown|stopPropagation>
@@ -378,6 +437,65 @@
 
   .node:hover .node-actions {
     display: flex;
+  }
+
+  .node:hover .git-status-badge,
+  .node:hover .git-folder-dot {
+    display: none;
+  }
+
+  .git-folder-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: #f59e0b;
+    flex-shrink: 0;
+    margin-left: auto;
+    opacity: 0.85;
+  }
+
+  .git-status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin-left: auto;
+    padding: 1px 4px;
+    border-radius: 4px;
+    border: none;
+    background: transparent;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+    line-height: 1;
+  }
+
+  .git-status-badge .git-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background-color: currentColor;
+  }
+
+  .git-status-badge.git-modified {
+    color: #f59e0b;
+  }
+
+  .git-status-badge.git-untracked {
+    color: #4ade80;
+  }
+
+  .git-status-badge.git-deleted {
+    color: #f87171;
+  }
+
+  .git-status-badge.git-staged {
+    color: #38bdf8;
+  }
+
+  .git-status-badge:hover {
+    background-color: rgba(255, 255, 255, 0.08);
   }
 
   .item-act-btn {

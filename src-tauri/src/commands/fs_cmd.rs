@@ -602,6 +602,13 @@ pub struct FileDiffEntry {
     pub diff: String,
 }
 
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct GitFileStatusEntry {
+    pub path: String,
+    pub status: String,
+    pub staged: bool,
+}
+
 fn new_git_command(root: &Path) -> std::process::Command {
     let mut cmd = std::process::Command::new("git");
     cmd.current_dir(root);
@@ -611,6 +618,127 @@ fn new_git_command(root: &Path) -> std::process::Command {
         cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
     }
     cmd
+}
+
+fn parse_porcelain_line(line: &str) -> Option<(String, String, bool)> {
+    if line.len() < 4 {
+        return None;
+    }
+    let bytes = line.as_bytes();
+    let x = bytes[0] as char;
+    let y = bytes[1] as char;
+    let raw_path = &line[3..];
+    let cleaned = raw_path.trim().replace('"', "");
+    let rel_path = if let Some((_, new_p)) = cleaned.split_once(" -> ") {
+        new_p.replace('\\', "/")
+    } else {
+        cleaned.replace('\\', "/")
+    };
+
+    if x == '?' && y == '?' {
+        return Some((rel_path, "untracked".to_string(), false));
+    }
+
+    let staged = x != ' ' && x != '?' && y == ' ';
+    let code = if y != ' ' { y } else { x };
+    let status = match code {
+        'A' => "added",
+        'D' => "deleted",
+        'M' | 'R' | 'C' => "modified",
+        _ => "modified",
+    };
+
+    Some((rel_path, status.to_string(), staged))
+}
+
+#[tauri::command]
+pub async fn get_git_status(folder_path: String) -> Result<Vec<GitFileStatusEntry>, String> {
+    tauri::async_runtime::spawn_blocking(move || get_git_status_sync(&folder_path))
+        .await
+        .map_err(|e| format!("Erro de execução assíncrona: {}", e))?
+}
+
+fn get_git_prefix(root: &Path) -> String {
+    let out = new_git_command(root)
+        .args(["rev-parse", "--show-prefix"])
+        .output();
+    match out {
+        Ok(o) if o.status.success() => {
+            String::from_utf8_lossy(&o.stdout)
+                .trim()
+                .replace('\\', "/")
+        }
+        _ => String::new(),
+    }
+}
+
+fn get_git_status_sync(folder_path: &str) -> Result<Vec<GitFileStatusEntry>, String> {
+    let root = Path::new(folder_path);
+    if !root.exists() || !root.is_dir() {
+        return Ok(Vec::new());
+    }
+
+    let status_output = new_git_command(root)
+        .args(["status", "--porcelain", "-uall"])
+        .output();
+
+    let output = match status_output {
+        Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).to_string(),
+        _ => return Ok(Vec::new()),
+    };
+
+    let prefix = get_git_prefix(root);
+    let mut entries = Vec::new();
+    for line in output.lines() {
+        if let Some((mut path, status, staged)) = parse_porcelain_line(line) {
+            if !prefix.is_empty() {
+                if let Some(stripped) = path.strip_prefix(&prefix) {
+                    path = stripped.to_string();
+                } else {
+                    continue;
+                }
+            }
+            entries.push(GitFileStatusEntry {
+                path,
+                status,
+                staged,
+            });
+        }
+    }
+
+    Ok(entries)
+}
+
+fn split_unified_diff_by_file(raw_diff: &str) -> std::collections::HashMap<String, String> {
+    let mut map = std::collections::HashMap::new();
+    let mut current_path: Option<String> = None;
+    let mut current_chunk = String::new();
+
+    for line in raw_diff.lines() {
+        if let Some(rest) = line.strip_prefix("diff --git ") {
+            if let Some(prev_path) = current_path.take() {
+                map.insert(prev_path, std::mem::take(&mut current_chunk));
+            }
+            // Formato típico: a/caminho/arquivo b/caminho/arquivo
+            let parsed_path = if let Some((_, b_part)) = rest.split_once(" b/") {
+                b_part.trim().trim_matches('"').replace('\\', "/")
+            } else {
+                rest.trim().to_string()
+            };
+            current_path = Some(parsed_path);
+            current_chunk.push_str(line);
+            current_chunk.push('\n');
+        } else if current_path.is_some() {
+            current_chunk.push_str(line);
+            current_chunk.push('\n');
+        }
+    }
+
+    if let Some(prev_path) = current_path {
+        map.insert(prev_path, current_chunk);
+    }
+
+    map
 }
 
 #[tauri::command]
@@ -626,87 +754,84 @@ fn get_workspace_diff_sync(folder_path: &str) -> Result<Vec<FileDiffEntry>, Stri
         return Ok(Vec::new());
     }
 
-    let status_output = new_git_command(root)
-        .args(["status", "--porcelain", "-uall"])
+    let status_entries = get_git_status_sync(folder_path)?;
+    if status_entries.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    // PERF-07: uma única chamada git diff para todo o workspace em vez de loop por arquivo
+    let mut diff_map = std::collections::HashMap::new();
+    let head_diff = new_git_command(root)
+        .args(["diff", "--relative", "HEAD"])
         .output();
-
-    let output = match status_output {
-        Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).to_string(),
-        _ => return Ok(Vec::new()),
-    };
-
-    let mut entries = Vec::new();
-
-    for line in output.lines() {
-        if line.len() < 4 {
-            continue;
+    match head_diff {
+        Ok(o) if o.status.success() => {
+            let raw_diff = String::from_utf8_lossy(&o.stdout).to_string();
+            if !raw_diff.is_empty() {
+                diff_map = split_unified_diff_by_file(&raw_diff);
+            }
         }
-        let (status_code, raw_path) = line.split_at(3);
-        let status_code = status_code.trim();
-        let cleaned = raw_path.trim().replace('"', "");
-        let rel_path = if let Some((_, new_p)) = cleaned.split_once(" -> ") {
-            new_p.to_string()
-        } else {
-            cleaned
-        };
+        _ => {
+            // Repositório sem commit inicial (HEAD inexistente): combina unstaged + staged
+            if let Ok(o) = new_git_command(root).args(["diff", "--relative"]).output() {
+                if o.status.success() {
+                    let raw = String::from_utf8_lossy(&o.stdout).to_string();
+                    diff_map.extend(split_unified_diff_by_file(&raw));
+                }
+            }
+            if let Ok(o) = new_git_command(root)
+                .args(["diff", "--relative", "--cached"])
+                .output()
+            {
+                if o.status.success() {
+                    let raw = String::from_utf8_lossy(&o.stdout).to_string();
+                    for (k, v) in split_unified_diff_by_file(&raw) {
+                        diff_map.entry(k).or_insert(v);
+                    }
+                }
+            }
+        }
+    }
 
-        let status = match status_code {
-            "M" | "MM" | "AM" => "modified",
-            "A" => "added",
-            "D" => "deleted",
-            "??" => "untracked",
-            _ => "modified",
-        };
+    let mut entries = Vec::with_capacity(status_entries.len());
 
+    for item in status_entries {
         let mut additions = 0;
         let mut deletions = 0;
         let mut diff_text = String::new();
 
-        if status == "untracked" {
-            let full_path = root.join(&rel_path);
+        if item.status == "untracked" {
+            let full_path = root.join(&item.path);
             if let Ok(bytes) = fs::read(&full_path) {
-                let content = String::from_utf8_lossy(&bytes);
-                let line_count = content.lines().count();
-                additions = line_count;
-                let mut synth = format!("@@ -0,0 +1,{} @@\n", line_count);
-                for l in content.lines() {
-                    synth.push('+');
-                    synth.push_str(l);
-                    synth.push('\n');
+                if bytes.len() <= 512 * 1024 {
+                    let content = String::from_utf8_lossy(&bytes);
+                    let line_count = content.lines().count();
+                    additions = line_count;
+                    let mut synth = format!("@@ -0,0 +1,{} @@\n", line_count);
+                    for l in content.lines() {
+                        synth.push('+');
+                        synth.push_str(l);
+                        synth.push('\n');
+                    }
+                    diff_text = synth;
                 }
-                diff_text = synth;
             }
         } else {
-            let diff_cmd = new_git_command(root)
-                .args(["diff", "HEAD", "--", &rel_path])
-                .output();
-
-            if let Ok(diff_out) = diff_cmd {
-                let raw_diff = String::from_utf8_lossy(&diff_out.stdout).to_string();
-                if raw_diff.is_empty() {
-                    let unstaged = new_git_command(root)
-                        .args(["diff", "--", &rel_path])
-                        .output();
-                    if let Ok(u_out) = unstaged {
-                        diff_text = String::from_utf8_lossy(&u_out.stdout).to_string();
-                    }
-                } else {
-                    diff_text = raw_diff;
-                }
-
-                for l in diff_text.lines() {
-                    if l.starts_with('+') && !l.starts_with("+++") {
-                        additions += 1;
-                    } else if l.starts_with('-') && !l.starts_with("---") {
-                        deletions += 1;
-                    }
+            if let Some(chunk) = diff_map.remove(&item.path) {
+                diff_text = chunk;
+            }
+            for l in diff_text.lines() {
+                if l.starts_with('+') && !l.starts_with("+++") {
+                    additions += 1;
+                } else if l.starts_with('-') && !l.starts_with("---") {
+                    deletions += 1;
                 }
             }
         }
 
         entries.push(FileDiffEntry {
-            path: rel_path,
-            status: status.to_string(),
+            path: item.path,
+            status: item.status,
             additions,
             deletions,
             diff: diff_text,
@@ -895,5 +1020,46 @@ mod tests {
         assert!(create_entry("foo/../evil.md".to_string(), false).is_err());
         assert!(rename_entry("a.md".to_string(), "../b.md".to_string()).is_err());
         assert!(validate_safe_deletion_path("foo/../bar.md").is_err());
+    }
+
+    #[test]
+    fn test_git_status_and_unified_diff_split() {
+        assert_eq!(
+            parse_porcelain_line(" M src/App.svelte"),
+            Some(("src/App.svelte".to_string(), "modified".to_string(), false))
+        );
+        assert_eq!(
+            parse_porcelain_line("M  src/App.svelte"),
+            Some(("src/App.svelte".to_string(), "modified".to_string(), true))
+        );
+        assert_eq!(
+            parse_porcelain_line("A  docs/novo.md"),
+            Some(("docs/novo.md".to_string(), "added".to_string(), true))
+        );
+        assert_eq!(
+            parse_porcelain_line("?? notes/idea.md"),
+            Some(("notes/idea.md".to_string(), "untracked".to_string(), false))
+        );
+
+        let sample_diff = "\
+diff --git a/src/a.md b/src/a.md
+index 111..222 100644
+--- a/src/a.md
++++ b/src/a.md
+@@ -1 +1 @@
+-old
++new
+diff --git a/src/b.md b/src/b.md
+index 333..444 100644
+--- a/src/b.md
++++ b/src/b.md
+@@ -1 +1 @@
+-foo
++bar
+";
+        let chunks = split_unified_diff_by_file(sample_diff);
+        assert_eq!(chunks.len(), 2);
+        assert!(chunks.get("src/a.md").unwrap().contains("+new"));
+        assert!(chunks.get("src/b.md").unwrap().contains("+bar"));
     }
 }
