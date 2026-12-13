@@ -371,7 +371,7 @@ export function createSelectionPlugin(onSelectionChange: (view: EditorView) => v
     view() {
       return {
         update(view, prevState) {
-          if (!prevState || !prevState.selection.eq(view.state.selection) || !prevState.doc.eq(view.state.doc)) {
+          if (!prevState || !prevState.selection.eq(view.state.selection) || prevState.doc !== view.state.doc) {
             onSelectionChange(view);
           }
         }
@@ -381,45 +381,88 @@ export function createSelectionPlugin(onSelectionChange: (view: EditorView) => v
 }
 
 // 6. Plugin de Checklists Interativas (renderiza checkbox clicável no estilo Word sem perder sintaxe GFM)
+export const taskListPluginKey = new PluginKey('veuTaskList');
+
+function buildTaskDecorations(doc: ProseMirrorNode, schema: Schema): DecorationSet {
+  const decos: Decoration[] = [];
+  doc.descendants((node, pos) => {
+    if (node.isText && node.text) {
+      const match = node.text.match(/^\[([ xX])\] /);
+      if (match) {
+        const checked = match[1].toLowerCase() === 'x';
+        const widget = document.createElement('input');
+        widget.type = 'checkbox';
+        widget.checked = checked;
+        widget.className = 'veu-task-checkbox';
+        widget.onmousedown = (e) => e.preventDefault();
+        widget.onclick = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const view = (window as any).__veuActiveEditorView as EditorView | undefined;
+          if (view) {
+            const newChar = checked ? ' ' : 'x';
+            const tr = view.state.tr.replaceWith(
+              pos,
+              pos + 4,
+              schema.text(`[${newChar}] `)
+            );
+            view.dispatch(tr);
+          }
+        };
+
+        decos.push(
+          Decoration.widget(pos, widget, { side: -1 }),
+          Decoration.inline(pos, pos + 4, {
+            class: 'veu-hidden-task-syntax'
+          })
+        );
+      }
+    }
+  });
+  return DecorationSet.create(doc, decos);
+}
+
+// Rebuild only when the edit can affect a `^\[([ xX])\] ` match at a text-node
+// start: any bracket within the changed range ± context, covering bracket edits,
+// checked-char flips and node splits/joins that move a pattern to a node start.
+function taskEditTouchesCheckboxSyntax(
+  tr: Transform,
+  oldDoc: ProseMirrorNode,
+  newDoc: ProseMirrorNode
+): boolean {
+  let touched = false;
+  for (const map of tr.mapping.maps) {
+    map.forEach((oldStart, oldEnd, newStart, newEnd) => {
+      if (touched) return;
+      const oldWindow = oldDoc.textBetween(
+        Math.max(0, oldStart - 8),
+        Math.min(oldDoc.content.size, oldEnd + 8)
+      );
+      const newWindow = newDoc.textBetween(
+        Math.max(0, newStart - 8),
+        Math.min(newDoc.content.size, newEnd + 8)
+      );
+      if (/[\[\]]/.test(oldWindow) || /[\[\]]/.test(newWindow)) touched = true;
+    });
+  }
+  return touched;
+}
+
 export const taskListPlugin = new Plugin({
+  key: taskListPluginKey,
+  state: {
+    init: (_config, state) => buildTaskDecorations(state.doc, state.schema),
+    apply: (tr, decos: DecorationSet, oldState, newState) => {
+      if (!tr.docChanged) return decos;
+      if (taskEditTouchesCheckboxSyntax(tr, oldState.doc, newState.doc)) {
+        return buildTaskDecorations(tr.doc, newState.schema);
+      }
+      return decos.map(tr.mapping, tr.doc);
+    }
+  },
   props: {
     decorations(state) {
-      const decos: Decoration[] = [];
-      state.doc.descendants((node, pos) => {
-        if (node.isText && node.text) {
-          const match = node.text.match(/^\[([ xX])\] /);
-          if (match) {
-            const checked = match[1].toLowerCase() === 'x';
-            const widget = document.createElement('input');
-            widget.type = 'checkbox';
-            widget.checked = checked;
-            widget.className = 'veu-task-checkbox';
-            widget.onmousedown = (e) => e.preventDefault();
-            widget.onclick = (e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              const view = (window as any).__veuActiveEditorView as EditorView | undefined;
-              if (view) {
-                const newChar = checked ? ' ' : 'x';
-                const tr = view.state.tr.replaceWith(
-                  pos,
-                  pos + 4,
-                  state.schema.text(`[${newChar}] `)
-                );
-                view.dispatch(tr);
-              }
-            };
-
-            decos.push(
-              Decoration.widget(pos, widget, { side: -1 }),
-              Decoration.inline(pos, pos + 4, {
-                class: 'veu-hidden-task-syntax'
-              })
-            );
-          }
-        }
-      });
-      return DecorationSet.create(state.doc, decos);
+      return taskListPluginKey.getState(state);
     }
   }
 });

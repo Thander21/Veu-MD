@@ -60,6 +60,21 @@
   $: gitChangedCount = gitEntries.length;
   $: gitStagedCount = gitEntries.filter((e) => e.staged).length;
 
+  // Índice pré-computado de pastas com mudanças (evita scan de Object.keys por pasta)
+  $: gitChangedDirIndex = buildGitChangedDirIndex(gitStatusMap);
+
+  function buildGitChangedDirIndex(statusMap: Record<string, GitStatusItem>): Set<string> {
+    const dirs = new Set<string>();
+    for (const p of Object.keys(statusMap)) {
+      let i = p.lastIndexOf('/');
+      while (i > 0) {
+        dirs.add(p.slice(0, i));
+        i = p.lastIndexOf('/', i - 1);
+      }
+    }
+    return dirs;
+  }
+
   let activeTab: 'explorer' | 'outline' = 'explorer';
   let searchQuery = '';
   let expandedFolders: Record<string, boolean> = {};
@@ -312,6 +327,7 @@
               level={0}
               {currentFolderPath}
               {gitStatusMap}
+              {gitChangedDirIndex}
               {expandedFolders}
               onToggleFolder={toggleFolder}
               {onOpenFile}

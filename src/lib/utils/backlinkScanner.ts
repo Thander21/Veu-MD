@@ -17,6 +17,9 @@ export async function scanBacklinksForFile(
   const fileNameWithExt = currentFilePath.split(/[\\/]/).pop() || '';
   const noteName = fileNameWithExt.replace(/\.(md|txt)$/i, '');
   if (!noteName) return [];
+  const lowerNote = noteName.toLowerCase();
+  const wikiNeedle = `[[${lowerNote}`;
+  const mdNeedle = `${lowerNote}.md`;
 
   try {
     const matches = await fsService.searchInFiles(currentFolderPath, noteName, false, false, 200);
@@ -28,9 +31,10 @@ export async function scanBacklinksForFile(
       if (normMatch === normCurrent) continue;
 
       const lineText = m.line_text || '';
-      const hasWikiLink = lineText.toLowerCase().includes(`[[${noteName.toLowerCase()}`);
-      const hasMdLink = lineText.toLowerCase().includes(`${noteName.toLowerCase()}.md`);
-      const hasPlainMention = lineText.toLowerCase().includes(noteName.toLowerCase());
+      const lowerLine = lineText.toLowerCase();
+      const hasWikiLink = lowerLine.includes(wikiNeedle);
+      const hasMdLink = lowerLine.includes(mdNeedle);
+      const hasPlainMention = lowerLine.includes(lowerNote);
 
       if (hasWikiLink || hasMdLink || hasPlainMention) {
         let item = groups.get(m.file_path);

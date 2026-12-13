@@ -26,6 +26,7 @@
   export let level: number = 0;
   export let currentFolderPath: string = '';
   export let gitStatusMap: Record<string, GitStatusItem> = {};
+  export let gitChangedDirIndex: Set<string> = new Set();
   export let expandedFolders: Record<string, boolean> = {};
   export let onToggleFolder: (path: string) => void;
   export let onOpenFile: (path: string, name: string) => void;
@@ -52,7 +53,7 @@
   $: relativeGitPath = toRelativeGitPath(node.path, currentFolderPath);
   $: fileGitStatus = !node.is_dir && relativeGitPath ? gitStatusMap[relativeGitPath] : undefined;
   $: folderHasChanges = node.is_dir && relativeGitPath
-    ? Object.keys(gitStatusMap).some((p) => p.startsWith(relativeGitPath + '/'))
+    ? gitChangedDirIndex.has(relativeGitPath)
     : false;
 
   let isDragOver = false;
@@ -269,6 +270,7 @@
             level={level + 1}
             {currentFolderPath}
             {gitStatusMap}
+            {gitChangedDirIndex}
             {expandedFolders}
             {onToggleFolder}
             {onOpenFile}

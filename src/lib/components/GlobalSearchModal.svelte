@@ -51,6 +51,9 @@
   // Flattened matches para navegação contínua por teclado (ArrowUp / ArrowDown)
   $: flatMatches = matches;
 
+  // Índice pré-computado match → posição (evita indexOf O(N) por linha renderizada)
+  $: matchIndexByMatch = new Map<SearchMatch, number>(flatMatches.map((m, i) => [m, i]));
+
   $: if (flatMatches.length > 0 && selectedFlatIndex >= flatMatches.length) {
     selectedFlatIndex = 0;
   }
@@ -245,7 +248,7 @@
 
               <div class="matches-list">
                 {#each group.matches as m}
-                  {@const matchIndex = flatMatches.indexOf(m)}
+                  {@const matchIndex = matchIndexByMatch.get(m) ?? -1}
                   {@const isSelected = matchIndex === selectedFlatIndex}
                   <!-- svelte-ignore a11y_click_events_have_key_events -->
                   <div

@@ -88,6 +88,38 @@
     }, 200);
   }
 
+  let contentDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+  let pendingDocChanged = false;
+
+  function scheduleContentChange() {
+    pendingDocChanged = true;
+    if (contentDebounceTimer) clearTimeout(contentDebounceTimer);
+    contentDebounceTimer = setTimeout(() => {
+      contentDebounceTimer = null;
+      flushPendingChange();
+    }, 150);
+  }
+
+  export function flushPendingChange(): void {
+    if (contentDebounceTimer) {
+      clearTimeout(contentDebounceTimer);
+      contentDebounceTimer = null;
+    }
+    if (!pendingDocChanged || !editorView) return;
+    pendingDocChanged = false;
+    const doc = editorView.state.doc;
+    const newContent = isMarkdown ? veuMarkdownSerializer.serialize(doc) : serializePlainText(doc);
+    onChange(newContent);
+  }
+
+  function cancelPendingChange() {
+    pendingDocChanged = false;
+    if (contentDebounceTimer) {
+      clearTimeout(contentDebounceTimer);
+      contentDebounceTimer = null;
+    }
+  }
+
   function handleSelection(view: EditorView) {
     const { state } = view;
     const { from, to, empty } = state.selection;
@@ -137,6 +169,7 @@
 
   export function setEditorContent(newContent: string) {
     if (!editorView) return;
+    cancelPendingChange();
     const newState = createEditorState(newContent, handleSelection, () => focusMode);
     editorView.updateState(newState);
     recalculateDocumentMetrics(editorView);
@@ -144,6 +177,7 @@
   }
 
   function initEditor() {
+    cancelPendingChange();
     if (editorView) {
       editorView.destroy();
     }
@@ -167,11 +201,8 @@
         }
 
         if (transaction.docChanged) {
-          // Serializa de volta para Markdown limpo (.md) ou Texto Puro (.txt)
-          const newContent = isMarkdown
-            ? veuMarkdownSerializer.serialize(newState.doc)
-            : serializePlainText(newState.doc);
-          onChange(newContent);
+          // Propaga Markdown de volta de forma debounced (serialização integral fora do keystroke)
+          scheduleContentChange();
           scheduleMetricsUpdate(editorView!);
         }
       },
@@ -261,6 +292,7 @@
   }
 
   onDestroy(() => {
+    flushPendingChange();
     if (statsDebounceTimer) {
       clearTimeout(statsDebounceTimer);
       statsDebounceTimer = null;

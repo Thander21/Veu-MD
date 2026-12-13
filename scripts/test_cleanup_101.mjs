@@ -222,6 +222,42 @@ export async function run() {
   assert.ok(!appSrc.includes('let smartPasteSanitizeAi'), 'smart-paste flag must not be a mutable let');
   console.log('✓ CLN-28: debounce documented and used');
 
+  // CLN-22: no per-keystroke whole-doc serialize, decorations, deep-compare or sync metrics
+  const dispatchSlice = editorSrc.slice(editorSrc.indexOf('dispatchTransaction(transaction)'), editorSrc.indexOf('handlePaste(view, event)'));
+  assert.ok(dispatchSlice.includes('if (transaction.docChanged)'), 'dispatch must stay gated on docChanged');
+  assert.ok(!dispatchSlice.includes('.serialize('), 'dispatch must not serialize synchronously per keystroke');
+  assert.ok(dispatchSlice.includes('scheduleContentChange('), 'dispatch must debounce content propagation');
+  assert.ok(dispatchSlice.includes('scheduleMetricsUpdate(editorView!)'), 'dispatch must keep debounced metrics');
+  assert.ok(editorSrc.includes('export function flushPendingChange('), 'Editor must expose flushPendingChange');
+  const editorDestroySlice = editorSrc.slice(editorSrc.indexOf('onDestroy(() => {'), editorSrc.indexOf('// Atualiza decorações'));
+  assert.ok(editorDestroySlice.includes('flushPendingChange()'), 'destroy must flush pending content');
+  const saveTabSlice = appSrc.slice(appSrc.indexOf('async function saveTab('), appSrc.indexOf('async function saveCurrentFile('));
+  assert.ok(saveTabSlice.includes('flushAllEditors();'), 'saveTab must flush editors before reading content');
+  const selectTabSlice = appSrc.slice(appSrc.indexOf('async function handleSelectTab('), appSrc.indexOf('async function handleOpenTerminalInFolder('));
+  assert.ok(selectTabSlice.includes('flushAllEditors();'), 'handleSelectTab must flush before the dirty check');
+  assert.ok(appSrc.includes('bind:this={secondaryEditorRef}'), 'secondary Editor must be flushable');
+  assert.ok(!pmSetupSrc.includes('prevState.doc.eq(view.state.doc)'), 'selection plugin must not deep-compare docs');
+  assert.ok(pmSetupSrc.includes('prevState.doc !== view.state.doc'), 'selection plugin must use an O(1) doc check');
+  assert.ok(pmSetupSrc.includes("new PluginKey('veuTaskList')"), 'task decorations must live in plugin state');
+  assert.ok(pmSetupSrc.includes('decos.map(tr.mapping'), 'task decorations must map through transactions');
+  assert.ok(pmSetupSrc.includes('taskListPluginKey.getState(state)'), 'task decorations must read cached state');
+  console.log('✓ CLN-22: keystroke hot paths debounced and incremental');
+
+  // CLN-23: search, tree and backlinks use precomputed indexes
+  const searchModalSrc = read('src/lib/components/GlobalSearchModal.svelte');
+  assert.ok(!searchModalSrc.includes('flatMatches.indexOf(m)'), 'search render must not scan per row');
+  assert.ok(searchModalSrc.includes('matchIndexByMatch.get(m)'), 'search render must use the precomputed index');
+  const fileTreeNodeSrc = read('src/lib/components/FileTreeNode.svelte');
+  assert.ok(!fileTreeNodeSrc.includes('Object.keys(gitStatusMap).some'), 'tree must not scan git keys per folder');
+  assert.ok(fileTreeNodeSrc.includes('gitChangedDirIndex.has(relativeGitPath)'), 'tree must use the precomputed dir index');
+  assert.ok(fileTreeNodeSrc.includes('export let gitChangedDirIndex'), 'tree must receive the dir index');
+  assert.ok(fileTreeNodeSrc.includes('{gitChangedDirIndex}'), 'tree recursion must pass the dir index down');
+  assert.ok(read('src/lib/components/Sidebar.svelte').includes('gitChangedDirIndex'), 'sidebar must build and pass the dir index');
+  const backlinkSrc = read('src/lib/utils/backlinkScanner.ts');
+  assert.ok(backlinkSrc.includes('lowerLine.includes(wikiNeedle)'), 'backlinks must reuse precomputed needles');
+  assert.ok(!backlinkSrc.includes('lineText.toLowerCase().includes'), 'backlinks must not lowercase inline per check');
+  console.log('✓ CLN-23: search, tree and backlinks use indexes');
+
   // CLN-14: standing gate green (reached only when every assert above passed)
   console.log('✓ CLN-14: cleanup slice gates green');
 }

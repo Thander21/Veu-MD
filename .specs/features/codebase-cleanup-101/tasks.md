@@ -25,7 +25,7 @@
   Gate also runs: `npm run build`, `npx playwright test 01_wysiwyg_editor 02_projects_and_tabs 04_terminal_and_ai`
 - [x] **S6** Correctness fixes - CLN-21, CLN-26, CLN-27, CLN-28
   Where: `src/App.svelte`, `src/lib/stores/tabStore.ts`, `src/lib/editor/mathNodeView.ts`, `src/lib/editor/proseMirrorSetup.ts`, `src/lib/components/Editor.svelte`, `src/lib/stores/projectStore.ts`
-- [ ] **S7** Editor + search hot paths - CLN-22, CLN-23
+- [x] **S7** Editor + search hot paths - CLN-22, CLN-23
   Where: `src/lib/components/Editor.svelte`, `src/lib/editor/proseMirrorSetup.ts`, search/tree/backlink modules
 - [ ] **S8** Backend hot paths - CLN-24, CLN-25
   Where: `src-tauri/src/commands/fs_cmd.rs`, `src-tauri/src/commands/pty_cmd.rs`, `src-tauri/src/commands/watcher_cmd.rs`, `src-tauri/src/utils/base64.rs`

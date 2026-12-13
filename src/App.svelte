@@ -162,6 +162,7 @@
       ? secondaryEditorView
       : activeEditorView;
   let editorRef: any = null;
+  let secondaryEditorRef: any = null;
   let editorPaneEl: HTMLDivElement | null = null;
   let terminalPanelRef: TerminalPanel | null = null;
 
@@ -1212,6 +1213,15 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     }
   }
 
+  function flushAllEditors() {
+    if (editorRef && typeof editorRef.flushPendingChange === 'function') {
+      editorRef.flushPendingChange();
+    }
+    if (secondaryEditorRef && typeof secondaryEditorRef.flushPendingChange === 'function') {
+      secondaryEditorRef.flushPendingChange();
+    }
+  }
+
   async function saveTab(targetTab: TabItem | null | undefined) {
     if (!targetTab || targetTab.isImage) return;
     if (!currentFolderPath) {
@@ -1224,6 +1234,9 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       targetTab.path = `${currentFolderPath}${sep}${targetTab.title}`;
     }
     if (!targetTab.path) return;
+
+    // Propaga digitação ainda debounced antes de ler o conteúdo
+    flushAllEditors();
 
     // Cancela timeout pendente dessa aba se existir
     clearTabAutoSave(targetTab.id);
@@ -1350,6 +1363,8 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
 
   async function handleSelectTab(targetId: string) {
     if (targetId === activeTabId) return;
+    // Propaga digitação ainda debounced antes do dirty-check
+    flushAllEditors();
     // Flush atômico da aba atual antes de alternar se houver alterações
     if (activeTab && activeTab.isDirty && currentFolderPath) {
       await saveTab(activeTab);
@@ -1823,6 +1838,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
                   {/if}
                   {#key secondaryTab.id}
                     <Editor
+                      bind:this={secondaryEditorRef}
                       content={secondaryTab.content}
                       isMarkdown={secondaryTab.isMarkdown}
                       {typewriterMode}
