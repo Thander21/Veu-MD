@@ -1,12 +1,20 @@
 <script lang="ts">
   import { onMount, onDestroy, tick } from 'svelte';
-  import { Terminal } from '@xterm/xterm';
-  import { FitAddon } from '@xterm/addon-fit';
-  import { WebglAddon } from '@xterm/addon-webgl';
-  import { CanvasAddon } from '@xterm/addon-canvas';
-  import { WebLinksAddon } from '@xterm/addon-web-links';
-  import { Unicode11Addon } from '@xterm/addon-unicode11';
-  import '@xterm/xterm/css/xterm.css';
+  import type { Terminal } from '@xterm/xterm';
+  import type { FitAddon } from '@xterm/addon-fit';
+  import type { WebglAddon } from '@xterm/addon-webgl';
+  import type { CanvasAddon } from '@xterm/addon-canvas';
+  import type { WebLinksAddon } from '@xterm/addon-web-links';
+  import type { Unicode11Addon } from '@xterm/addon-unicode11';
+  import {
+    createVeuTerminal,
+    attachTerminalAddons,
+    attachVeuKeyHandler,
+    attachVeuContextMenu,
+    waitForTerminalContainer,
+    attachRenderAcceleration,
+    type VeuClipboardDeps
+  } from '../terminal/xtermSetup';
   import {
     Plus,
     X,
@@ -43,7 +51,6 @@
     resizeTerminalIpc,
     killTerminalIpc,
   } from "../stores/terminalStore";
-  import { hasMod } from "../utils/keyboard";
 
   export let projectId: string = "default";
 
@@ -228,6 +235,14 @@
     }
   }
 
+  function flashCopiedFeedback() {
+    copiedFeedback = true;
+    if (copyTimeout) clearTimeout(copyTimeout);
+    copyTimeout = setTimeout(() => {
+      copiedFeedback = false;
+    }, 1200);
+  }
+
   function handleInsertToEditor() {
     const text = getTerminalSelectionOrBuffer();
     if (!text || !onInsertText) return;
@@ -396,27 +411,7 @@
 
     await tick();
     await new Promise((r) => requestAnimationFrame(r));
-    let container: HTMLDivElement | null | undefined = terminalContainers[id];
-    let retries = 0;
-    while ((!container || container.clientWidth === 0 || container.clientHeight === 0) && retries < 40) {
-      await new Promise((r) => setTimeout(r, 25));
-      container = terminalContainers[id];
-      if (!container && terminalContentEl) {
-        const found = terminalContentEl.querySelector(`[data-term-id="${id}"]`) as HTMLDivElement | null;
-        if (found) {
-          container = found;
-          terminalContainers[id] = found;
-        }
-      }
-      retries++;
-    }
-    if (!container && terminalContentEl) {
-      const found = terminalContentEl.querySelector(`[data-term-id="${id}"]`) as HTMLDivElement | null;
-      if (found) {
-        container = found;
-        terminalContainers[id] = found;
-      }
-    }
+    const container = await waitForTerminalContainer(id, terminalContainers, terminalContentEl);
     if (!container) {
       console.warn(`[Terminal] Container DOM não localizado para ${id}`);
       allTabs = allTabs.filter((t) => t.id !== id);
@@ -434,162 +429,21 @@
 
     const termTheme = getXtermTheme(currentThemeConfig || getTheme());
 
-    const term = new Terminal({
-      fontFamily: "'Cascadia Mono', 'Cascadia Code', 'JetBrains Mono', 'Fira Code', 'Consolas', monospace",
-      fontSize: 13,
-      lineHeight: 1.25,
-      // Teto de memória por aba: metade do padrão (1000) já cobre CLIs interativos
-      scrollback: 500,
-      cursorBlink: true,
-      cursorStyle: 'block',
-      cursorInactiveStyle: 'block',
-      smoothScrollDuration: 100,
-      theme: termTheme,
-      allowProposedApi: true,
-      rightClickSelectsWord: true,
-      convertEol: false,
-      rescaleOverlappingGlyphs: true,
-      overviewRulerWidth: 0,
-      windowsPty: {
-        backend: 'conpty',
-        buildNumber: 22000,
+    const { term, unicode11 } = createVeuTerminal(termTheme);
+    const clipboardDeps: VeuClipboardDeps = {
+      writeText: (text: string) => {
+        writeTerminalIpc(id, text);
       },
-    });
+      notifyCopied: flashCopiedFeedback
+    };
 
-    // Módulo oficial Unicode 11 para cálculo preciso de largura de caracteres, emojis e símbolos em CLIs (muse, agy)
-    let unicode11: Unicode11Addon | undefined;
-    try {
-      unicode11 = new Unicode11Addon();
-      term.loadAddon(unicode11);
-      term.unicode.activeVersion = "11";
-    } catch {}
+    attachVeuKeyHandler(term, clipboardDeps);
 
-    // Manipulador de atalhos de teclado (Ctrl+V para colar, Ctrl+C para copiar com seleção)
-    term.attachCustomKeyEventHandler((event: KeyboardEvent) => {
-      if (event.type === "keydown") {
-        // Ctrl + V ou Cmd + V: Colar da área de transferência
-        if (
-          hasMod(event) &&
-          !event.altKey &&
-          (event.key === "v" || event.key === "V")
-        ) {
-          navigator.clipboard
-            .readText()
-            .then((text) => {
-              if (text) {
-                writeTerminalIpc(id, text);
-              }
-            })
-            .catch(() => {});
-          return false; // Previne envio de \x16 (SYN) para o ConPTY
-        }
-
-        // Ctrl + Shift + V: Colar da área de transferência (atalho padrão terminal)
-        if (
-          hasMod(event) &&
-          event.shiftKey &&
-          (event.key === "v" || event.key === "V")
-        ) {
-          navigator.clipboard
-            .readText()
-            .then((text) => {
-              if (text) {
-                writeTerminalIpc(id, text);
-              }
-            })
-            .catch(() => {});
-          return false;
-        }
-
-        // Ctrl + C ou Cmd + C: Copiar se houver seleção no terminal
-        if (
-          hasMod(event) &&
-          !event.altKey &&
-          (event.key === "c" || event.key === "C")
-        ) {
-          if (term.hasSelection()) {
-            const sel = term.getSelection();
-            if (sel) {
-              navigator.clipboard
-                .writeText(sel)
-                .then(() => {
-                  copiedFeedback = true;
-                  if (copyTimeout) clearTimeout(copyTimeout);
-                  copyTimeout = setTimeout(() => {
-                    copiedFeedback = false;
-                  }, 1200);
-                })
-                .catch(() => {});
-            }
-            return false; // Previne envio de SIGINT (\x03) quando há seleção
-          }
-          // Sem seleção, deixa passar para o xterm enviar \x03 (SIGINT / cancelar comando ativo)
-          return true;
-        }
-
-        // Ctrl + Shift + C: Copiar seleção
-        if (
-          hasMod(event) &&
-          event.shiftKey &&
-          (event.key === "c" || event.key === "C")
-        ) {
-          if (term.hasSelection()) {
-            const sel = term.getSelection();
-            if (sel) {
-              navigator.clipboard.writeText(sel).catch(() => {});
-            }
-          }
-          return false;
-        }
-      }
-      return true;
-    });
-
-    const fit = new FitAddon();
-    term.loadAddon(fit);
-
-    // Suporte nativo a links clicáveis (URLs HTTP/HTTPS) no terminal
-    let webLinks: WebLinksAddon | undefined;
-    try {
-      webLinks = new WebLinksAddon();
-      term.loadAddon(webLinks);
-    } catch {}
+    const { fit, webLinks } = attachTerminalAddons(term);
 
     term.open(container);
 
-    // Fit inicial com dimensões reais antes de carregar aceleradores
-    if (container.clientWidth > 0 && container.clientHeight > 0) {
-      try {
-        fit.fit();
-      } catch {}
-    }
-
-    // Camada de aceleração gráfica com fallback triplo resiliente: WebGL -> Canvas -> DOM
-    // Ativa aceleração gráfica apenas quando o contêiner tiver dimensões reais positivas
-    let webgl: WebglAddon | undefined;
-    let canvas: CanvasAddon | undefined;
-    if (container.clientWidth > 0 && container.clientHeight > 0) {
-      try {
-        webgl = new WebglAddon();
-        webgl.onContextLoss(() => {
-          webgl?.dispose();
-          webgl = undefined;
-          try {
-            canvas = new CanvasAddon();
-            term.loadAddon(canvas);
-          } catch {}
-          term.refresh(0, term.rows - 1);
-        });
-        term.loadAddon(webgl);
-      } catch {
-        try {
-          canvas = new CanvasAddon();
-          term.loadAddon(canvas);
-        } catch {
-          // Fallback para o renderizador DOM padrão nativo
-        }
-      }
-    }
+    const { webgl, canvas } = attachRenderAcceleration(term, container, fit);
 
     newTab.termInstance = term;
     newTab.fitAddon = fit;
@@ -617,29 +471,7 @@
       term.refresh(0, term.rows - 1);
     });
 
-    container.addEventListener("contextmenu", async (ev) => {
-      ev.preventDefault();
-      if (term.hasSelection()) {
-        const selectedText = term.getSelection();
-        if (selectedText) {
-          try {
-            await navigator.clipboard.writeText(selectedText);
-            copiedFeedback = true;
-            if (copyTimeout) clearTimeout(copyTimeout);
-            copyTimeout = setTimeout(() => {
-              copiedFeedback = false;
-            }, 1200);
-          } catch {}
-        }
-      } else {
-        try {
-          const pasteData = await navigator.clipboard.readText();
-          if (pasteData) {
-            writeTerminalIpc(id, pasteData);
-          }
-        } catch {}
-      }
-    });
+    attachVeuContextMenu(term, container, clipboardDeps);
 
     try {
       // Idle Hook & Bell Listener

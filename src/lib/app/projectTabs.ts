@@ -1,0 +1,57 @@
+import { fsService } from '../services/fsService';
+import { extractFrontmatter } from '../utils/frontmatter';
+import type { TabItem } from '../types';
+
+export async function restoreProjectTabs(
+  savedTabs: TabItem[] | undefined | null,
+  savedActiveId: string | null | undefined
+): Promise<{ tabs: TabItem[]; activeTabId: string | null }> {
+  if (!savedTabs || savedTabs.length === 0) {
+    return { tabs: [], activeTabId: null };
+  }
+  const loadedTabs: TabItem[] = [];
+  for (const item of savedTabs) {
+    // Se a aba já existe na memória da sessão, preserva seu conteúdo e estado dirty
+    if (item.content !== undefined && item.content !== null && item.content !== '') {
+      loadedTabs.push(item);
+    } else if (item.path) {
+      try {
+        const lower = (item.title || '').toLowerCase();
+        const ext = lower.split('.').pop() || '';
+        const isImg = ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'bmp', 'ico'].includes(ext);
+        let content = '';
+        if (isImg) {
+          content = await fsService.readFileBase64(item.path);
+        } else {
+          content = await fsService.readTextFile(item.path);
+        }
+        let frontmatter: string | null = null;
+        if (item.isMarkdown && !isImg) {
+          const parsed = extractFrontmatter(content);
+          frontmatter = parsed.frontmatter;
+          content = parsed.body;
+        }
+        const isMd = item.isMarkdown ?? (item.title.endsWith('.md') || item.title.endsWith('.markdown') || item.title.endsWith('.txt'));
+        const isCode = item.isCode ?? (!isMd && !isImg);
+        loadedTabs.push({
+          id: item.id || `tab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          title: item.title,
+          path: item.path,
+          content,
+          isDirty: false,
+          isMarkdown: isMd && !item.title.endsWith('.txt') && !item.title.endsWith('.log'),
+          isImage: isImg,
+          isCode,
+          frontmatter
+        });
+      } catch {
+        // Arquivo movido ou inacessível, ignora
+      }
+    }
+  }
+  const activeTabId =
+    savedActiveId && loadedTabs.some((t) => t.id === savedActiveId)
+      ? savedActiveId
+      : (loadedTabs[0]?.id || null);
+  return { tabs: loadedTabs, activeTabId };
+}

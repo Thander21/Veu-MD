@@ -150,9 +150,10 @@ export async function run() {
   console.log('✓ AGENTS.md reflects xterm-only terminal without VeuLab or Chat IA');
 
   // TERM-01 / TERM-02: Unicode fonts, WebGL fallback, stable auto-scroll & no sticky decision card
-  assert.ok(termPanelSrc.includes('Cascadia Mono'), 'TerminalPanel deve priorizar Cascadia Mono para blocos Unicode');
-  assert.ok(termPanelSrc.includes('Unicode11Addon') && termPanelSrc.includes('term.unicode.activeVersion = "11"'), 'TerminalPanel deve ativar Unicode11Addon v11');
-  assert.ok(termPanelSrc.includes('onContextLoss') && termPanelSrc.includes('webgl?.dispose()'), 'TerminalPanel deve descartar WebGL no onContextLoss para fallback Canvas/DOM');
+  const xtermSetupSrc = fs.readFileSync(path.join(rootDir, 'src/lib/terminal/xtermSetup.ts'), 'utf8');
+  assert.ok(xtermSetupSrc.includes('Cascadia Mono'), 'TerminalPanel deve priorizar Cascadia Mono para blocos Unicode');
+  assert.ok(xtermSetupSrc.includes('Unicode11Addon') && xtermSetupSrc.includes('term.unicode.activeVersion = "11"'), 'TerminalPanel deve ativar Unicode11Addon v11');
+  assert.ok(xtermSetupSrc.includes('onContextLoss') && xtermSetupSrc.includes('webgl?.dispose()'), 'TerminalPanel deve descartar WebGL no onContextLoss para fallback Canvas/DOM');
   assert.ok(termPanelSrc.includes('shouldKeepScrollAtBottom') && !termPanelSrc.includes('createTerminalSession(\n        "powershell.exe"'), 'TerminalPanel deve delegar shell padrão ao backend e usar shouldKeepScrollAtBottom');
   assert.ok(!termPanelSrc.includes('<TerminalDecisionCard'), 'TerminalPanel não deve renderizar TerminalDecisionCard preso no topo');
   assert.equal(termCtx.shouldKeepScrollAtBottom('normal', 99, 100), true, 'Deve manter scroll no rodapé quando próximo ao fim');

@@ -36,7 +36,7 @@
   Where: converters, `src/lib/editor/proseMirrorSetup.ts`, node-view base (new)
 - [x] **S11** Small dedupes - CLN-34, CLN-35
   Where: stores, `src/lib/services/fsService.ts`, `src/types/ipc.ts`, `src/App.svelte`, shared utils
-- [ ] **S12** Monolith splits - CLN-36
+- [x] **S12** Monolith splits - CLN-36
   Where: `src/App.svelte` into focused modules; `src/lib/components/TerminalPanel.svelte` into focused modules
   Gate also runs: full `npx playwright test`
 - [ ] **S13** Docs, scratch, tsconfig - CLN-37, CLN-38, CLN-39

@@ -27,6 +27,9 @@
   import type { DocumentTemplate } from './lib/utils/templateRegistry';
   import { scanBacklinksForFile, type BacklinkItem } from './lib/utils/backlinkScanner';
   import { hasMod } from './lib/utils/keyboard';
+  import { createWelcomeTab } from './lib/app/welcomeDoc';
+  import { updateWindowTitle } from './lib/app/windowTitle';
+  import { restoreProjectTabs } from './lib/app/projectTabs';
   import { extractFrontmatter, attachFrontmatter } from './lib/utils/frontmatter';
   import { estimateTokens, collectTextFilePaths, buildContextPayload } from './lib/utils/aiContext';
   import { serializeDocToHtml, copyFormattedHtml, setActiveDocumentDir, veuMarkdownParser } from './lib/editor/proseMirrorSetup';
@@ -238,32 +241,6 @@
     await confirmCloseProject($activeProjectIdStore);
   }
 
-  // Documento inicial padrão (Boas-vindas ao Veu MD)
-  const defaultWelcomeDoc = `# Bem-vindo ao Veu MD
-
-O **Veu MD** é um editor desktop de alta performance projetado para **leitura e escrita fluida** de arquivos Markdown e texto puro.
-
-## Principais Recursos em Ação:
-
-1. **Edição 100% Estilo Word:** Você edita já no visual final sem que as tags \`#\` ou \`**\` fiquem aparecendo na tela. Ao salvar, ele grava como **Markdown puro (.md)** no seu disco.
-2. **Cores por Tag & Temas:** Abra o botão **"Temas & Cores"** no canto superior direito para trocar as cores de cada nível de título, negrito, citações e fontes em tempo real.
-3. **Árvore Lateral de Pastas:** Clique em **"Abrir Pasta"** no topo para explorar seus arquivos locais com ícones dedicados para Markdown, texto puro e imagens.
-4. **Terminal Integrado:** Pressione o botão **"Terminal"** ou use o atalho \`Ctrl + '\` para abrir o PowerShell/CMD direto na sua pasta atual.
-
-> [!NOTE]
-> Esta é uma citação de destaque estilizada com borda colorida e fundo suave.
-
-### Tabela de Exemplo:
-
-| Recurso | Status | Descrição |
-| :--- | :--- | :--- |
-| Live Preview Word-Style | Ativo | Zero tags visíveis na digitação |
-| Árvore de Arquivos | Ativo | Ícones e organização de pastas |
-| Terminal PTY | Ativo | PowerShell integrado no diretório |
-
-Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o menu rápido de blocos!
-`;
-
   let unsubscribeTheme: (() => void) | null = null;
   let unlistenWatcher: UnlistenFn | null = null;
   let isSwitchingProject: boolean = false;
@@ -347,55 +324,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       const treeRefreshPromise = refreshFileTree(target.folderPath, target.id);
 
       // 4. Restaura as abas de arquivos do projeto
-      if (target.tabs && target.tabs.length > 0) {
-        const loadedTabs: TabItem[] = [];
-        for (const item of target.tabs) {
-          // Se a aba já existe na memória da sessão, preserva seu conteúdo e estado dirty
-          if (item.content !== undefined && item.content !== null && item.content !== '') {
-            loadedTabs.push(item);
-          } else if (item.path) {
-            try {
-              const lower = (item.title || '').toLowerCase();
-              const ext = lower.split('.').pop() || '';
-              const isImg = ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'bmp', 'ico'].includes(ext);
-              let content = '';
-              if (isImg) {
-                content = await fsService.readFileBase64(item.path);
-              } else {
-                content = await fsService.readTextFile(item.path);
-              }
-              let frontmatter: string | null = null;
-              if (item.isMarkdown && !isImg) {
-                const parsed = extractFrontmatter(content);
-                frontmatter = parsed.frontmatter;
-                content = parsed.body;
-              }
-              const isMd = item.isMarkdown ?? (item.title.endsWith('.md') || item.title.endsWith('.markdown') || item.title.endsWith('.txt'));
-              const isCode = item.isCode ?? (!isMd && !isImg);
-              loadedTabs.push({
-                id: item.id || `tab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-                title: item.title,
-                path: item.path,
-                content,
-                isDirty: false,
-                isMarkdown: isMd && !item.title.endsWith('.txt') && !item.title.endsWith('.log'),
-                isImage: isImg,
-                isCode,
-                frontmatter
-              });
-            } catch {
-              // Arquivo movido ou inacessível, ignora
-            }
-          }
-        }
-        tabs = loadedTabs;
-        activeTabId = target.activeTabId && tabs.some((t) => t.id === target.activeTabId)
-          ? target.activeTabId
-          : (tabs[0]?.id || null);
-      } else {
-        tabs = [];
-        activeTabId = null;
-      }
+      ({ tabs, activeTabId } = await restoreProjectTabs(target.tabs, target.activeTabId));
 
       await treeRefreshPromise;
       saveProjectsToStorage();
@@ -463,14 +392,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         $activeProjectIdStore = null;
         currentFolderPath = '';
         fileTree = [];
-        const welcomeTab: TabItem = {
-          id: 'tab-welcome',
-          title: 'Boas-vindas.md',
-          path: '',
-          content: defaultWelcomeDoc,
-          isDirty: false,
-          isMarkdown: true
-        };
+        const welcomeTab: TabItem = createWelcomeTab();
         tabs = [welcomeTab];
         activeTabId = welcomeTab.id;
         saveProjectsToStorage();
@@ -533,14 +455,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
 
     if (!projectsLoaded) {
       // Cria a aba inicial de boas-vindas
-      const welcomeTab: TabItem = {
-        id: 'tab-welcome',
-        title: 'Boas-vindas.md',
-        path: '',
-        content: defaultWelcomeDoc,
-        isDirty: false,
-        isMarkdown: true
-      };
+      const welcomeTab: TabItem = createWelcomeTab();
       tabs = [welcomeTab];
       activeTabId = welcomeTab.id;
     }
@@ -749,27 +664,6 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
   }
 
   // Atualização dinâmica do título da janela nativa (Arquivo ativo, Projeto e Indicador de Modificação)
-  async function updateWindowTitle(title?: string, isDirty?: boolean, projectName?: string) {
-    const dirtyMark = isDirty ? '● ' : '';
-    let finalTitle = 'Veu MD';
-    if (title) {
-      finalTitle = `${dirtyMark}${title}`;
-      if (projectName) {
-        finalTitle += ` — ${projectName}`;
-      }
-      finalTitle += ' — Veu MD';
-    } else if (projectName) {
-      finalTitle = `${projectName} — Veu MD`;
-    }
-    try {
-      await getCurrentWindow().setTitle(finalTitle);
-    } catch {
-      if (typeof document !== 'undefined') {
-        document.title = finalTitle;
-      }
-    }
-  }
-
   let prevTitleKey: string = '';
   $: if (typeof window !== 'undefined') {
     const docTitle = activeTab?.title || '';

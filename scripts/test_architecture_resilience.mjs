@@ -37,6 +37,8 @@ console.log('✓ PASSOU: Isolamento de auto-save por aba e flush atômico no cic
 // 2. Validação da Continuidade do Terminal xterm.js no DOM (ARC-04)
 const termPanelPath = join(process.cwd(), 'src', 'lib', 'components', 'TerminalPanel.svelte');
 const termPanelContent = readFileSync(termPanelPath, 'utf8');
+const xtermSetupPath = join(process.cwd(), 'src', 'lib', 'terminal', 'xtermSetup.ts');
+const xtermSetupContent = readFileSync(xtermSetupPath, 'utf8');
 
 assert(
   termPanelContent.includes('class="xterm-engine-wrapper"'),
@@ -108,13 +110,14 @@ console.log('✓ PASSOU: Contenção de I/O e proteção contra deleção de ra�
 
 // 6. Validação do xterm moderno com WebGL, Canvas fallback, WebLinks, cursor visível e tolerância de boot (ARC-09)
 assert(
-  termPanelContent.includes("import { WebglAddon } from '@xterm/addon-webgl';") &&
-  termPanelContent.includes("import { CanvasAddon } from '@xterm/addon-canvas';") &&
-  termPanelContent.includes("import { WebLinksAddon } from '@xterm/addon-web-links';"),
+  xtermSetupContent.includes("import { WebglAddon } from '@xterm/addon-webgl';") &&
+  xtermSetupContent.includes("import { CanvasAddon } from '@xterm/addon-canvas';") &&
+  xtermSetupContent.includes("import { WebLinksAddon } from '@xterm/addon-web-links';") &&
+  termPanelContent.includes("from '../terminal/xtermSetup'"),
   'TerminalPanel deve importar e integrar WebglAddon, CanvasAddon e WebLinksAddon para aceleração gráfica e links clicáveis'
 );
 assert(
-  termPanelContent.includes("cursorInactiveStyle: 'block'"),
+  xtermSetupContent.includes("cursorInactiveStyle: 'block'"),
   'TerminalPanel deve manter cursorInactiveStyle: block para que o cursor nunca desapareça ao perder o foco'
 );
 assert(
@@ -122,7 +125,7 @@ assert(
   'TerminalPanel deve registrar o listener IPC antes de spawnTerminalIpc para nunca perder a saída inicial'
 );
 assert(
-  termPanelContent.includes('container.clientWidth === 0 || container.clientHeight === 0'),
+  xtermSetupContent.includes('container.clientWidth === 0 || container.clientHeight === 0'),
   'TerminalPanel deve aguardar dimensões positivas de layout antes de invocar term.open(container)'
 );
 assert(

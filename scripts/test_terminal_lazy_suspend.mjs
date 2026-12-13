@@ -42,7 +42,8 @@ export async function run() {
   console.log('✓ LAZY-04: estado por sessão é limpo no descarte');
 
   // LAZY-05: buffer de scrollback limitado (teto de memória por aba)
-  assert.ok(src.includes('scrollback: 500'), 'Terminal deve declarar scrollback limitado (500)');
+  const xtermSetupSrc = fs.readFileSync(path.join(rootDir, 'src/lib/terminal/xtermSetup.ts'), 'utf8');
+  assert.ok(xtermSetupSrc.includes('scrollback: 500'), 'Terminal deve declarar scrollback limitado (500)');
   console.log('✓ LAZY-05: scrollback do xterm é limitado');
 
   // LAZY-06: reabrir o painel recria a sessão (lazy preserva UX)

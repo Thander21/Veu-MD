@@ -388,9 +388,10 @@ export async function run() {
   assert.ok(exists('src/lib/utils/keyboard.ts'), 'keyboard.ts must exist');
   assert.ok(read('src/lib/utils/keyboard.ts').includes('export function hasMod('), 'keyboard must export hasMod');
   const templateModalSrc = read('src/lib/components/TemplateModal.svelte');
-  const sixFiles = appSrc + termSrc + editorSrc + templateModalSrc + mathSrc + mermaidSrc;
-  assert.strictEqual((sixFiles.match(/hasMod\(/g) || []).length, 21, 'all modifier combos must use hasMod');
-  assert.ok(!sixFiles.includes('ctrlKey'), 'no raw ctrlKey checks must remain');
+  const xtermSetupSrc = read('src/lib/terminal/xtermSetup.ts');
+  const sevenFiles = appSrc + termSrc + editorSrc + templateModalSrc + mathSrc + mermaidSrc + xtermSetupSrc;
+  assert.strictEqual((sevenFiles.match(/hasMod\(/g) || []).length, 21, 'all modifier combos must use hasMod');
+  assert.ok(!sevenFiles.includes('ctrlKey'), 'no raw ctrlKey checks must remain');
   assert.ok(exists('src/lib/utils/paths.ts'), 'paths.ts must exist');
   const pathsSrc = read('src/lib/utils/paths.ts');
   assert.ok(pathsSrc.includes('export function normalizeSlashes('), 'paths must export normalizeSlashes');
@@ -409,6 +410,31 @@ export async function run() {
   assert.strictEqual((appSrc.match(/openConfirmModalStore\(/g) || []).length, 3, 'confirm sites must use the store');
   assert.strictEqual((appSrc.match(/openAlertModalStore\(/g) || []).length, 9, 'alert sites must use the store');
   console.log('✓ CLN-35: canonical helpers only');
+
+  // CLN-36: App and TerminalPanel split into focused modules with identical behavior
+  const welcomeDocSrc = read('src/lib/app/welcomeDoc.ts');
+  assert.ok(welcomeDocSrc.includes('export const defaultWelcomeDoc = '), 'welcomeDoc must export defaultWelcomeDoc');
+  assert.ok(welcomeDocSrc.includes('export function createWelcomeTab('), 'welcomeDoc must export createWelcomeTab');
+  assert.ok(appSrc.includes("from './lib/app/welcomeDoc'"), 'App must import the welcome module');
+  assert.ok(!appSrc.includes('const defaultWelcomeDoc = '), 'App must not define the welcome doc inline');
+  const windowTitleSrc = read('src/lib/app/windowTitle.ts');
+  assert.ok(windowTitleSrc.includes('export async function updateWindowTitle('), 'windowTitle must export updateWindowTitle');
+  assert.ok(appSrc.includes("from './lib/app/windowTitle'"), 'App must import the title module');
+  assert.ok(!appSrc.includes('async function updateWindowTitle('), 'App must not define the title setter inline');
+  assert.ok(appSrc.includes('updateWindowTitle(docTitle, isDirty, projName);'), 'App keeps the sentinel title call');
+  const projectTabsSrc = read('src/lib/app/projectTabs.ts');
+  assert.ok(projectTabsSrc.includes('export async function restoreProjectTabs('), 'projectTabs must export restoreProjectTabs');
+  assert.ok(appSrc.includes('restoreProjectTabs('), 'switchToProject must restore tabs via the module');
+  assert.ok(xtermSetupSrc.includes('export function createVeuTerminal('), 'xtermSetup must export createVeuTerminal');
+  assert.ok(xtermSetupSrc.includes('export function attachTerminalAddons('), 'xtermSetup must export attachTerminalAddons');
+  assert.ok(xtermSetupSrc.includes('export function attachVeuKeyHandler('), 'xtermSetup must export attachVeuKeyHandler');
+  assert.ok(xtermSetupSrc.includes('export function attachVeuContextMenu('), 'xtermSetup must export attachVeuContextMenu');
+  assert.ok(xtermSetupSrc.includes('export async function waitForTerminalContainer('), 'xtermSetup must export waitForTerminalContainer');
+  assert.ok(xtermSetupSrc.includes('export function attachRenderAcceleration('), 'xtermSetup must export attachRenderAcceleration');
+  assert.ok(termSrc.includes("from '../terminal/xtermSetup'"), 'TerminalPanel must import the xterm module');
+  assert.ok(!termSrc.includes('new Terminal('), 'TerminalPanel must not construct xterm inline');
+  assert.ok(!termSrc.includes('attachCustomKeyEventHandler('), 'TerminalPanel must not bind keys inline');
+  console.log('✓ CLN-36: monoliths split into focused modules');
 
   // CLN-14: standing gate green (reached only when every assert above passed)
   console.log('✓ CLN-14: cleanup slice gates green');
