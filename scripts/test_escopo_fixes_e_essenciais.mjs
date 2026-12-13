@@ -135,7 +135,7 @@ console.log('✓ PASSOU: FEAT-02 botão Inserir Imagem Local conectado a handleI
 assert.match(appSrc, /onCloseRequested\(async\s*\(\)\s*=>\s*\{[\s\S]*?clearAllTabAutoSaves\(\)[\s\S]*?await\s+saveTab\(dt\)/, 'App.svelte deve limpar os auto-saves via o store e salvar dirtyTabs em onCloseRequested');
 console.log('✓ PASSOU: FEAT-03 flush de auto-saves via store em onCloseRequested');
 
-assert.match(appSrc, /async\s+function\s+saveTab[\s\S]*?catch\s*\(err\)\s*\{[\s\S]*?statusNotification\s*=\s*`Erro ao salvar/, 'saveTab deve exibir aviso visível em statusNotification ao falhar');
+assert.match(appSrc, /async\s+function\s+saveTab[\s\S]*?catch\s*\(err\)\s*\{[\s\S]*?notifyUser\(`Erro ao salvar/, 'saveTab deve exibir aviso visível em statusNotification ao falhar');
 console.log('✓ PASSOU: FEAT-03 aviso visível de erro ao falhar saveTab');
 
 // C19: FEAT-04 - QuickOpenModal inclui arquivos de código não-binários

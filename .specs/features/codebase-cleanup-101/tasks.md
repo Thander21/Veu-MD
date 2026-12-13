@@ -34,7 +34,7 @@
   Where: `src/lib/editor/editorCommands.ts` (new), `src/lib/fileIcon.ts` (new), `src/lib/components/VeuModal.svelte` (new) + 5 modal shells
 - [x] **S10** Converter + node-view merges - CLN-32, CLN-33
   Where: converters, `src/lib/editor/proseMirrorSetup.ts`, node-view base (new)
-- [ ] **S11** Small dedupes - CLN-34, CLN-35
+- [x] **S11** Small dedupes - CLN-34, CLN-35
   Where: stores, `src/lib/services/fsService.ts`, `src/types/ipc.ts`, `src/App.svelte`, shared utils
 - [ ] **S12** Monolith splits - CLN-36
   Where: `src/App.svelte` into focused modules; `src/lib/components/TerminalPanel.svelte` into focused modules

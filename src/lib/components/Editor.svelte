@@ -13,6 +13,7 @@
   import SlashMenu from './SlashMenu.svelte';
   import { estimateTokens } from '../utils/aiContext';
   import type { HeadingItem } from '../types';
+  import { hasMod } from '../utils/keyboard';
 
   export let content: string = '';
   export let isMarkdown: boolean = true;
@@ -238,7 +239,7 @@
       },
       handleClick(view, pos, event) {
         // Navegação de Wiki-Link com Ctrl + Clique (WIKI-02)
-        if (event.ctrlKey || event.metaKey) {
+        if (hasMod(event)) {
           const target = event.target as HTMLElement | null;
           const linkEl = target?.closest('a[data-wiki-link]') as HTMLElement | null;
           if (linkEl) {

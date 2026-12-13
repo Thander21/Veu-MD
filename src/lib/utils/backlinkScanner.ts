@@ -1,4 +1,5 @@
 import { fsService } from '../services/fsService';
+import { normalizeSlashes } from './paths';
 
 export interface BacklinkItem {
   filePath: string;
@@ -24,10 +25,10 @@ export async function scanBacklinksForFile(
   try {
     const matches = await fsService.searchInFiles(currentFolderPath, noteName, false, false, 200);
     const groups = new Map<string, BacklinkItem>();
-    const normCurrent = currentFilePath.toLowerCase().replace(/\\/g, '/');
+    const normCurrent = normalizeSlashes(currentFilePath.toLowerCase());
 
     for (const m of matches) {
-      const normMatch = m.file_path.toLowerCase().replace(/\\/g, '/');
+      const normMatch = normalizeSlashes(m.file_path.toLowerCase());
       if (normMatch === normCurrent) continue;
 
       const lineText = m.line_text || '';

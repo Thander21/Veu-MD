@@ -372,6 +372,44 @@ export async function run() {
   assert.ok(editorSrc.includes("item.type.startsWith('image/')"), 'Editor keeps the single image scan');
   console.log('✓ CLN-33: node views share one base');
 
+  // CLN-34: notifications, focus, dirs and snapshots each use one helper
+  assert.ok(appSrc.includes('function notifyUser('), 'App must define notifyUser');
+  assert.strictEqual((appSrc.match(/setTimeout\(\(\) => \(statusNotification = ''\),/g) || []).length, 0, 'App must not clear notifications inline');
+  assert.ok(appSrc.includes('function focusEditorSoon('), 'App must define focusEditorSoon');
+  assert.strictEqual((appSrc.match(/focusEditorSoon\(\);/g) || []).length, 2, 'both create flows must use focusEditorSoon');
+  assert.ok(appSrc.includes('function parentDirOf('), 'App must define parentDirOf');
+  assert.strictEqual((appSrc.match(/parentDirOf\(/g) || []).length, 4, 'all three dir sites must use parentDirOf');
+  assert.ok(appSrc.includes('function snapshotCurrentProject('), 'App must define snapshotCurrentProject');
+  assert.strictEqual((appSrc.match(/snapshotCurrentProject\(\);/g) || []).length, 2, 'both project flows must snapshot via the helper');
+  assert.ok(!appSrc.includes('currentProj.tabs = tabs'), 'App must not snapshot inline');
+  console.log('✓ CLN-34: App helpers unified');
+
+  // CLN-35: paths, modifiers, nearby text and prompt-modal use canonical helpers
+  assert.ok(exists('src/lib/utils/keyboard.ts'), 'keyboard.ts must exist');
+  assert.ok(read('src/lib/utils/keyboard.ts').includes('export function hasMod('), 'keyboard must export hasMod');
+  const templateModalSrc = read('src/lib/components/TemplateModal.svelte');
+  const sixFiles = appSrc + termSrc + editorSrc + templateModalSrc + mathSrc + mermaidSrc;
+  assert.strictEqual((sixFiles.match(/hasMod\(/g) || []).length, 21, 'all modifier combos must use hasMod');
+  assert.ok(!sixFiles.includes('ctrlKey'), 'no raw ctrlKey checks must remain');
+  assert.ok(exists('src/lib/utils/paths.ts'), 'paths.ts must exist');
+  const pathsSrc = read('src/lib/utils/paths.ts');
+  assert.ok(pathsSrc.includes('export function normalizeSlashes('), 'paths must export normalizeSlashes');
+  assert.ok(pathsSrc.includes('export function toRelativeGitPath('), 'paths must export toRelativeGitPath');
+  const aiContextSrc = read('src/lib/utils/aiContext.ts');
+  const slashConsumers = fileTreeNodeSrc + sidebarSrc + aiContextSrc + backlinkSrc;
+  assert.ok(!slashConsumers.includes("replace(/\\\\/g, '/')"), 'no raw backslash replaces must remain');
+  assert.ok(!aiContextSrc.includes('normalizeContextPath'), 'aiContext alias must be gone');
+  assert.ok(!fileTreeNodeSrc.includes('function toRelativeGitPath'), 'tree must import the shared helper');
+  assert.ok(sidebarSrc.includes('toRelativeGitPath('), 'sidebar must use the shared helper');
+  assert.strictEqual((pmSetupSrc.match(/textBetween\(/g) || []).length, 2, 'nearby-text reads stay in one helper');
+  assert.ok(!appSrc.includes('function openPromptModal('), 'App prompt alias must be gone');
+  assert.ok(!appSrc.includes('function openConfirmModal('), 'App confirm alias must be gone');
+  assert.ok(!appSrc.includes('function openAlertModal('), 'App alert alias must be gone');
+  assert.strictEqual((appSrc.match(/openPromptModalStore\(/g) || []).length, 4, 'prompt sites must use the store');
+  assert.strictEqual((appSrc.match(/openConfirmModalStore\(/g) || []).length, 3, 'confirm sites must use the store');
+  assert.strictEqual((appSrc.match(/openAlertModalStore\(/g) || []).length, 9, 'alert sites must use the store');
+  console.log('✓ CLN-35: canonical helpers only');
+
   // CLN-14: standing gate green (reached only when every assert above passed)
   console.log('✓ CLN-14: cleanup slice gates green');
 }

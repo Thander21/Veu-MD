@@ -14,6 +14,7 @@
   import type { FileNode } from '../types';
   import type { GitStatusItem } from '../stores/diffAuditStore';
   import { getFileIcon, getFileIconColor, isViewable } from '../fileIcon';
+  import { toRelativeGitPath } from '../utils/paths';
 
   export let node: FileNode;
   export let level: number = 0;
@@ -32,16 +33,6 @@
   export let onMoveEntry: ((sourcePath: string, targetFolderPath: string) => void) | undefined = undefined;
   export let onContextMenu: ((e: MouseEvent, node: FileNode) => void) | undefined = undefined;
   export let onOpenFileDiff: ((relPath: string) => void) | undefined = undefined;
-
-  function toRelativeGitPath(fullPath: string, rootPath: string): string {
-    if (!rootPath) return '';
-    const normFull = fullPath.replace(/\\/g, '/');
-    const normRoot = rootPath.replace(/\\/g, '/').replace(/\/+$/, '');
-    if (normFull.toLowerCase().startsWith(normRoot.toLowerCase() + '/')) {
-      return normFull.slice(normRoot.length + 1);
-    }
-    return '';
-  }
 
   $: relativeGitPath = toRelativeGitPath(node.path, currentFolderPath);
   $: fileGitStatus = !node.is_dir && relativeGitPath ? gitStatusMap[relativeGitPath] : undefined;

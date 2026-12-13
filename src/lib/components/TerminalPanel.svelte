@@ -43,6 +43,7 @@
     resizeTerminalIpc,
     killTerminalIpc,
   } from "../stores/terminalStore";
+  import { hasMod } from "../utils/keyboard";
 
   export let projectId: string = "default";
 
@@ -468,7 +469,7 @@
       if (event.type === "keydown") {
         // Ctrl + V ou Cmd + V: Colar da área de transferência
         if (
-          (event.ctrlKey || event.metaKey) &&
+          hasMod(event) &&
           !event.altKey &&
           (event.key === "v" || event.key === "V")
         ) {
@@ -485,7 +486,7 @@
 
         // Ctrl + Shift + V: Colar da área de transferência (atalho padrão terminal)
         if (
-          (event.ctrlKey || event.metaKey) &&
+          hasMod(event) &&
           event.shiftKey &&
           (event.key === "v" || event.key === "V")
         ) {
@@ -502,7 +503,7 @@
 
         // Ctrl + C ou Cmd + C: Copiar se houver seleção no terminal
         if (
-          (event.ctrlKey || event.metaKey) &&
+          hasMod(event) &&
           !event.altKey &&
           (event.key === "c" || event.key === "C")
         ) {
@@ -528,7 +529,7 @@
 
         // Ctrl + Shift + C: Copiar seleção
         if (
-          (event.ctrlKey || event.metaKey) &&
+          hasMod(event) &&
           event.shiftKey &&
           (event.key === "c" || event.key === "C")
         ) {

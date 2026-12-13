@@ -26,6 +26,7 @@
   import { formatDocument } from './lib/utils/codeFormatter';
   import type { DocumentTemplate } from './lib/utils/templateRegistry';
   import { scanBacklinksForFile, type BacklinkItem } from './lib/utils/backlinkScanner';
+  import { hasMod } from './lib/utils/keyboard';
   import { extractFrontmatter, attachFrontmatter } from './lib/utils/frontmatter';
   import { estimateTokens, collectTextFilePaths, buildContextPayload } from './lib/utils/aiContext';
   import { serializeDocToHtml, copyFormattedHtml, setActiveDocumentDir, veuMarkdownParser } from './lib/editor/proseMirrorSetup';
@@ -123,8 +124,7 @@
   function toggleZenMode() {
     zenMode = !zenMode;
     if (zenMode) {
-      statusNotification = 'Modo Zen ativado. Pressione Esc ou F11 para sair.';
-      setTimeout(() => (statusNotification = ''), 3000);
+      notifyUser('Modo Zen ativado. Pressione Esc ou F11 para sair.', 3000);
     }
   }
 
@@ -137,10 +137,12 @@
     try {
       localStorage.setItem('veu_typewriter_mode', String(typewriterMode));
     } catch {}
-    statusNotification = typewriterMode
-      ? 'Modo Máquina de Escrever ativado (Alt+T)'
-      : 'Modo Máquina de Escrever desativado';
-    setTimeout(() => (statusNotification = ''), 2000);
+    notifyUser(
+      typewriterMode
+        ? 'Modo Máquina de Escrever ativado (Alt+T)'
+        : 'Modo Máquina de Escrever desativado',
+      2000
+    );
   }
 
   function toggleFocusMode() {
@@ -148,10 +150,12 @@
     try {
       localStorage.setItem('veu_focus_mode', String(focusMode));
     } catch {}
-    statusNotification = focusMode
-      ? 'Modo de Foco por Parágrafo ativado (Alt+F)'
-      : 'Modo de Foco desativado';
-    setTimeout(() => (statusNotification = ''), 2000);
+    notifyUser(
+      focusMode
+        ? 'Modo de Foco por Parágrafo ativado (Alt+F)'
+        : 'Modo de Foco desativado',
+      2000
+    );
   }
 
   let activeEditorView: EditorView | null = null;
@@ -166,36 +170,43 @@
   let editorPaneEl: HTMLDivElement | null = null;
   let terminalPanelRef: TerminalPanel | null = null;
 
-  function openPromptModal(options: {
-    title: string;
-    message?: string;
-    defaultValue?: string;
-    placeholder?: string;
-    confirmText?: string;
-    cancelText?: string;
-    iconType?: 'file' | 'folder' | 'edit' | 'question';
-  }): Promise<string | null> {
-    return openPromptModalStore(options);
+  let statusNotificationClearTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function notifyUser(message: string, durationMs = 3000) {
+    statusNotification = message;
+    if (statusNotificationClearTimer) clearTimeout(statusNotificationClearTimer);
+    statusNotificationClearTimer = setTimeout(() => {
+      statusNotification = '';
+      statusNotificationClearTimer = null;
+    }, durationMs);
   }
 
-  function openConfirmModal(options: {
-    title: string;
-    message: string;
-    confirmText?: string;
-    cancelText?: string;
-    danger?: boolean;
-    iconType?: 'warning' | 'question' | 'file' | 'folder';
-  }): Promise<boolean> {
-    return openConfirmModalStore(options);
+  function focusEditorSoon() {
+    setTimeout(() => {
+      if (editorRef && typeof editorRef.focus === 'function') {
+        editorRef.focus();
+      } else if (activeEditorView) {
+        try { activeEditorView.focus(); } catch {}
+      }
+    }, 60);
   }
 
-  function openAlertModal(options: {
-    title?: string;
-    message: string;
-    confirmText?: string;
-    iconType?: 'warning' | 'info';
-  }): Promise<void> {
-    return openAlertModalStore(options);
+  function parentDirOf(filePath: string, fallback = ''): string {
+    const lastSlash = Math.max(filePath.lastIndexOf('/'), filePath.lastIndexOf('\\'));
+    return lastSlash > 0 ? filePath.substring(0, lastSlash) : fallback;
+  }
+
+  function snapshotCurrentProject() {
+    if (!$activeProjectIdStore) return;
+    const p = $openProjectsStore.find((proj) => proj.id === $activeProjectIdStore);
+    if (p) {
+      p.tabs = tabs;
+      p.activeTabId = activeTabId;
+      p.terminalOpen = terminalOpen;
+      p.terminalOrientation = terminalOrientation;
+      p.terminalMaximized = terminalMaximized;
+      p.theme = getTheme();
+    }
   }
 
   function handleModalConfirm(val?: string) {
@@ -209,7 +220,7 @@
   async function confirmCloseProject(projectId: string) {
     const p = $openProjectsStore.find((x) => x.id === projectId);
     const name = p ? p.name : 'este projeto';
-    const confirmed = await openConfirmModal({
+    const confirmed = await openConfirmModalStore({
       title: 'Fechar Projeto',
       message: `Tem certeza que deseja fechar o projeto "${name}"?`,
       confirmText: 'Fechar Projeto',
@@ -300,15 +311,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       if (activeTab?.isDirty) {
         await saveCurrentFile();
       }
-      const currentProj = $openProjectsStore.find((p) => p.id === $activeProjectIdStore);
-      if (currentProj) {
-        currentProj.tabs = tabs;
-        currentProj.activeTabId = activeTabId;
-        currentProj.terminalOpen = terminalOpen;
-        currentProj.terminalOrientation = terminalOrientation;
-        currentProj.terminalMaximized = terminalMaximized;
-        currentProj.theme = getTheme();
-      }
+      snapshotCurrentProject();
       // Preserva em cache a árvore do projeto anterior
       if (fileTree && fileTree.length > 0 && $activeProjectIdStore) {
         projectFileTrees.set($activeProjectIdStore, fileTree);
@@ -397,8 +400,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       await treeRefreshPromise;
       saveProjectsToStorage();
 
-      statusNotification = `Projeto ativo: ${target.name}`;
-      setTimeout(() => (statusNotification = ''), 3000);
+      notifyUser(`Projeto ativo: ${target.name}`, 3000);
     } finally {
       isSwitchingProject = false;
       isSwitchingProjectStore.set(false);
@@ -419,17 +421,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     const name = normPath.split(/[\\/]/).filter(Boolean).pop() || normPath;
 
     // Snapshot do projeto atual antes de criar novo
-    if ($activeProjectIdStore) {
-      const currentProj = $openProjectsStore.find((p) => p.id === $activeProjectIdStore);
-      if (currentProj) {
-        currentProj.tabs = tabs;
-        currentProj.activeTabId = activeTabId;
-        currentProj.terminalOpen = terminalOpen;
-        currentProj.terminalOrientation = terminalOrientation;
-        currentProj.terminalMaximized = terminalMaximized;
-        currentProj.theme = getTheme();
-      }
-    }
+    snapshotCurrentProject();
 
     const newProject: ProjectWorkspace = {
       id: `proj-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -482,8 +474,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         tabs = [welcomeTab];
         activeTabId = welcomeTab.id;
         saveProjectsToStorage();
-        statusNotification = 'Todos os projetos foram fechados.';
-        setTimeout(() => (statusNotification = ''), 3000);
+        notifyUser('Todos os projetos foram fechados.', 3000);
       }
     } else {
       saveProjectsToStorage();
@@ -594,11 +585,9 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
             targetTab.content = updatedContent;
             targetTab.frontmatter = updatedFrontmatter;
             tabs = [...tabs];
-            statusNotification = `Arquivo "${targetTab.title}" sincronizado com alteração externa.`;
-            setTimeout(() => (statusNotification = ''), 4000);
+            notifyUser(`Arquivo "${targetTab.title}" sincronizado com alteração externa.`, 4000);
           } else {
-            statusNotification = `Alteração externa detectada em "${targetTab.title}". Suas edições locais foram preservadas.`;
-            setTimeout(() => (statusNotification = ''), 5000);
+            notifyUser(`Alteração externa detectada em "${targetTab.title}". Suas edições locais foram preservadas.`, 5000);
           }
         }
       } catch (err) {
@@ -628,11 +617,10 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
   // Atalhos globais do teclado
   function handleGlobalKeydown(e: KeyboardEvent) {
     // Ctrl + S (Salvar)
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+    if (hasMod(e) && e.key.toLowerCase() === 's') {
       e.preventDefault();
       if (!currentFolderPath) {
-        statusNotification = 'Selecione uma pasta para salvar arquivos.';
-        setTimeout(() => (statusNotification = ''), 4000);
+        notifyUser('Selecione uma pasta para salvar arquivos.', 4000);
         return;
       }
       saveCurrentFile();
@@ -643,42 +631,42 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       handleFormatDocument();
     }
     // Ctrl + ' ou Ctrl + ` (Terminal)
-    if ((e.ctrlKey || e.metaKey) && (e.key === "'" || e.key === '`')) {
+    if (hasMod(e) && (e.key === "'" || e.key === '`')) {
       e.preventDefault();
       terminalOpen = !terminalOpen;
     }
     // Ctrl + Shift + F (Busca Global no Workspace) vs Ctrl + F (Localizar no Documento)
-    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
+    if (hasMod(e) && e.shiftKey && e.key.toLowerCase() === 'f') {
       e.preventDefault();
       globalSearchVisible = !globalSearchVisible;
-    } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'f') {
+    } else if (hasMod(e) && !e.shiftKey && e.key.toLowerCase() === 'f') {
       e.preventDefault();
       findReplaceOpen = true;
       findReplaceShowReplace = false;
     }
     // Ctrl + H (Substituir)
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'h') {
+    if (hasMod(e) && e.key.toLowerCase() === 'h') {
       e.preventDefault();
       findReplaceOpen = true;
       findReplaceShowReplace = true;
     }
     // Ctrl + P (Localizador Rápido de Arquivos - Quick Open AC-ADV-012)
-    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'p') {
+    if (hasMod(e) && !e.shiftKey && e.key.toLowerCase() === 'p') {
       e.preventDefault();
       quickOpenVisible = !quickOpenVisible;
     }
     // Ctrl + Shift + P (Exportar PDF / Imprimir)
-    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'p') {
+    if (hasMod(e) && e.shiftKey && e.key.toLowerCase() === 'p') {
       e.preventDefault();
       window.print();
     }
     // Ctrl + \ (Alternar Split View - Dividir Editor)
-    if ((e.ctrlKey || e.metaKey) && e.key === '\\') {
+    if (hasMod(e) && e.key === '\\') {
       e.preventDefault();
       toggleSplitView();
     }
     // F11 ou Ctrl + Shift + Enter (Modo Zen / Foco Sem Distrações - ZEN-01)
-    if (e.key === 'F11' || ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'Enter')) {
+    if (e.key === 'F11' || (hasMod(e) && e.shiftKey && e.key === 'Enter')) {
       e.preventDefault();
       toggleZenMode();
     }
@@ -688,22 +676,22 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       zenMode = false;
     }
     // Alt + T (Alternar Modo Máquina de Escrever - TYPE-02)
-    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 't' || e.key === 'T')) {
+    if (e.altKey && !hasMod(e) && (e.key === 't' || e.key === 'T')) {
       e.preventDefault();
       toggleTypewriterMode();
     }
     // Alt + F (Alternar Modo de Foco por Parágrafo - TYPE-04)
-    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'f' || e.key === 'F')) {
+    if (e.altKey && !hasMod(e) && (e.key === 'f' || e.key === 'F')) {
       e.preventDefault();
       toggleFocusMode();
     }
     // Ctrl + Alt + ] ou Ctrl + Alt + Seta Direita (Próximo Projeto)
-    if ((e.ctrlKey || e.metaKey) && e.altKey && (e.key === ']' || e.key === 'ArrowRight')) {
+    if (hasMod(e) && e.altKey && (e.key === ']' || e.key === 'ArrowRight')) {
       e.preventDefault();
       cycleProject('next');
     }
     // Ctrl + Alt + [ ou Ctrl + Alt + Seta Esquerda (Projeto Anterior)
-    if ((e.ctrlKey || e.metaKey) && e.altKey && (e.key === '[' || e.key === 'ArrowLeft')) {
+    if (hasMod(e) && e.altKey && (e.key === '[' || e.key === 'ArrowLeft')) {
       e.preventDefault();
       cycleProject('prev');
     }
@@ -728,8 +716,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     const p = activeTab.path;
     if (p !== prevActiveDirPath) {
       prevActiveDirPath = p;
-      const lastSlash = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'));
-      const dir = lastSlash > 0 ? p.substring(0, lastSlash) : currentFolderPath;
+      const dir = parentDirOf(p, currentFolderPath);
       setActiveDocumentDir(dir);
     }
   } else {
@@ -903,18 +890,16 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
 
   async function handleSelectSearchResult(filePath: string, fileName: string, line: number) {
     await openFile(filePath, fileName);
-    statusNotification = `Arquivo aberto: ${fileName} (linha ${line})`;
-    setTimeout(() => (statusNotification = ''), 3500);
+    notifyUser(`Arquivo aberto: ${fileName} (linha ${line})`, 3500);
   }
 
   async function createNewFile() {
     if (!currentFolderPath) {
-      statusNotification = 'Selecione uma pasta para criar novos arquivos.';
-      setTimeout(() => (statusNotification = ''), 4000);
+      notifyUser('Selecione uma pasta para criar novos arquivos.', 4000);
       return;
     }
 
-    const inputName = await openPromptModal({
+    const inputName = await openPromptModalStore({
       title: 'Novo Arquivo Markdown',
       message: 'Digite o nome do arquivo a ser criado no projeto:',
       defaultValue: 'novo_arquivo.md',
@@ -936,22 +921,15 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       await fsService.createEntry(fullPath, false);
       await refreshFileTree();
       await openFile(fullPath, fileName);
-      setTimeout(() => {
-        if (editorRef && typeof editorRef.focus === 'function') {
-          editorRef.focus();
-        } else if (activeEditorView) {
-          try { activeEditorView.focus(); } catch {}
-        }
-      }, 60);
+      focusEditorSoon();
     } catch (err) {
-      await openAlertModal({ title: 'Erro ao Criar Arquivo', message: String(err), iconType: 'warning' });
+      await openAlertModalStore({ title: 'Erro ao Criar Arquivo', message: String(err), iconType: 'warning' });
     }
   }
 
   async function handleCreateFromTemplate(template: DocumentTemplate, fileName: string, content: string) {
     if (!currentFolderPath) {
-      statusNotification = 'Selecione uma pasta para criar novos documentos a partir de modelo.';
-      setTimeout(() => (statusNotification = ''), 4000);
+      notifyUser('Selecione uma pasta para criar novos documentos a partir de modelo.', 4000);
       return;
     }
 
@@ -962,10 +940,9 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       await fsService.writeTextFile(fullPath, content);
       await refreshFileTree();
       await openFile(fullPath, fileName);
-      statusNotification = `Documento criado a partir do modelo "${template.name}".`;
-      setTimeout(() => (statusNotification = ''), 4000);
+      notifyUser(`Documento criado a partir do modelo "${template.name}".`, 4000);
     } catch (err) {
-      await openAlertModal({ title: 'Erro ao Criar a partir de Modelo', message: String(err), iconType: 'warning' });
+      await openAlertModalStore({ title: 'Erro ao Criar a partir de Modelo', message: String(err), iconType: 'warning' });
     }
   }
 
@@ -993,10 +970,9 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     const foundNode = findNodeInTree(fileTree);
     if (foundNode) {
       await openFile(foundNode.path, foundNode.name);
-      statusNotification = `Navegado para "${foundNode.name}".`;
-      setTimeout(() => (statusNotification = ''), 3000);
+      notifyUser(`Navegado para "${foundNode.name}".`, 3000);
     } else {
-      const shouldCreate = await openConfirmModal({
+      const shouldCreate = await openConfirmModalStore({
         title: 'Criar Nota Vinculada',
         message: `A nota "${cleanTarget}.md" não existe no projeto. Deseja criá-la agora?`,
         confirmText: 'Criar Nota',
@@ -1012,10 +988,9 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         await fsService.writeTextFile(newPath, initialContent);
         await refreshFileTree();
         await openFile(newPath, `${cleanTarget}.md`);
-        statusNotification = `Nota "${cleanTarget}.md" criada e aberta.`;
-        setTimeout(() => (statusNotification = ''), 4000);
+        notifyUser(`Nota "${cleanTarget}.md" criada e aberta.`, 4000);
       } catch (err) {
-        await openAlertModal({ title: 'Erro ao Criar Nota Vinculada', message: String(err), iconType: 'warning' });
+        await openAlertModalStore({ title: 'Erro ao Criar Nota Vinculada', message: String(err), iconType: 'warning' });
       }
     }
   }
@@ -1050,11 +1025,10 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
 
   async function createNewFolder() {
     if (!currentFolderPath) {
-      statusNotification = 'Selecione uma pasta para criar pastas.';
-      setTimeout(() => (statusNotification = ''), 4000);
+      notifyUser('Selecione uma pasta para criar pastas.', 4000);
       return;
     }
-    const folderName = await openPromptModal({
+    const folderName = await openPromptModalStore({
       title: 'Nova Pasta',
       message: 'Digite o nome da pasta a ser criada no diretório atual:',
       defaultValue: '',
@@ -1070,13 +1044,13 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       await fsService.createEntry(fullPath, true);
       await refreshFileTree();
     } catch (err) {
-      await openAlertModal({ title: 'Erro ao Criar Pasta', message: String(err), iconType: 'warning' });
+      await openAlertModalStore({ title: 'Erro ao Criar Pasta', message: String(err), iconType: 'warning' });
     }
   }
 
   async function handleDeleteEntry(path: string, name: string, isDir: boolean) {
     const itemType = isDir ? 'a pasta' : 'o arquivo';
-    const confirmed = await openConfirmModal({
+    const confirmed = await openConfirmModalStore({
       title: `Excluir ${isDir ? 'Pasta' : 'Arquivo'}`,
       message: `Tem certeza que deseja excluir permanentemente ${itemType} "${name}" do disco?`,
       confirmText: 'Excluir',
@@ -1093,15 +1067,14 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         closeTab(openTab.id);
       }
       await refreshFileTree();
-      statusNotification = `${isDir ? 'Pasta' : 'Arquivo'} "${name}" excluído.`;
-      setTimeout(() => (statusNotification = ''), 3000);
+      notifyUser(`${isDir ? 'Pasta' : 'Arquivo'} "${name}" excluído.`, 3000);
     } catch (err) {
-      await openAlertModal({ title: 'Erro ao Excluir', message: String(err), iconType: 'warning' });
+      await openAlertModalStore({ title: 'Erro ao Excluir', message: String(err), iconType: 'warning' });
     }
   }
 
   async function handleRenameEntry(oldPath: string, currentName: string) {
-    const newName = await openPromptModal({
+    const newName = await openPromptModalStore({
       title: 'Renomear',
       message: `Digite o novo nome para "${currentName}":`,
       defaultValue: currentName,
@@ -1111,7 +1084,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     if (!newName || newName.trim() === '' || newName.trim() === currentName) return;
 
     const trimmedName = newName.trim();
-    const parentDir = oldPath.substring(0, Math.max(oldPath.lastIndexOf('/'), oldPath.lastIndexOf('\\')));
+    const parentDir = parentDirOf(oldPath);
     const sep = oldPath.includes('/') ? '/' : '\\';
     const newPath = `${parentDir}${sep}${trimmedName}`;
 
@@ -1124,16 +1097,15 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         tabs = [...tabs];
       }
       await refreshFileTree();
-      statusNotification = `Renomeado para "${trimmedName}".`;
-      setTimeout(() => (statusNotification = ''), 3000);
+      notifyUser(`Renomeado para "${trimmedName}".`, 3000);
     } catch (err) {
-      await openAlertModal({ title: 'Erro ao Renomear', message: String(err), iconType: 'warning' });
+      await openAlertModalStore({ title: 'Erro ao Renomear', message: String(err), iconType: 'warning' });
     }
   }
 
   async function handleCreateInFolder(folderPath: string, isDir: boolean) {
     const itemType = isDir ? 'pasta' : 'arquivo';
-    const inputName = await openPromptModal({
+    const inputName = await openPromptModalStore({
       title: `Nova ${isDir ? 'Pasta' : 'Arquivo'} em Subpasta`,
       message: `Digite o nome do novo ${itemType}:`,
       defaultValue: isDir ? 'nova_pasta' : 'novo_arquivo.md',
@@ -1156,16 +1128,10 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       await refreshFileTree();
       if (!isDir) {
         await openFile(fullPath, name);
-        setTimeout(() => {
-          if (editorRef && typeof editorRef.focus === 'function') {
-            editorRef.focus();
-          } else if (activeEditorView) {
-            try { activeEditorView.focus(); } catch {}
-          }
-        }, 60);
+        focusEditorSoon();
       }
     } catch (err) {
-      await openAlertModal({ title: `Erro ao Criar ${itemType}`, message: String(err), iconType: 'warning' });
+      await openAlertModalStore({ title: `Erro ao Criar ${itemType}`, message: String(err), iconType: 'warning' });
     }
   }
 
@@ -1180,13 +1146,11 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         const xml = buildContextPayload([{ path: relPath, content: rawContent }]);
         await navigator.clipboard.writeText(xml);
         const tokens = estimateTokens(rawContent);
-        statusNotification = `Contexto copiado: "${node.name}" (~${tokens} tokens)`;
-        setTimeout(() => (statusNotification = ''), 4000);
+        notifyUser(`Contexto copiado: "${node.name}" (~${tokens} tokens)`, 4000);
       } else {
         const filePaths = collectTextFilePaths(node);
         if (filePaths.length === 0) {
-          statusNotification = `Nenhum arquivo de texto encontrado na pasta "${node.name}".`;
-          setTimeout(() => (statusNotification = ''), 4000);
+          notifyUser(`Nenhum arquivo de texto encontrado na pasta "${node.name}".`, 4000);
           return;
         }
         const files: Array<{ path: string; content: string }> = [];
@@ -1203,13 +1167,11 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         const xml = buildContextPayload(files, currentFolderPath || node.path);
         await navigator.clipboard.writeText(xml);
         const tokens = estimateTokens('a'.repeat(totalChars));
-        statusNotification = `Contexto copiado: ${files.length} arquivo(s) de "${node.name}" (~${tokens} tokens)`;
-        setTimeout(() => (statusNotification = ''), 4000);
+        notifyUser(`Contexto copiado: ${files.length} arquivo(s) de "${node.name}" (~${tokens} tokens)`, 4000);
       }
     } catch (err) {
       console.error('Erro ao copiar contexto de IA:', err);
-      statusNotification = 'Erro ao copiar contexto de IA para a área de transferência.';
-      setTimeout(() => (statusNotification = ''), 4000);
+      notifyUser('Erro ao copiar contexto de IA para a área de transferência.', 4000);
     }
   }
 
@@ -1225,8 +1187,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
   async function saveTab(targetTab: TabItem | null | undefined) {
     if (!targetTab || targetTab.isImage) return;
     if (!currentFolderPath) {
-      statusNotification = 'Selecione uma pasta para salvar arquivos.';
-      setTimeout(() => (statusNotification = ''), 4000);
+      notifyUser('Selecione uma pasta para salvar arquivos.', 4000);
       return;
     }
     if (!targetTab.path && currentFolderPath) {
@@ -1258,8 +1219,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       }
     } catch (err) {
       console.error('Erro ao salvar aba:', err);
-      statusNotification = `Erro ao salvar "${targetTab.title}": ${String(err)}`;
-      setTimeout(() => (statusNotification = ''), 5000);
+      notifyUser(`Erro ao salvar "${targetTab.title}": ${String(err)}`, 5000);
     }
   }
 
@@ -1406,10 +1366,9 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       await refreshFileTree();
       const fileName = duplicatedPath.split(/[/\\]/).pop() || 'arquivo_copia.md';
       await openFile(duplicatedPath, fileName);
-      statusNotification = `Arquivo duplicado: "${fileName}".`;
-      setTimeout(() => (statusNotification = ''), 3500);
+      notifyUser(`Arquivo duplicado: "${fileName}".`, 3500);
     } catch (err) {
-      await openAlertModal({ title: 'Erro ao Duplicar Arquivo', message: String(err), iconType: 'warning' });
+      await openAlertModalStore({ title: 'Erro ao Duplicar Arquivo', message: String(err), iconType: 'warning' });
     }
   }
 
@@ -1431,18 +1390,16 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         }
         return t;
       });
-      statusNotification = 'Item movido com sucesso.';
-      setTimeout(() => (statusNotification = ''), 3000);
+      notifyUser('Item movido com sucesso.', 3000);
     } catch (err) {
-      await openAlertModal({ title: 'Erro ao Mover Item', message: String(err), iconType: 'warning' });
+      await openAlertModalStore({ title: 'Erro ao Mover Item', message: String(err), iconType: 'warning' });
     }
   }
 
   function handleInsertContentToEditor(text: string, isRichMarkdown: boolean = true) {
     if (!text) return;
     if (!activeTab || !activeEditorView) {
-      statusNotification = 'Nenhum documento aberto no editor para inserir o texto.';
-      setTimeout(() => (statusNotification = ''), 4000);
+      notifyUser('Nenhum documento aberto no editor para inserir o texto.', 4000);
       return;
     }
     const { state, dispatch } = activeEditorView;
@@ -1465,8 +1422,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       dispatch(state.tr.replaceWith(from, to, state.schema.text(text)).scrollIntoView());
     }
     activeEditorView.focus();
-    statusNotification = 'Conteúdo inserido com formatação no documento.';
-    setTimeout(() => (statusNotification = ''), 3000);
+    notifyUser('Conteúdo inserido com formatação no documento.', 3000);
   }
 
   function handleInsertTerminalText(text: string) {
@@ -1478,18 +1434,19 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     const html = serializeDocToHtml(activeEditorView.state.doc);
     const plainText = activeTab?.content || activeEditorView.state.doc.textContent;
     const copyOk = await copyFormattedHtml(html, plainText);
-    statusNotification = copyOk
-      ? 'Documento copiado como HTML formatado para a área de transferência.'
-      : 'Falha ao copiar para a área de transferência.';
-    setTimeout(() => (statusNotification = ''), 3500);
+    notifyUser(
+      copyOk
+        ? 'Documento copiado como HTML formatado para a área de transferência.'
+        : 'Falha ao copiar para a área de transferência.',
+      3500
+    );
   }
 
   function handleFormatDocument() {
     if (!activeTab) return;
     const res = formatDocument(activeTab.content, activeTab.title);
     if (!res.success) {
-      statusNotification = res.error || 'Erro ao formatar arquivo.';
-      setTimeout(() => (statusNotification = ''), 4000);
+      notifyUser(res.error || 'Erro ao formatar arquivo.', 4000);
       return;
     }
     if (res.formattedText !== undefined && res.formattedText !== activeTab.content) {
@@ -1499,24 +1456,20 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       if (editorRef && typeof editorRef.setEditorContent === 'function') {
         editorRef.setEditorContent(res.formattedText);
       }
-      statusNotification = `Arquivo formatado com sucesso! (${activeTab.title})`;
-      setTimeout(() => (statusNotification = ''), 2500);
+      notifyUser(`Arquivo formatado com sucesso! (${activeTab.title})`, 2500);
     } else {
-      statusNotification = 'Arquivo já está perfeitamente formatado.';
-      setTimeout(() => (statusNotification = ''), 2000);
+      notifyUser('Arquivo já está perfeitamente formatado.', 2000);
     }
   }
 
   async function handlePasteImage(base64Data: string) {
     if (!currentFolderPath) {
-      statusNotification = 'Selecione uma pasta antes de colar imagens.';
-      setTimeout(() => (statusNotification = ''), 4000);
+      notifyUser('Selecione uma pasta antes de colar imagens.', 4000);
       return;
     }
     if (!activeTab || !activeTab.path) return;
     const path = activeTab.path;
-    const lastSlash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
-    const baseDir = lastSlash > 0 ? path.substring(0, lastSlash) : currentFolderPath;
+    const baseDir = parentDirOf(path, currentFolderPath);
     const filename = `img_${Date.now()}.png`;
 
     try {
@@ -1530,8 +1483,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
           title: filename
         });
         activeEditorView.dispatch(tr.replaceSelectionWith(imageNode));
-        statusNotification = `Imagem salva em ${relPath}`;
-        setTimeout(() => (statusNotification = ''), 4000);
+        notifyUser(`Imagem salva em ${relPath}`, 4000);
       }
     } catch (err) {
       console.error('Erro ao salvar imagem colada:', err);
@@ -1556,8 +1508,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
       await handlePasteImage(`data:${mime};base64,${base64Data}`);
     } catch (err) {
       console.error('Erro ao inserir imagem:', err);
-      statusNotification = `Erro ao inserir imagem: ${String(err)}`;
-      setTimeout(() => (statusNotification = ''), 4000);
+      notifyUser(`Erro ao inserir imagem: ${String(err)}`, 4000);
     }
   }
 
@@ -1936,8 +1887,7 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     onClose={() => (auditModalOpen = false)}
     onRollbackSuccess={async () => {
       await refreshFileTree();
-      statusNotification = 'Arquivo revertido com sucesso (Rollback).';
-      setTimeout(() => (statusNotification = ''), 3000);
+      notifyUser('Arquivo revertido com sucesso (Rollback).', 3000);
     }}
   />
 

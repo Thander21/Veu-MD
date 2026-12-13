@@ -55,7 +55,7 @@ assert(
 
 assert(
   appContent.includes("e.key === 'F11'") &&
-  appContent.includes("(e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'Enter'"),
+  appContent.includes("(hasMod(e) && e.shiftKey && e.key === 'Enter')"),
   'App.svelte deve escutar os atalhos F11 e Ctrl+Shift+Enter para alternar o Modo Zen'
 );
 

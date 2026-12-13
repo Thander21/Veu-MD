@@ -91,7 +91,7 @@ assert(
 );
 
 assert(
-  veuModalContent.includes("e.key === 'Escape'") && modalContent.includes("e.key === 'Enter' && (e.ctrlKey || e.metaKey)"),
+  veuModalContent.includes("e.key === 'Escape'") && modalContent.includes("e.key === 'Enter' && hasMod(e)"),
   'VeuModal deve fechar com Escape e TemplateModal deve criar com Ctrl+Enter'
 );
 

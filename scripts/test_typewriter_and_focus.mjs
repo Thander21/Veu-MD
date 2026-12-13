@@ -59,13 +59,13 @@ const appPath = join(root, 'src', 'App.svelte');
 const appContent = readFileSync(appPath, 'utf8');
 
 assert(
-  appContent.includes("e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 't' || e.key === 'T')") &&
+  appContent.includes("e.altKey && !hasMod(e) && (e.key === 't' || e.key === 'T')") &&
   appContent.includes('toggleTypewriterMode()'),
   'App.svelte deve escutar o atalho Alt+T para alternar o modo máquina de escrever (TYPE-02)'
 );
 
 assert(
-  appContent.includes("e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'f' || e.key === 'F')") &&
+  appContent.includes("e.altKey && !hasMod(e) && (e.key === 'f' || e.key === 'F')") &&
   appContent.includes('toggleFocusMode()'),
   'App.svelte deve escutar o atalho Alt+F para alternar o modo de foco (TYPE-04)'
 );

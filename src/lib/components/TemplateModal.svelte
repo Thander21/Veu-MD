@@ -9,6 +9,7 @@
     type DocumentTemplate
   } from '../utils/templateRegistry';
   import VeuModal from './VeuModal.svelte';
+  import { hasMod } from '../utils/keyboard';
 
   export let visible: boolean = false;
   export let currentFolderPath: string = '';
@@ -87,7 +88,7 @@
   }
 
   function handleKeydown(e: KeyboardEvent) {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+    if (e.key === 'Enter' && hasMod(e)) {
       e.stopPropagation();
       handleConfirm();
     }

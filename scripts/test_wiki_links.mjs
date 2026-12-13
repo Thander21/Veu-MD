@@ -52,7 +52,7 @@ assert(
 
 assert(
   editorContent.includes('handleClick(view, pos, event)') &&
-  editorContent.includes('event.ctrlKey || event.metaKey') &&
+  editorContent.includes('hasMod(event)') &&
   editorContent.includes("target?.closest('a[data-wiki-link]')"),
   'Editor.svelte deve capturar cliques com Ctrl em a[data-wiki-link] e despachar onOpenWikiLink'
 );

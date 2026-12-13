@@ -5,6 +5,7 @@ import {
   commitNodeAttrEdit,
   createListenerRegistry
 } from './nodeViewBase';
+import { hasMod } from '../utils/keyboard';
 
 let katexPromise: Promise<typeof import('katex')['default']> | null = null;
 function getKatex() {
@@ -198,7 +199,7 @@ export function createMathBlockNodeView(
   };
 
   const onTextareaKeydown = (e: KeyboardEvent) => {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+    if (e.key === 'Enter' && hasMod(e)) {
       e.preventDefault();
       commitEdit();
       view.focus();

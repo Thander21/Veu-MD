@@ -1,4 +1,5 @@
 import type { FileNode } from '../types';
+import { normalizeSlashes } from './paths';
 
 /**
  * Utilitários para estimativa leve de tokens e formatação de contexto XML para prompts de IA.
@@ -32,17 +33,10 @@ export function estimateTokens(text: string | null | undefined): number {
 }
 
 /**
- * Normaliza caminhos de arquivo para separadores universais com barras normais (/).
- */
-export function normalizeContextPath(filePath: string): string {
-  return filePath.replace(/\\/g, '/');
-}
-
-/**
  * Formata um arquivo individual no padrão de tag XML de contexto.
  */
 export function formatFileContext(relPath: string, content: string): string {
-  const normalized = normalizeContextPath(relPath);
+  const normalized = normalizeSlashes(relPath);
   const cleanContent = content ? content.trimEnd() : '';
   return `<file path="${normalized}">\n${cleanContent}\n</file>`;
 }
@@ -97,10 +91,10 @@ export function buildContextPayload(
     return wrapContext('');
   }
 
-  const normalizedBase = baseDir ? normalizeContextPath(baseDir).replace(/\/+$/, '') : '';
+  const normalizedBase = baseDir ? normalizeSlashes(baseDir).replace(/\/+$/, '') : '';
 
   const blocks = files.map((f) => {
-    let relPath = normalizeContextPath(f.path);
+    let relPath = normalizeSlashes(f.path);
     if (normalizedBase && relPath.startsWith(normalizedBase)) {
       relPath = relPath.slice(normalizedBase.length).replace(/^\/+/, '');
     }

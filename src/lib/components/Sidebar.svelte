@@ -28,6 +28,7 @@
   import FileContextMenu from './FileContextMenu.svelte';
   import VeuMdIcon from './VeuMdIcon.svelte';
   import type { FileNode, HeadingItem } from '../types';
+  import { toRelativeGitPath } from '../utils/paths';
   import type { BacklinkItem } from '../utils/backlinkScanner';
   import type { GitStatusItem } from '../stores/diffAuditStore';
 
@@ -373,7 +374,7 @@
       {#if contextMenu}
         {@const ctxNode = contextMenu?.node}
         {@const ctxRelPath = currentFolderPath && ctxNode
-          ? ctxNode.path.replace(/\\/g, '/').slice(currentFolderPath.replace(/\\/g, '/').replace(/\/+$/, '').length + 1)
+          ? toRelativeGitPath(ctxNode.path, currentFolderPath)
           : ''}
         {#if ctxNode}
           <FileContextMenu

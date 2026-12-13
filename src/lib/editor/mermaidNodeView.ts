@@ -5,6 +5,7 @@ import {
   commitNodeAttrEdit,
   createListenerRegistry
 } from './nodeViewBase';
+import { hasMod } from '../utils/keyboard';
 
 // Configuração harmonizada de tema escuro e contraste alto para diagramas Mermaid
 export const VEU_MERMAID_CONFIG = {
@@ -219,7 +220,7 @@ export function createMermaidNodeView(
   };
 
   const onTextareaKeydown = (e: KeyboardEvent) => {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+    if (e.key === 'Enter' && hasMod(e)) {
       e.preventDefault();
       isEditing = false;
       editContainer.style.display = 'none';
