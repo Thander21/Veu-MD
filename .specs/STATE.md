@@ -372,16 +372,15 @@ Como este repo testa (linhas `Run`/`Build` em `tasks.md` rodam via Git Bash — 
 
 ## Handoff
 
-- **Feature**: Projeto Cockpit SDD (BL-001 a BL-005 + BL-007 concluídos)
-- **Phase / Task**: Concluído — 34/34 pastas em `.specs/features/` implementadas e verificadas (`PASS`)
+- **Feature**: Terminal lazy suspend + TLC v5.1.0 sync (sessão 2026-12-13)
+- **Phase / Task**: Concluído — `dcefd0d` lazy (TLS-01..08), `642b192` TLC sync; suite 23/23, e2e 6/6, svelte-check 0/0, judge APPROVE (F1 fechado por medição release)
 - **Completed**:
-  - BL-004 (`guardrails-test-runner-spec-ref`): Porteiro `SPEC-REF`, test runner isolado com timeout 120s, telemetria e "Injetar Falha na CLI" (`verification.md` PASS)
-  - BL-005 (`adr-decision-capture-task-sync`): Parser de decisões no terminal, `TerminalDecisionCard`, escritor ADR em `spec.md`, sincronização `[x]` em `tasks.md` com guarda `isDirty` (`verification.md` PASS)
-  - BL-007 & Higiene: Working tree consolidado, `proofs.md` no `.gitignore`, auditoria de 6 features legadas (`verification.md` PASS), e migração da proposta Playwright para `BL-008`
-  - Validação completa: `npm run check` (0 erros), `npm run check:rust` (OK), `npm test` (29/29 suítes), `npm run test:rust` (9/9 testes)
+  - Lazy suspende ociosas do projeto ativo ao ocultar (running/outros projetos/Zen preservados), scrollback 500, toggle Lazy default-on, spec validada 0/0 (AD-043)
+  - TLC 4.1.0→5.1.0 + the-judge + tlc-spec-lean; AGENTS.md §4 e STATE ## Testing atualizados
+  - Release medido: ~400MB WS / ~250MB Private ocioso sem terminal; shell PTY ocioso ≈ 83MB WS (alvo do lazy)
 - **In-progress**: none
-- **Next step**: Iniciar `BL-006` (Marketing, Isca Web & Distribuição v1.0) quando solicitado pelo usuário (`BL-008` Playwright E2E concluído com 5/5 testes verdes + `terminal-ux-and-legacy-cleanup` concluído)
-- **Blockers**: none
-- **Uncommitted files**: none
+- **Next step**: Decidir commit do trabalho pré-existente ainda não commitado (App.svelte, Sidebar, Rust, etc.); acompanhar issue do template v5 no upstream
+- **Blockers**: none (contentHash do skill-lock obsoleto aguarda refresh do gerenciador)
+- **Uncommitted files**: apenas trabalho pré-existente do usuário — intocado nesta sessão
 - **Branch**: master
 
