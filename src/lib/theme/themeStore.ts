@@ -33,7 +33,7 @@ export function updateThemeTag<K extends keyof ThemeConfig>(key: K, value: Theme
   setTheme(currentTheme);
 }
 
-export function applyThemeToDOM(theme: ThemeConfig) {
+function applyThemeToDOM(theme: ThemeConfig) {
   const root = document.documentElement;
 
   // Layout & Global

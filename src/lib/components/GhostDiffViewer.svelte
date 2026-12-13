@@ -1,8 +1,5 @@
 <script lang="ts">
   export let diffText: string = '';
-  export let fileName: string = '';
-  // Referência do nome do arquivo preservada para telemetria de visualização
-  $: _currentFile = fileName;
 
   interface DiffLine {
     type: 'add' | 'del' | 'context' | 'hunk' | 'header';
@@ -68,7 +65,7 @@
     <div class="diff-table-container">
       <table class="diff-table">
         <tbody>
-          {#each diffLines as line, idx}
+          {#each diffLines as line}
             {#if line.type === 'hunk'}
               <tr class="diff-row hunk-row">
                 <td class="line-num line-num-hunk" colspan="2">...</td>

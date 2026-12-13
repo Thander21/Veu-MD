@@ -3,7 +3,7 @@
  * Zero dependências externas para preservar a meta de leveza do Veu MD.
  */
 
-export interface FrontmatterResult {
+interface FrontmatterResult {
   frontmatter: string | null;
   body: string;
 }

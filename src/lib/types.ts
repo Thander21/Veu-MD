@@ -19,7 +19,7 @@ export interface HeadingItem {
   pos: number;
 }
 
-export interface TagStyle {
+interface TagStyle {
   color: string;
   backgroundColor?: string;
   fontSize?: string;

@@ -131,7 +131,7 @@ export interface IpcCommandMap {
   };
 }
 
-export type IpcCommandName = keyof IpcCommandMap;
+type IpcCommandName = keyof IpcCommandMap;
 
 export async function ipcInvoke<K extends IpcCommandName>(
   command: K,
@@ -142,27 +142,3 @@ export async function ipcInvoke<K extends IpcCommandName>(
   return await invoke<IpcCommandMap[K]['return']>(command, args[0]);
 }
 
-export interface IpcError {
-  command: string;
-  message: string;
-  raw?: unknown;
-}
-
-/**
- * Converte erros brutos de IPC em mensagens legíveis e padronizadas.
- */
-export function formatIpcError(command: string, error: unknown): IpcError {
-  let message = 'Erro desconhecido na execução do comando';
-  if (typeof error === 'string') {
-    message = error;
-  } else if (error instanceof Error) {
-    message = error.message;
-  } else if (error && typeof error === 'object' && 'message' in error) {
-    message = String((error as { message: unknown }).message);
-  }
-  return {
-    command,
-    message,
-    raw: error
-  };
-}

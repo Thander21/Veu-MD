@@ -812,12 +812,6 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     }
   }
 
-  function closeFolder() {
-    if ($activeProjectIdStore) {
-      closeProject($activeProjectIdStore);
-    }
-  }
-
   async function refreshFileTree(folderToScan?: string, targetProjId?: string) {
     const targetFolder = folderToScan || currentFolderPath;
     if (!targetFolder) return;
@@ -1473,14 +1467,6 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
     handleInsertContentToEditor(text, false);
   }
 
-  async function handleRunTerminalCommand(command: string, customTitle?: string) {
-    terminalOpen = true;
-    await tick();
-    if (terminalPanelRef && typeof (terminalPanelRef as any).runCommandInTerminal === 'function') {
-      await (terminalPanelRef as any).runCommandInTerminal(command, customTitle);
-    }
-  }
-
   async function handleCopyAsHtml() {
     if (!activeEditorView) return;
     const html = serializeDocToHtml(activeEditorView.state.doc);
@@ -1623,8 +1609,6 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
         {currentFolderPath}
         {headings}
         backlinks={activeBacklinks}
-        activeDocumentContent={activeTab?.content || ''}
-        activeDocumentPath={activeTab?.path || ''}
         onOpenFile={openFile}
         onOpenFolder={openFolderDialog}
         onCloseFolder={handleCloseFolder}
@@ -1876,7 +1860,6 @@ Experimente digitar \`#\` ou \`/\` no início de uma nova linha para abrir o men
           visible={terminalOpen}
           {currentFolderPath}
           hasActiveFile={!!activeTab}
-          activeDocumentPath={activeTab?.path || ''}
           bind:orientation={terminalOrientation}
           bind:isMaximized={terminalMaximized}
           onInsertText={handleInsertTerminalText}

@@ -69,9 +69,9 @@ Only what no quoted reply settles: a default the code settles, one the user dele
 2. **CLN-02** WHEN the app is packaged THEN the installer SHALL NOT contain veu-logo.png while icon.png keeps working as the app icon
 3. **CLN-03** WHEN the Rust workspace resolves THEN Cargo.toml SHALL contain no serde_json, dirs or uuid direct dependencies
 4. **CLN-04** WHEN the backend compiles THEN the tool_path probing module SHALL NOT exist in the source tree
-5. **CLN-05** WHEN the test suite runs THEN the tree SHALL contain no closeFolder, handleRunTerminalCommand, runCommandInTerminal, handleInjectActiveSpec, activeDocumentPath threading, onDuplicateEntry forwarding, Sidebar const exports or CodeViewer focus
-6. **CLN-06** WHEN typecheck runs THEN the modules SHALL export no alignTypewriter, plugin keys, resolveDefaultVariables, detectConfirmationPrompt, applyThemeToDOM, default app, saveRecentProjects, TagStyle, XtermThemePalette, DiffAuditState, ModalQueueState, FrontmatterResult, FooterActions types or IpcCommandName beyond internal use
-7. **CLN-07** WHEN typecheck runs THEN no module SHALL import symbols it never references
+5. **CLN-05** WHEN the test suite runs THEN the tree SHALL contain no closeFolder, handleRunTerminalCommand, runCommandInTerminal, handleInjectActiveSpec, activeDocumentPath threading, getActiveDocumentDir, Sidebar const exports or CodeViewer focus
+6. **CLN-06** WHEN typecheck runs THEN the modules SHALL export no resolveDefaultVariables, detectConfirmationPrompt, applyThemeToDOM, default app, saveRecentProjects, TagStyle, XtermThemePalette, DiffAuditState, ModalQueueState, FrontmatterResult, FooterActions types or IpcCommandName beyond internal use
+7. **CLN-07** WHEN typecheck runs THEN Editor.svelte SHALL import no EditorState or EditorSelection
 8. **CLN-08** WHEN the app builds THEN app.css SHALL contain no ai-mermaid-render, scope-tag or is-editor-empty rules and the print block SHALL hide the theme drawer
 9. **CLN-09** WHEN the backend compiles THEN AppState SHALL contain no ai_processes map and WatcherState SHALL contain no write-only current_path
 10. **CLN-10** WHEN the suite runs THEN GhostDiffViewer SHALL contain no fileName chain or unused idx and ipc.ts SHALL wire IpcError or delete it

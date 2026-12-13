@@ -1,7 +1,7 @@
 import { writable } from 'svelte/store';
 import type { ModalType } from '../components/VeuModal.svelte';
 
-export interface ModalQueueState {
+interface ModalQueueState {
   visible: boolean;
   type: ModalType;
   title: string;

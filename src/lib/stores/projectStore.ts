@@ -88,7 +88,7 @@ export function loadRecentProjectsFromStorage(): RecentProject[] {
   return [];
 }
 
-export function saveRecentProjectsToStorage(): void {
+function saveRecentProjectsToStorage(): void {
   try {
     const recents = get(recentProjects);
     localStorage.setItem('veu_recent_projects', JSON.stringify(recents));

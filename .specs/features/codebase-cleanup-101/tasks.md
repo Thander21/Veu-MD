@@ -15,7 +15,7 @@
   Gate also runs: `npm run check:clippy`, `npm run test:rust`
 - [x] **S2** File/version hygiene + 1.0.1 - CLN-02, CLN-11, CLN-12, CLN-13
   Where: `public/veu-logo.png` (delete), `scripts/test_ai_*.mjs` (delete 2, `Test deleted:` trailers), `.specs/STATE.md` (AD-040/041), `src/lib/ai` + `src/stores` (remove dirs), `npm run set-version 1.0.1`
-- [ ] **S3** Frontend dead-code sweep - CLN-05, CLN-06, CLN-07, CLN-10
+- [x] **S3** Frontend dead-code sweep - CLN-05, CLN-06, CLN-07, CLN-10
   Where: `src/App.svelte`, `src/lib/components/TerminalPanel.svelte`, `src/lib/components/Sidebar.svelte`, `src/lib/components/CodeViewer.svelte`, `src/lib/components/GhostDiffViewer.svelte`, `src/types/ipc.ts`, `src/lib/editor/proseMirrorSetup.ts`
 - [ ] **S4** CSS + boot assets + katex dedupe - CLN-08, CLN-15, CLN-16, CLN-20
   Where: `src/app.css`, `src/main.ts`, `src/lib/editor/mathNodeView.ts`, `index.html`, `package.json`

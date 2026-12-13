@@ -182,7 +182,7 @@
               {/if}
 
               <div class="pane-diff-content">
-                <GhostDiffViewer diffText={$selectedDiffItem.diff} fileName={$selectedDiffItem.path} />
+                <GhostDiffViewer diffText={$selectedDiffItem.diff} />
               </div>
             {:else}
               <div class="empty-selection">

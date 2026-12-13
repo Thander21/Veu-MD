@@ -102,7 +102,6 @@
   export let visible: boolean = false;
   export let currentFolderPath: string = "";
   export let hasActiveFile: boolean = true;
-  export let activeDocumentPath: string = "";
   export let orientation: "horizontal" | "vertical" = "horizontal";
   export let isMaximized: boolean = false;
   export let onClose: () => void;
@@ -184,27 +183,6 @@
     try {
       localStorage.setItem(LAZY_SUSPEND_KEY, String(lazySuspendEnabled));
     } catch {}
-  }
-
-  export async function runCommandInTerminal(
-    command: string,
-    customTitle?: string,
-  ) {
-    let tab = getActiveTab();
-    if (!tab) {
-      await createTerminalSession(
-        undefined,
-        currentFolderPath,
-        customTitle,
-      );
-      tab = getActiveTab();
-    } else if (customTitle && tab.title !== customTitle) {
-      tab.title = customTitle;
-      allTabs = [...allTabs];
-    }
-    if (tab) {
-      writeTerminalIpc(tab.id, `${command}\r\n`).catch(() => {});
-    }
   }
 
   function getActiveTab(): TermTab | undefined {
@@ -315,16 +293,6 @@
     if (tab.termInstance) {
       tab.termInstance.focus();
     }
-  }
-
-  function handleInjectActiveSpec() {
-    if (!activeDocumentPath) return;
-    let rel = activeDocumentPath;
-    if (currentFolderPath && activeDocumentPath.startsWith(currentFolderPath)) {
-      rel = activeDocumentPath.slice(currentFolderPath.length).replace(/^[/\\]+/, "");
-    }
-    rel = rel.replace(/\\/g, "/");
-    injectToActiveTerminal(`@${rel} `);
   }
 
   function syncTerminalVisuals(tab: TermTab, clearAtlas = true) {

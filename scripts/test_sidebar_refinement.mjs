@@ -23,11 +23,6 @@ assert(
   'CodeViewer deve sincronizar alterações de documento com onContentChange (FILE-02)'
 );
 
-assert(
-  codeViewerContent.includes('export function focus()'),
-  'CodeViewer deve exportar método focus() para focar a edição sob demanda (FILE-01)'
-);
-
 const editorPath = join(root, 'src', 'lib', 'components', 'Editor.svelte');
 const editorContent = readFileSync(editorPath, 'utf8');
 assert(

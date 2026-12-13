@@ -15,7 +15,7 @@ export interface FileDiffItem {
   diff: string;
 }
 
-export interface DiffAuditState {
+interface DiffAuditState {
   statusEntries: GitStatusItem[];
   files: FileDiffItem[];
   totalAdditions: number;

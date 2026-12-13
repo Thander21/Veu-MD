@@ -85,6 +85,59 @@ export async function run() {
   assert.ok(/name = "veu-md"\nversion = "1\.0\.1"/.test(read('src-tauri/Cargo.lock')), 'Cargo.lock must report veu-md 1.0.1');
   console.log('✓ CLN-13: version 1.0.1 triple-synced');
 
+  // CLN-05: dead handlers, props, threading and helpers gone
+  const appSrc = read('src/App.svelte');
+  assert.ok(!appSrc.includes('function closeFolder('), 'App.svelte must not define closeFolder');
+  assert.ok(!appSrc.includes('handleRunTerminalCommand'), 'App.svelte must not define handleRunTerminalCommand');
+  assert.ok(!appSrc.includes('activeDocumentPath={'), 'App.svelte must not thread activeDocumentPath');
+  assert.ok(!appSrc.includes('activeDocumentContent={'), 'App.svelte must not thread activeDocumentContent');
+  const termSrc = read('src/lib/components/TerminalPanel.svelte');
+  assert.ok(!termSrc.includes('runCommandInTerminal'), 'TerminalPanel must not define runCommandInTerminal');
+  assert.ok(!termSrc.includes('handleInjectActiveSpec'), 'TerminalPanel must not define handleInjectActiveSpec');
+  assert.ok(!termSrc.includes('activeDocumentPath'), 'TerminalPanel must not declare activeDocumentPath');
+  const sidebarSrc = read('src/lib/components/Sidebar.svelte');
+  assert.ok(!sidebarSrc.includes('activeDocumentContent'), 'Sidebar must not declare activeDocumentContent');
+  assert.ok(!sidebarSrc.includes('activeDocumentPath'), 'Sidebar must not declare activeDocumentPath');
+  assert.ok(!read('src/lib/editor/proseMirrorSetup.ts').includes('getActiveDocumentDir'), 'proseMirrorSetup must not define getActiveDocumentDir');
+  assert.ok(!read('src/lib/components/CodeViewer.svelte').includes('export function focus('), 'CodeViewer must not export focus');
+  console.log('✓ CLN-05: dead handlers and props deleted');
+
+  // CLN-06: module-internal symbols unexported
+  assert.ok(!read('src/lib/utils/templateRegistry.ts').includes('export function resolveDefaultVariables'), 'resolveDefaultVariables must not be exported');
+  const termCtx = read('src/lib/utils/terminalContext.ts');
+  assert.ok(!termCtx.includes('export function detectConfirmationPrompt'), 'detectConfirmationPrompt must not be exported');
+  assert.ok(!termCtx.includes('export interface FooterActionsInput'), 'FooterActionsInput must not be exported');
+  assert.ok(!termCtx.includes('export interface FooterActionsState'), 'FooterActionsState must not be exported');
+  assert.ok(!read('src/lib/theme/themeStore.ts').includes('export function applyThemeToDOM'), 'applyThemeToDOM must not be exported');
+  assert.ok(!read('src/main.ts').includes('export default'), 'main.ts must not default-export app');
+  assert.ok(!read('src/lib/stores/projectStore.ts').includes('export function saveRecentProjectsToStorage'), 'saveRecentProjectsToStorage must not be exported');
+  assert.ok(!read('src/lib/types.ts').includes('export interface TagStyle'), 'TagStyle must not be exported');
+  assert.ok(!read('src/lib/theme/terminalTheme.ts').includes('export interface XtermThemePalette'), 'XtermThemePalette must not be exported');
+  assert.ok(!read('src/lib/stores/diffAuditStore.ts').includes('export interface DiffAuditState'), 'DiffAuditState must not be exported');
+  assert.ok(!read('src/lib/stores/modalStore.ts').includes('export interface ModalQueueState'), 'ModalQueueState must not be exported');
+  assert.ok(!read('src/lib/utils/frontmatter.ts').includes('export interface FrontmatterResult'), 'FrontmatterResult must not be exported');
+  assert.ok(!read('src/types/ipc.ts').includes('export type IpcCommandName'), 'IpcCommandName must not be exported');
+  console.log('✓ CLN-06: internal symbols unexported');
+
+  // CLN-07: Editor.svelte imports no EditorState or EditorSelection
+  const editorImportLines = read('src/lib/components/Editor.svelte').split('\n').filter((l) => l.trim().startsWith('import'));
+  assert.ok(!editorImportLines.some((l) => /\bEditorState\b/.test(l)), 'Editor.svelte must not import EditorState');
+  assert.ok(!editorImportLines.some((l) => /\bEditorSelection\b/.test(l)), 'Editor.svelte must not import EditorSelection');
+  console.log('✓ CLN-07: unused Editor imports removed');
+
+  // CLN-10: GhostDiff dead chain gone, IpcError deleted
+  const ghostSrc = read('src/lib/components/GhostDiffViewer.svelte');
+  assert.ok(!ghostSrc.includes('fileName'), 'GhostDiffViewer must not declare fileName');
+  assert.ok(!ghostSrc.includes('_currentFile'), 'GhostDiffViewer must not keep _currentFile');
+  assert.ok(!ghostSrc.includes('idx'), 'GhostDiffViewer must not declare idx');
+  const auditModalSrc = read('src/lib/components/AuditDiffModal.svelte');
+  assert.ok(auditModalSrc.includes('<GhostDiffViewer'), 'AuditDiffModal must keep embedding GhostDiffViewer');
+  assert.ok(!auditModalSrc.includes('fileName={$selectedDiffItem.path}'), 'AuditDiffModal must not pass fileName');
+  const ipcTypesSrc = read('src/types/ipc.ts');
+  assert.ok(!ipcTypesSrc.includes('IpcError'), 'ipc.ts must not declare IpcError');
+  assert.ok(!ipcTypesSrc.includes('formatIpcError'), 'ipc.ts must not define formatIpcError');
+  console.log('✓ CLN-10: GhostDiff chain and IpcError cleaned');
+
   // CLN-14: standing gate green (reached only when every assert above passed)
   console.log('✓ CLN-14: cleanup slice gates green');
 }

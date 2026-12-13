@@ -253,12 +253,6 @@
     }, 50);
   }
 
-  export function focus() {
-    try {
-      view?.focus();
-    } catch {}
-  }
-
   async function handleCopy() {
     try {
       await navigator.clipboard.writeText(content);

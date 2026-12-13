@@ -1,6 +1,6 @@
 import type { ThemeConfig } from '../types';
 
-export interface XtermThemePalette {
+interface XtermThemePalette {
   foreground: string;
   background: string;
   cursor: string;

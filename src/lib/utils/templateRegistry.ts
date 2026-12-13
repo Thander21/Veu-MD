@@ -148,7 +148,7 @@ Resumo dos principais pontos aprendidos e reflexão final.
   }
 ];
 
-export function resolveDefaultVariables(customVars?: Partial<TemplateVariables>): TemplateVariables {
+function resolveDefaultVariables(customVars?: Partial<TemplateVariables>): TemplateVariables {
   const now = new Date();
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, '0');

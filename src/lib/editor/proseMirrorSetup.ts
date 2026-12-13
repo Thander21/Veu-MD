@@ -235,10 +235,6 @@ export function setActiveDocumentDir(dir: string) {
   activeDocumentDir = dir;
 }
 
-export function getActiveDocumentDir(): string {
-  return activeDocumentDir;
-}
-
 export function resolveImageSrc(src: string, docDir = activeDocumentDir): string {
   if (!src) return '';
   if (

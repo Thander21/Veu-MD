@@ -64,7 +64,7 @@ const SHELL_PROMPT_IDLE_PATTERNS = [
 /**
  * Detecta se a cauda recente do stdout contém prompt explícito de confirmação aguardando retorno.
  */
-export function detectConfirmationPrompt(rawTail: string): boolean {
+function detectConfirmationPrompt(rawTail: string): boolean {
   if (!rawTail || !rawTail.trim()) return false;
   const clean = stripAnsiSequences(rawTail).replace(/\r/g, '');
   const lines = clean
@@ -88,13 +88,13 @@ export function detectPromptIdle(rawTail: string): boolean {
   return SHELL_PROMPT_IDLE_PATTERNS.some((pattern) => pattern.test(lastNonEmpty));
 }
 
-export interface FooterActionsInput {
+interface FooterActionsInput {
   hasPendingDecision: boolean;
   stdoutTail: string;
   isCommandRunning: boolean;
 }
 
-export interface FooterActionsState {
+interface FooterActionsState {
   showApprove: boolean;
   showAbort: boolean;
   showClear: boolean;

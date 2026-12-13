@@ -35,8 +35,6 @@
   export let currentFolderPath: string = '';
   export let headings: HeadingItem[] = [];
   export let backlinks: BacklinkItem[] = [];
-  export const activeDocumentContent: string = '';
-  export const activeDocumentPath: string = '';
   export let onOpenFile: (path: string, name: string) => void;
   export let onOpenFolder: () => void = () => {};
   export let onCloseFolder: () => void = () => {};
