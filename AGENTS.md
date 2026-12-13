@@ -40,6 +40,7 @@ O **Veu MD** é um editor de Markdown e texto puro focado em alta velocidade, le
   * **NUNCA** destrua `<TerminalPanel>` com `{#key currentFolderPath}` ou `{#if visible}` ao recolher o painel; oculte estritamente via `.hidden` (`display: none`).
   * **Containers DOM Montados Continuamente (`allTabs`)**: A renderização de `.term-wrapper` **NUNCA** deve iterar apenas sobre o projeto ativo (`{#each allTabs as t (t.id)}`), alternando visibilidade via `.hidden`. Desmontar o DOM desconecta permanentemente o `xterm`.
   * `kill_terminal` no Rust só deve ser disparado ao fechar explicitamente o projeto (`closeProject`), nunca em troca de foco ou minimização.
+  * **Modo Lazy do Terminal (Suspensão de Ociosas)**: ao ocultar o painel (`visible: true → false`), `suspendIdleSessions` descarta frontend xterm + PTY **apenas** das abas ociosas do projeto ativo via `disposeTabResources` (sessões com comando em execução e de outros projetos são preservadas); ao reabrir, `ensureSessionForActiveProject` recria a sessão. Botão `Lazy` na barra desliga a suspensão (opt-out persistido em `veu_terminal_lazy_suspend`, padrão ligado). Scrollback limitado a 500 linhas por aba.
 
 * **Visibilidade do Cursor e Alinhamento em Autocomplete/Ghost Text:**
   * O input deve ter `position: relative; z-index: 2; caret-color: var(--veu-h1-color, #cba6f7)` e o overlay `z-index: 1`, com `line-height` estritamente idêntico (ex: `20px`).
@@ -126,13 +127,15 @@ O **Veu MD** é um editor de Markdown e texto puro focado em alta velocidade, le
 
 ---
 
-## 4. Processo SDD (`tlc-spec-driven`)
+## 4. Processo SDD (`tlc-spec-driven` v5.1.0)
 
-O fluxo SDD segue a skill `.agent/skills/tlc-spec-driven/SKILL.md` (fases **Specify → Design → Tasks → Execute** com auto-sizing de complexidade). Invariantes inegociáveis:
-1. **Parada obrigatória para aprovação humana** antes da Fase 4 (`**Approved**: <data> - user: "<palavras>"`).
-2. **Testes derivados dos critérios de aceite** (nunca espelham implementação).
-3. **Commit atômico com portão determinístico** (`check_commit.py`) e **Verificador independente** (`Author != Verifier`, `check_proofs.py` e `validate_verification.py` exigem árvore limpa e `\n` final normalizado).
-4. **Blast Radius**: commits locais permitidos após aprovação; `git push`, `reset` e force push exigem autorização explícita.
+O fluxo SDD segue a skill `.agent/skills/tlc-spec-driven/SKILL.md` (fases **Specify → Design → Tasks → Execute** com auto-sizing de complexidade; espelho do upstream `tech-leads-club/agent-skills`, sincronizado em 2026-12-13). Mudanças pequenas e contidas usam `tlc-spec-lean` (um plano revisado + fatias); o resto usa `tlc-spec-driven`. Toda mudança de comportamento passa por spec antes do código — escopos Small/Medium usam spec inline ou breve, sem cerimônia de Large. Invariantes inegociáveis:
+1. **Paradas obrigatórias para aprovação humana** na spec e nas tasks (`**Approved**: <data> - user: "<palavras>"`); nenhuma suposição substitui resposta, e `## Answers` cita as palavras do usuário.
+2. **Fatiamento vertical**: uma fatia (slice) por vez, S1 o caminho mais fino ponta a ponta, cada fatia nomeando os requisitos (IDs EARS) que fecha; um commit atômico por fatia com portão `check_commit.py` (recusa teste deletado, pulado ou suprimido).
+3. **Testes derivados dos critérios de aceite** (nunca espelham implementação), um teste por ID de requisito; `check_proofs.py` roda tudo no `HEAD` após a última fatia.
+4. **Revisão e verificação independentes**: plano com `design.md` passa por leitura fria (`review.md`); **Verificador independente** (`Author != Verifier`) confirma cada achado Major com probe descartável; `validate_verification.py` exige árvore limpa.
+5. **Blast Radius**: aprovações autorizam implementação e commits locais; `git push`, `reset`/force push, deploy e mudanças destrutivas exigem autorização explícita por ação.
+6. **Memória viva**: decisões em `.specs/STATE.md` (`## Decisions`), como testar o repo em `## Testing`, pendências fora de escopo em `.specs/backlog/BL-XXX-*.md` (AD-042).
 
 ---
 

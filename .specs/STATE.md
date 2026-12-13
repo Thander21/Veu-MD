@@ -350,6 +350,26 @@
 
 ---
 
+### AD-043
+- **Decision**: Suspender sessões ociosas do terminal do projeto ativo ao ocultar o painel (modo lazy): descarta frontend xterm + PTY das ociosas, preserva sessões com comando em execução e de outros projetos, recria ao reabrir; scrollback limitado a 500 linhas por aba.
+- **Reason**: Devolve memória (xterm + WebGL + ConPTY por projeto) sem interromper trabalho em curso; descarte centralizado em `disposeTabResources` elimina vazamento de listeners e chaves de estado.
+- **Trade-off**: Shell ocioso perde cwd/histórico ao fechar o painel; sessão recriada parte do zero. Modo Zen (CSS-only) não suspende. Botão Lazy oferece opt-out com padrão ligado.
+- **Scope**: TerminalPanel.svelte, scripts/test_terminal_lazy_suspend.mjs, .specs/features/terminal-lazy-suspend/.
+- **Date**: 2026-12-13
+- **Status**: active
+
+---
+
+## Testing
+
+Como este repo testa (linhas `Run`/`Build` em `tasks.md` rodam via Git Bash — sintaxe POSIX):
+
+- `npm test` — suíte estática completa (`node scripts/run_all_tests.mjs`, assertions sobre `src/` + runtime via `vite ssrLoadModule`)
+- `npm run check` — `svelte-check` (0 erros exigido)
+- `"$USERPROFILE/.cargo/bin/cargo.exe" test --manifest-path src-tauri/Cargo.toml` — testes Rust
+- `"$USERPROFILE/.cargo/bin/cargo.exe" clippy --manifest-path src-tauri/Cargo.toml` — lint Rust
+- `npx playwright test` — E2E em navegador real (após mudança em contratos de UI, lazy-loading ou assinaturas)
+
 ## Handoff
 
 - **Feature**: Projeto Cockpit SDD (BL-001 a BL-005 + BL-007 concluídos)

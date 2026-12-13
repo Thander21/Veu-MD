@@ -1,4 +1,6 @@
 {
   "contentHash": "e8c2380a57817ef2406da1977668a39ba7721bdcb5c430fb87f2f82d6b34ae18",
-  "downloadedAt": 1793970854025
+  "downloadedAt": 1797123121646,
+  "upstreamVersion": "5.1.0",
+  "upstreamSource": "https://github.com/tech-leads-club/agent-skills"
 }
