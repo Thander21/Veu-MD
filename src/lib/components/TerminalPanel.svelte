@@ -172,6 +172,20 @@
   let copyTimeout: any = null;
   let insertTimeout: any = null;
 
+  // Opt-out do modo lazy (padrão ligado): desligado, ocultar o painel volta
+  // a preservar todas as sessões, como antes da suspensão de ociosas.
+  const LAZY_SUSPEND_KEY = "veu_terminal_lazy_suspend";
+  let lazySuspendEnabled: boolean =
+    typeof localStorage === "undefined" ||
+    localStorage.getItem(LAZY_SUSPEND_KEY) !== "false";
+
+  function toggleLazySuspend() {
+    lazySuspendEnabled = !lazySuspendEnabled;
+    try {
+      localStorage.setItem(LAZY_SUSPEND_KEY, String(lazySuspendEnabled));
+    } catch {}
+  }
+
   export async function runCommandInTerminal(
     command: string,
     customTitle?: string,
@@ -455,6 +469,8 @@
       fontFamily: "'Cascadia Mono', 'Cascadia Code', 'JetBrains Mono', 'Fira Code', 'Consolas', monospace",
       fontSize: 13,
       lineHeight: 1.25,
+      // Teto de memória por aba: metade do padrão (1000) já cobre CLIs interativos
+      scrollback: 500,
       cursorBlink: true,
       cursorStyle: 'block',
       cursorInactiveStyle: 'block',
@@ -765,22 +781,70 @@
     }
   }
 
+  // Descarte único de sessão: frontend xterm + PTY + estado por aba.
+  // Centralizado para fechar aba, fechar projeto e suspender (lazy) usarem o
+  // mesmo caminho sem vazar listeners, addons GPU ou chaves em Records.
+  function disposeTabResources(tab: TermTab) {
+    const id = tab.id;
+    if (tab.unlisten) tab.unlisten();
+    if (exitUnlistenBySession[id]) {
+      exitUnlistenBySession[id]();
+      delete exitUnlistenBySession[id];
+    }
+    delete pendingInitialPromptBySession[id];
+    if (tab.webglAddon) tab.webglAddon.dispose();
+    if (tab.canvasAddon) tab.canvasAddon.dispose();
+    if (tab.webLinksAddon) tab.webLinksAddon.dispose();
+    if (tab.unicode11Addon) tab.unicode11Addon.dispose();
+    if (tab.termInstance) tab.termInstance.dispose();
+    tab.termInstance = undefined;
+    tab.fitAddon = undefined;
+    tab.webglAddon = undefined;
+    tab.canvasAddon = undefined;
+    tab.webLinksAddon = undefined;
+    tab.unicode11Addon = undefined;
+    tab.unlisten = undefined;
+    killTerminalIpc(id).catch(() => {});
+    delete terminalContainers[id];
+    delete outputTailBySession[id];
+    delete exitedBySession[id];
+    delete runningBySession[id];
+    runningBySession = { ...runningBySession };
+    if (attentionSessionIds.delete(id)) {
+      attentionSessionIds = new Set(attentionSessionIds);
+    }
+  }
+
+  // Modo lazy: ao ocultar o painel, suspende as sessões ociosas do projeto
+  // ativo (frontend + PTY) para devolver memória; sessões com comando em
+  // execução e sessões de outros projetos são mantidas. Ao reabrir,
+  // ensureSessionForActiveProject recria a sessão do projeto.
+  function suspendIdleSessions() {
+    const pId = effectiveProjectId;
+    // Abas ainda sem termInstance estão com spawn em voo: ignoradas aqui e
+    // suspensas no próximo ciclo de ocultar, após a criação concluir.
+    const idleTabs = allTabs.filter(
+      (t) => t.projectId === pId && !runningBySession[t.id] && t.termInstance
+    );
+    if (idleTabs.length === 0) return;
+    idleTabs.forEach((t) => {
+      disposeTabResources(t);
+    });
+    const suspendedIds = new Set(idleTabs.map((t) => t.id));
+    allTabs = allTabs.filter((t) => !suspendedIds.has(t.id));
+    const activeId = projectActiveTermId[pId];
+    if (activeId && suspendedIds.has(activeId)) {
+      const remaining = allTabs.filter((t) => t.projectId === pId);
+      projectActiveTermId[pId] = remaining[0]?.id || "";
+      projectActiveTermId = { ...projectActiveTermId };
+    }
+    updateStatusNotify();
+  }
+
   function closeTerminal(id: string) {
     const tab = allTabs.find((t) => t.id === id);
     if (tab) {
-      if (tab.unlisten) tab.unlisten();
-      if (exitUnlistenBySession[id]) {
-        exitUnlistenBySession[id]();
-        delete exitUnlistenBySession[id];
-      }
-      delete pendingInitialPromptBySession[id];
-      if (tab.webglAddon) tab.webglAddon.dispose();
-      if (tab.canvasAddon) tab.canvasAddon.dispose();
-      if (tab.webLinksAddon) tab.webLinksAddon.dispose();
-      if (tab.unicode11Addon) tab.unicode11Addon.dispose();
-      if (tab.termInstance) tab.termInstance.dispose();
-      killTerminalIpc(id).catch(() => {});
-      delete terminalContainers[id];
+      disposeTabResources(tab);
     }
 
     allTabs = allTabs.filter((t) => t.id !== id);
@@ -805,19 +869,7 @@
   export function closeProjectTerminals(targetProjectId: string) {
     const toClose = allTabs.filter((t) => t.projectId === targetProjectId);
     toClose.forEach((t) => {
-      if (t.unlisten) t.unlisten();
-      if (exitUnlistenBySession[t.id]) {
-        exitUnlistenBySession[t.id]();
-        delete exitUnlistenBySession[t.id];
-      }
-      delete pendingInitialPromptBySession[t.id];
-      if (t.webglAddon) t.webglAddon.dispose();
-      if (t.canvasAddon) t.canvasAddon.dispose();
-      if (t.webLinksAddon) t.webLinksAddon.dispose();
-      if (t.unicode11Addon) t.unicode11Addon.dispose();
-      if (t.termInstance) t.termInstance.dispose();
-      killTerminalIpc(t.id).catch(() => {});
-      delete terminalContainers[t.id];
+      disposeTabResources(t);
     });
     allTabs = allTabs.filter((t) => t.projectId !== targetProjectId);
     delete projectActiveTermId[targetProjectId];
@@ -945,6 +997,9 @@
     }
   } else if (!visible && prevVisible) {
     prevVisible = false;
+    if (lazySuspendEnabled) {
+      suspendIdleSessions();
+    }
   }
 
   $: if (isMounted && visible && activeTermId) {
@@ -1152,6 +1207,18 @@
           {/if}
 
           <div class="action-divider"></div>
+
+          <!-- Opt-out do modo lazy -->
+          <button
+            class="action-btn lazy-toggle"
+            class:off={!lazySuspendEnabled}
+            title={lazySuspendEnabled
+              ? "Lazy ligado: sessões ociosas são suspensas ao fechar (economiza memória)"
+              : "Lazy desligado: sessões ociosas continuam vivas ao fechar"}
+            on:click={toggleLazySuspend}
+          >
+            <span>Lazy</span>
+          </button>
 
           <!-- Alternar Orientação -->
           <button
@@ -1578,6 +1645,17 @@
 
   .action-btn.close-btn:hover {
     color: #ef4444;
+  }
+
+  .action-btn.lazy-toggle {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    padding: 4px 6px;
+  }
+
+  .action-btn.lazy-toggle.off {
+    opacity: 0.35;
   }
 
   .terminal-content {

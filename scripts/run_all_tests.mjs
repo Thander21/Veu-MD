@@ -28,7 +28,8 @@ const testSuites = [
   { name: 'Terminal UX & Legacy Cleanup', script: 'scripts/test_terminal_ux_and_cleanup.mjs' },
   { name: 'Architecture Structural Hardening', script: 'scripts/test_arch_hardening.mjs' },
   { name: 'Performance Refactoring', script: 'scripts/test_performance_refactoring.mjs' },
-  { name: 'Escopo Fixes, Limpeza e Essenciais Core', script: 'scripts/test_escopo_fixes_e_essenciais.mjs' }
+  { name: 'Escopo Fixes, Limpeza e Essenciais Core', script: 'scripts/test_escopo_fixes_e_essenciais.mjs' },
+  { name: 'Terminal Lazy Suspend & Memory', script: 'scripts/test_terminal_lazy_suspend.mjs' }
 ];
 
 console.log('🚀 Executando Suíte Completa de Testes Automatizados (Modo Fail-Fast)\n');
