@@ -341,6 +341,37 @@ export async function run() {
   assert.ok(veuModalSrc.includes("type === 'prompt'"), 'VeuModal dialog mode must stay intact');
   console.log('✓ CLN-31: modal shells unified');
 
+  // CLN-32: converters share one table cell renderer, one reverse-apply and one regex each
+  assert.ok(pmSetupSrc.includes('table_cell: renderTableCellContent,'), 'table_cell must use the shared renderer');
+  assert.ok(pmSetupSrc.includes('table_header: renderTableCellContent,'), 'table_header must use the shared renderer');
+  assert.strictEqual((pmSetupSrc.match(/renderTableCellContent/g) || []).length, 3, 'cell renderer defined once, used twice');
+  assert.ok(pmSetupSrc.includes('function applyReplacementsInReverse('), 'reverse-apply must live in one helper');
+  assert.strictEqual((pmSetupSrc.match(/replacements\.length - 1/g) || []).length, 1, 'reverse loop must exist exactly once');
+  assert.strictEqual((pmSetupSrc.match(/applyReplacementsInReverse\(initialDoc, replacements\)/g) || []).length, 3, 'all three converters must use the helper');
+  assert.strictEqual((pmSetupSrc.split('[^\\]|]+').length - 1), 1, 'wiki regex source must exist exactly once');
+  assert.strictEqual((pmSetupSrc.split('[^\\n$]+?').length - 1), 1, 'math regex core must exist exactly once');
+  assert.ok(pmSetupSrc.includes('WIKI_LINK_RE'), 'wiki regex must be a shared const');
+  assert.ok(pmSetupSrc.includes('MATH_INLINE_CORE_RE'), 'math regex must be a shared const');
+  console.log('✓ CLN-32: converters merged');
+
+  // CLN-33: one node-view base, one edit-mode helper, one image paste scan
+  assert.ok(exists('src/lib/editor/nodeViewBase.ts'), 'nodeViewBase.ts must exist');
+  const nodeViewBaseSrc = read('src/lib/editor/nodeViewBase.ts');
+  assert.ok(nodeViewBaseSrc.includes('export function createListenerRegistry('), 'base must own listener lifecycle');
+  assert.ok(nodeViewBaseSrc.includes('export function acceptNodeViewUpdate('), 'base must own update acceptance');
+  assert.ok(nodeViewBaseSrc.includes('export function commitNodeAttrEdit('), 'base must own attr commits');
+  assert.strictEqual((mathSrc.match(/commitNodeAttrEdit\(/g) || []).length, 2, 'both math views must use the commit helper');
+  assert.strictEqual((mathSrc.match(/createListenerRegistry\(/g) || []).length, 2, 'both math views must use the registry');
+  assert.strictEqual((mathSrc.match(/acceptNodeViewUpdate\(/g) || []).length, 2, 'both math views must use update acceptance');
+  const mermaidSrc = read('src/lib/editor/mermaidNodeView.ts');
+  assert.ok(mermaidSrc.includes('commitNodeAttrEdit('), 'mermaid must use the commit helper');
+  assert.ok(mermaidSrc.includes('createListenerRegistry('), 'mermaid must use the registry');
+  assert.ok(mermaidSrc.includes('acceptNodeViewUpdate('), 'mermaid must use update acceptance');
+  assert.ok(pmSetupSrc.includes('acceptNodeViewUpdate(updatedNode,'), 'image view must use update acceptance');
+  assert.ok(!pmSetupSrc.includes("items[i].type.startsWith('image/')"), 'smart paste must not rescan for images');
+  assert.ok(editorSrc.includes("item.type.startsWith('image/')"), 'Editor keeps the single image scan');
+  console.log('✓ CLN-33: node views share one base');
+
   // CLN-14: standing gate green (reached only when every assert above passed)
   console.log('✓ CLN-14: cleanup slice gates green');
 }

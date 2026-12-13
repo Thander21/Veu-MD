@@ -1,5 +1,10 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
+import {
+  acceptNodeViewUpdate,
+  commitNodeAttrEdit,
+  createListenerRegistry
+} from './nodeViewBase';
 
 // Configuração harmonizada de tema escuro e contraste alto para diagramas Mermaid
 export const VEU_MERMAID_CONFIG = {
@@ -195,15 +200,7 @@ export function createMermaidNodeView(
 
   function commitEdit() {
     const newCode = textareaEl.value;
-    if (newCode !== node.attrs.code && typeof getPos === 'function') {
-      const pos = getPos();
-      if (typeof pos === 'number') {
-        const tr = view.state.tr.setNodeMarkup(pos, undefined, { code: newCode });
-        view.dispatch(tr);
-      }
-    } else {
-      renderDiagram(newCode);
-    }
+    commitNodeAttrEdit(view, getPos, 'code', node.attrs.code, newCode, renderDiagram);
   }
 
   const onToggleClick = (e: MouseEvent) => {
@@ -247,26 +244,25 @@ export function createMermaidNodeView(
     if (!isEditing) toggleView();
   };
 
-  toggleBtn.addEventListener('click', onToggleClick);
-  applyBtn.addEventListener('click', onApplyClick);
-  textareaEl.addEventListener('keydown', onTextareaKeydown);
-  renderContainer.addEventListener('dblclick', onRenderDblclick);
+  const listeners = createListenerRegistry();
+  listeners.on(toggleBtn, 'click', onToggleClick);
+  listeners.on(applyBtn, 'click', onApplyClick);
+  listeners.on(textareaEl, 'keydown', onTextareaKeydown);
+  listeners.on(renderContainer, 'dblclick', onRenderDblclick);
 
   return {
     dom,
     update(updatedNode: ProseMirrorNode) {
-      if (updatedNode.type.name !== 'mermaid_block') return false;
-      node = updatedNode;
+      const next = acceptNodeViewUpdate(updatedNode, 'mermaid_block');
+      if (!next) return false;
+      node = next;
       dom.setAttribute('data-mermaid', node.attrs.code || '');
       textareaEl.value = node.attrs.code || '';
       renderDiagram(node.attrs.code);
       return true;
     },
     destroy() {
-      toggleBtn.removeEventListener('click', onToggleClick);
-      applyBtn.removeEventListener('click', onApplyClick);
-      textareaEl.removeEventListener('keydown', onTextareaKeydown);
-      renderContainer.removeEventListener('dblclick', onRenderDblclick);
+      listeners.destroy();
     }
   };
 }

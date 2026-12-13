@@ -1,5 +1,10 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
+import {
+  acceptNodeViewUpdate,
+  commitNodeAttrEdit,
+  createListenerRegistry
+} from './nodeViewBase';
 
 let katexPromise: Promise<typeof import('katex')['default']> | null = null;
 function getKatex() {
@@ -73,15 +78,7 @@ export function createMathInlineNodeView(
     renderContainer.style.display = 'inline-block';
 
     const newLatex = inputEl.value.trim();
-    if (newLatex !== node.attrs.latex && typeof getPos === 'function') {
-      const pos = getPos();
-      if (typeof pos === 'number') {
-        const tr = view.state.tr.setNodeMarkup(pos, undefined, { latex: newLatex });
-        view.dispatch(tr);
-      }
-    } else {
-      renderMath(newLatex);
-    }
+    commitNodeAttrEdit(view, getPos, 'latex', node.attrs.latex, newLatex, renderMath);
   }
 
   const onDomClick = (e: MouseEvent) => {
@@ -108,24 +105,24 @@ export function createMathInlineNodeView(
     commitEdit();
   };
 
-  dom.addEventListener('click', onDomClick);
-  inputEl.addEventListener('keydown', onInputKeydown);
-  inputEl.addEventListener('blur', onInputBlur);
+  const listeners = createListenerRegistry();
+  listeners.on(dom, 'click', onDomClick);
+  listeners.on(inputEl, 'keydown', onInputKeydown);
+  listeners.on(inputEl, 'blur', onInputBlur);
 
   return {
     dom,
     update(updatedNode: ProseMirrorNode) {
-      if (updatedNode.type.name !== 'math_inline') return false;
-      node = updatedNode;
+      const next = acceptNodeViewUpdate(updatedNode, 'math_inline');
+      if (!next) return false;
+      node = next;
       dom.setAttribute('data-latex', node.attrs.latex || '');
       inputEl.value = node.attrs.latex || '';
       renderMath(node.attrs.latex);
       return true;
     },
     destroy() {
-      dom.removeEventListener('click', onDomClick);
-      inputEl.removeEventListener('keydown', onInputKeydown);
-      inputEl.removeEventListener('blur', onInputBlur);
+      listeners.destroy();
     }
   };
 }
@@ -192,15 +189,7 @@ export function createMathBlockNodeView(
     renderContainer.style.display = 'block';
 
     const newLatex = textareaEl.value.trim();
-    if (newLatex !== node.attrs.latex && typeof getPos === 'function') {
-      const pos = getPos();
-      if (typeof pos === 'number') {
-        const tr = view.state.tr.setNodeMarkup(pos, undefined, { latex: newLatex });
-        view.dispatch(tr);
-      }
-    } else {
-      renderMath(newLatex);
-    }
+    commitNodeAttrEdit(view, getPos, 'latex', node.attrs.latex, newLatex, renderMath);
   }
 
   const onDomClick = (e: MouseEvent) => {
@@ -227,24 +216,24 @@ export function createMathBlockNodeView(
     commitEdit();
   };
 
-  dom.addEventListener('click', onDomClick);
-  textareaEl.addEventListener('keydown', onTextareaKeydown);
-  textareaEl.addEventListener('blur', onTextareaBlur);
+  const listeners = createListenerRegistry();
+  listeners.on(dom, 'click', onDomClick);
+  listeners.on(textareaEl, 'keydown', onTextareaKeydown);
+  listeners.on(textareaEl, 'blur', onTextareaBlur);
 
   return {
     dom,
     update(updatedNode: ProseMirrorNode) {
-      if (updatedNode.type.name !== 'math_block') return false;
-      node = updatedNode;
+      const next = acceptNodeViewUpdate(updatedNode, 'math_block');
+      if (!next) return false;
+      node = next;
       dom.setAttribute('data-latex', node.attrs.latex || '');
       textareaEl.value = node.attrs.latex || '';
       renderMath(node.attrs.latex);
       return true;
     },
     destroy() {
-      dom.removeEventListener('click', onDomClick);
-      textareaEl.removeEventListener('keydown', onTextareaKeydown);
-      textareaEl.removeEventListener('blur', onTextareaBlur);
+      listeners.destroy();
     }
   };
 }

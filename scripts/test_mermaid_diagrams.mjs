@@ -66,8 +66,12 @@ assert(
   'mermaidNodeView.ts deve suportar alternância entre código e visualização com tratamento de erro gracioso'
 );
 
+const nodeViewBasePath = join(root, 'src', 'lib', 'editor', 'nodeViewBase.ts');
+const nodeViewBaseContent = readFileSync(nodeViewBasePath, 'utf8');
+
 assert(
-  nodeViewContent.includes('tr.setNodeMarkup(pos, undefined, { code: newCode })'),
+  nodeViewContent.includes("commitNodeAttrEdit(view, getPos, 'code'") &&
+  nodeViewBaseContent.includes('setNodeMarkup(pos, undefined, { [attr]: newValue })'),
   'mermaidNodeView.ts deve atualizar atomicamente o código do diagrama no documento'
 );
 

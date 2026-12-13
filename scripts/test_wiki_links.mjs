@@ -29,7 +29,7 @@ assert(
 );
 
 assert(
-  setupContent.includes('const wikiRule = new InputRule(/') &&
+  setupContent.includes('const wikiRule = new InputRule(new RegExp(WIKI_LINK_RE.source') &&
   setupContent.includes('rules.push(wikiRule);'),
   'proseMirrorSetup.ts deve registrar InputRule que converte [[nota]] e [[nota|alias]] ao digitar'
 );

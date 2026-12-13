@@ -81,12 +81,16 @@ console.log('✓ PASSOU: Renderização vetorial KaTeX e integração tipográfi
 assert(
   nodeViewContent.includes('enterEdit') &&
   nodeViewContent.includes('commitEdit') &&
-  nodeViewContent.includes("dom.addEventListener('click'"),
+  nodeViewContent.includes("listeners.on(dom, 'click'"),
   'mathNodeView.ts deve permitir entrar em modo de edição através de clique no elemento gráfico'
 );
 
+const nodeViewBasePath = join(root, 'src', 'lib', 'editor', 'nodeViewBase.ts');
+const nodeViewBaseContent = readFileSync(nodeViewBasePath, 'utf8');
+
 assert(
-  nodeViewContent.includes('setNodeMarkup(pos, undefined, { latex: newLatex })'),
+  nodeViewContent.includes("commitNodeAttrEdit(view, getPos, 'latex'") &&
+  nodeViewBaseContent.includes('setNodeMarkup(pos, undefined, { [attr]: newValue })'),
   'mathNodeView.ts deve atualizar atomicamente o atributo latex no documento via dispatch de transação'
 );
 

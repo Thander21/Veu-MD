@@ -372,8 +372,8 @@ Como este repo testa (linhas `Run`/`Build` em `tasks.md` rodam via Git Bash — 
 
 ## Handoff
 
-- **Feature**: codebase-cleanup-101 (S1–S9 commitados)
-- **Phase / Task**: Execute — S9 editor+file+modal modules; suite 24/24, e2e 7/7, svelte-check 0/0
+- **Feature**: codebase-cleanup-101 (S1–S10 commitados)
+- **Phase / Task**: Execute — S10 converter+node-view merges; suite 24/24, e2e 7/7, svelte-check 0/0
 - **Completed**:
   - S1: plugins shell/fs removidos (JS + grants + Rust), serde/dirs/uuid removidos, tool_path e campos mortos deletados, suíte test_cleanup_101 criada
   - S2: veu-logo.png deletado (icon.png virou fonte), 2 suítes IA deletadas, AD-040/041 superseded, dirs vazios removidos, 1.0.1 nos manifestos
@@ -384,9 +384,10 @@ Como este repo testa (linhas `Run`/`Build` em `tasks.md` rodam via Git Bash — 
   - S7: serialize debounced 150ms + flush (saveTab/selectTab/destroy), task decos em plugin-state com map, seleção O(1), índices em search/tree/backlinks
   - S8: sort cached-key, busca fundida com early-exit, prefixo git sem spawn, kill try_lock, shell OnceLock, tabela base64 const; rust 16/16
   - S9: editorCommands + fileIcon novos, 5 shells no VeuModal (modo shell, Escape capture); 3 reapontes aprovados; tab js/ts agora com cor (bug lower/ext)
+  - S10: nodeViewBase novo (registry/accept/commit), tabela render único, reverse-apply único, regex wiki/math únicos, paste scan único; 4 reapontes aprovados
   - image.png sumiu do disco entre S1 e S2 sem comando meu que o mirasse (fim previsto e aprovado em Q3; S13 apenas afirma ausência)
-- **In-progress**: S10 Converter + node-view merges (próximo)
-- **Next step**: Retomar em S10 com `validate_tasks.py codebase-cleanup-101 --execute`
+- **In-progress**: S11 Small dedupes (próximo)
+- **Next step**: Retomar em S11 com `validate_tasks.py codebase-cleanup-101 --execute`
 - **Blockers**: none
 - **Uncommitted files**: none
 - **Branch**: master

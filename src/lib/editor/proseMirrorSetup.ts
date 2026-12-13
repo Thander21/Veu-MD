@@ -22,6 +22,12 @@ import { Transform } from 'prosemirror-transform';
 import { keymap } from 'prosemirror-keymap';
 import { baseKeymap, toggleMark } from 'prosemirror-commands';
 import { inputRules, wrappingInputRule, textblockTypeInputRule, InputRule } from 'prosemirror-inputrules';
+import { acceptNodeViewUpdate } from './nodeViewBase';
+
+// Wiki-link e math-inline definidos uma única vez; input rules e conversores
+// derivam flags/âncoras desta fonte via `new RegExp(source, flags)`.
+const WIKI_LINK_RE = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/;
+const MATH_INLINE_CORE_RE = /(?<!\$)\$(?!\$)([^\n$]+?)(?<!\$)/;
 
 // 1. Estendendo o Schema com Tabelas, Listas, Fórmulas Matemáticas e Marcas
 const mathNodes: Record<string, NodeSpec> = {
@@ -152,6 +158,12 @@ export const veuMarkdownParser = new MarkdownParser(veuSchema, tokenizer, {
   td: { block: 'table_cell' }
 });
 
+function renderTableCellContent(state: any, node: any) {
+  state.write(' ');
+  state.renderInline(node);
+  state.write(' ');
+}
+
 // 3. Serializador Markdown customizado (Gera Markdown puro .md no disco com tabelas GFM)
 export const veuMarkdownSerializer = new MarkdownSerializer(
   {
@@ -179,16 +191,8 @@ export const veuMarkdownSerializer = new MarkdownSerializer(
         state.write('\n');
       }
     },
-    table_cell(state, node) {
-      state.write(' ');
-      state.renderInline(node);
-      state.write(' ');
-    },
-    table_header(state, node) {
-      state.write(' ');
-      state.renderInline(node);
-      state.write(' ');
-    },
+    table_cell: renderTableCellContent,
+    table_header: renderTableCellContent,
     image(state, node) {
       const src = node.attrs.src || '';
       state.write(
@@ -271,7 +275,7 @@ export function createImageNodeView(node: ProseMirrorNode) {
   return {
     dom,
     update(updatedNode: ProseMirrorNode) {
-      if (updatedNode.type.name !== 'image') return false;
+      if (!acceptNodeViewUpdate(updatedNode, 'image')) return false;
       const newSrc = updatedNode.attrs.src || '';
       if (newSrc !== currentSrc) {
         currentSrc = newSrc;
@@ -332,7 +336,7 @@ export function buildInputRules(schema: Schema) {
 
   // Wiki-Link ao digitar "[[nota]]" ou "[[nota|alias]]" (WIKI-01)
   if (schema.marks.wiki_link) {
-    const wikiRule = new InputRule(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]$/, (state, match, start, end) => {
+    const wikiRule = new InputRule(new RegExp(WIKI_LINK_RE.source + '$'), (state, match, start, end) => {
       const rawTarget = match[1]?.trim();
       if (!rawTarget) return null;
       const rawAlias = match[2]?.trim() || null;
@@ -351,7 +355,7 @@ export function buildInputRules(schema: Schema) {
 
   // Fórmula matemática inline ao digitar $latex$ (MATH-01)
   if (schema.nodes.math_inline) {
-    const mathRule = new InputRule(/(?<!\$)\$(?!\$)([^\n$]+?)(?<!\$)\$$/, (state, match, start, end) => {
+    const mathRule = new InputRule(new RegExp(MATH_INLINE_CORE_RE.source + '\\$$'), (state, match, start, end) => {
       const latex = match[1]?.trim();
       if (!latex) return null;
       return state.tr.replaceWith(start, end, schema.nodes.math_inline.create({ latex }));
@@ -475,8 +479,8 @@ export function convertWikiLinksInDoc(initialDoc: ProseMirrorNode, schema: Schem
   const markType = schema.marks.wiki_link;
   if (!markType) return initialDoc;
 
-  const replacements: Array<{ pos: number; end: number; node: ProseMirrorNode }> = [];
-  const regex = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g;
+  const replacements: DocReplacement[] = [];
+  const regex = new RegExp(WIKI_LINK_RE.source, 'g');
 
   initialDoc.descendants((node, pos) => {
     if (node.isText && node.text) {
@@ -498,14 +502,7 @@ export function convertWikiLinksInDoc(initialDoc: ProseMirrorNode, schema: Schem
     }
   });
 
-  if (replacements.length === 0) return initialDoc;
-
-  const tr = new Transform(initialDoc);
-  for (let i = replacements.length - 1; i >= 0; i--) {
-    const r = replacements[i];
-    tr.replaceWith(r.pos, r.end, r.node);
-  }
-  return tr.doc;
+  return applyReplacementsInReverse(initialDoc, replacements);
 }
 
 // Converte strings $latex$ e $$latex$$ em nós math_inline e math_block no documento inicial em passada única O(N)
@@ -514,8 +511,8 @@ export function convertMathInDoc(initialDoc: ProseMirrorNode, schema: Schema): P
   const blockType = schema.nodes.math_block;
   if (!inlineType && !blockType) return initialDoc;
 
-  const replacements: Array<{ pos: number; end: number; node: ProseMirrorNode }> = [];
-  const inlineRegex = /(?<!\$)\$(?!\$)([^\n$]+?)(?<!\$)\$(?!\$)/g;
+  const replacements: DocReplacement[] = [];
+  const inlineRegex = new RegExp(MATH_INLINE_CORE_RE.source + '\\$(?!\\$)', 'g');
 
   initialDoc.descendants((node, pos) => {
     if (blockType && node.isTextblock && node.type.name === 'paragraph') {
@@ -547,14 +544,7 @@ export function convertMathInDoc(initialDoc: ProseMirrorNode, schema: Schema): P
     }
   });
 
-  if (replacements.length === 0) return initialDoc;
-
-  const tr = new Transform(initialDoc);
-  for (let i = replacements.length - 1; i >= 0; i--) {
-    const r = replacements[i];
-    tr.replaceWith(r.pos, r.end, r.node);
-  }
-  return tr.doc;
+  return applyReplacementsInReverse(initialDoc, replacements);
 }
 
 // Converte blocos de código com linguagem mermaid em nós mermaid_block no documento inicial em passada única O(N)
@@ -562,7 +552,7 @@ export function convertMermaidInDoc(initialDoc: ProseMirrorNode, schema: Schema)
   const mermaidType = schema.nodes.mermaid_block;
   if (!mermaidType) return initialDoc;
 
-  const replacements: Array<{ pos: number; end: number; node: ProseMirrorNode }> = [];
+  const replacements: DocReplacement[] = [];
 
   initialDoc.descendants((node, pos) => {
     if (node.type.name === 'code_block') {
@@ -579,6 +569,21 @@ export function convertMermaidInDoc(initialDoc: ProseMirrorNode, schema: Schema)
     }
   });
 
+  return applyReplacementsInReverse(initialDoc, replacements);
+}
+
+interface DocReplacement {
+  pos: number;
+  end: number;
+  node: ProseMirrorNode;
+}
+
+// Coleta única + aplicação reversa: substituições aplicadas de trás para frente
+// preservam as posições coletadas na passada O(N).
+function applyReplacementsInReverse(
+  initialDoc: ProseMirrorNode,
+  replacements: DocReplacement[]
+): ProseMirrorNode {
   if (replacements.length === 0) return initialDoc;
 
   const tr = new Transform(initialDoc);
@@ -703,16 +708,7 @@ export function handleSmartPaste(
   const clipboardData = event.clipboardData;
   if (!clipboardData) return false;
 
-  // Prioriza imagens se houver
-  const items = clipboardData.items;
-  if (items) {
-    for (let i = 0; i < items.length; i++) {
-      if (items[i].type.startsWith('image/')) {
-        return false;
-      }
-    }
-  }
-
+  // Imagens são tratadas antes pelo Editor (scan único); aqui só chega texto.
   let text = clipboardData.getData('text/plain') || '';
   if (!text || text.trim().length === 0) return false;
 

@@ -32,7 +32,7 @@
   Gate also runs: `npm run check:clippy`, `npm run test:rust`
 - [x] **S9** Editor + file + modal modules - CLN-29, CLN-30, CLN-31
   Where: `src/lib/editor/editorCommands.ts` (new), `src/lib/fileIcon.ts` (new), `src/lib/components/VeuModal.svelte` (new) + 5 modal shells
-- [ ] **S10** Converter + node-view merges - CLN-32, CLN-33
+- [x] **S10** Converter + node-view merges - CLN-32, CLN-33
   Where: converters, `src/lib/editor/proseMirrorSetup.ts`, node-view base (new)
 - [ ] **S11** Small dedupes - CLN-34, CLN-35
   Where: stores, `src/lib/services/fsService.ts`, `src/types/ipc.ts`, `src/App.svelte`, shared utils
