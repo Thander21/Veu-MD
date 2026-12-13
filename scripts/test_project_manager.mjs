@@ -5,15 +5,15 @@ console.log('🧪 Iniciando Suíte de Testes Reais: Multi-Projetos, Escopos e Re
 // Mock do Store / Gerenciador de Projetos
 class ProjectManagerTestHarness {
   constructor() {
-    this.openProjects = [];
+    /** @type {any[]} */ this.openProjects = [];
     this.activeProjectId = null;
-    this.recentProjects = [];
+    /** @type {any[]} */ this.recentProjects = [];
     this.currentTheme = { id: 'dark', name: 'Dark Theme' };
     this.currentFolderPath = '';
     this.terminalOrientation = 'horizontal';
     this.terminalOpen = false;
     this.terminalMaximized = false;
-    this.tabs = [];
+    /** @type {any[]} */ this.tabs = [];
     this.activeTabId = null;
     this.storage = new Map();
   }
@@ -28,7 +28,7 @@ class ProjectManagerTestHarness {
       terminalOpen: p.terminalOpen,
       terminalMaximized: p.terminalMaximized,
       activeTabId: p.activeTabId,
-      tabs: p.tabs.map((t) => ({
+      tabs: p.tabs.map((/** @type {any} */ t) => ({
         id: t.id,
         title: t.title,
         path: t.path,
@@ -48,6 +48,7 @@ class ProjectManagerTestHarness {
     this.storage.set('veu_recent_projects', JSON.stringify(this.recentProjects));
   }
 
+  /** @param {string} folderPath @param {string} name */
   addOrUpdateRecent(folderPath, name) {
     const existingIndex = this.recentProjects.findIndex(
       (r) => r.folderPath.toLowerCase() === folderPath.toLowerCase()
@@ -64,6 +65,7 @@ class ProjectManagerTestHarness {
     this.saveRecentProjectsToStorage();
   }
 
+  /** @param {string} folderPath */
   removeRecent(folderPath) {
     this.recentProjects = this.recentProjects.filter(
       (r) => r.folderPath.toLowerCase() !== folderPath.toLowerCase()
@@ -76,6 +78,7 @@ class ProjectManagerTestHarness {
     this.storage.delete('veu_recent_projects');
   }
 
+  /** @param {string} folderPath @param {any} [initialTheme] @param {string} [initialTerminalOrientation] */
   openProjectByPath(folderPath, initialTheme = null, initialTerminalOrientation = 'horizontal') {
     const normPath = folderPath.replace(/[/\\]+$/, '');
     const existing = this.openProjects.find(
@@ -120,6 +123,7 @@ class ProjectManagerTestHarness {
     return newProject;
   }
 
+  /** @param {string} targetId @param {boolean} [saveCurrent] */
   switchToProject(targetId, saveCurrent = true) {
     if (saveCurrent && this.activeProjectId) {
       const currentProj = this.openProjects.find((p) => p.id === this.activeProjectId);
@@ -161,6 +165,7 @@ class ProjectManagerTestHarness {
     this.saveProjectsToStorage();
   }
 
+  /** @param {string} projectId */
   closeProject(projectId) {
     const idx = this.openProjects.findIndex((p) => p.id === projectId);
     if (idx === -1) return;
@@ -184,6 +189,7 @@ class ProjectManagerTestHarness {
     }
   }
 
+  /** @param {string} direction */
   cycleProject(direction) {
     if (this.openProjects.length <= 1) return;
     const currentIndex = this.openProjects.findIndex((p) => p.id === this.activeProjectId);

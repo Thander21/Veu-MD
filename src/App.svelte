@@ -30,6 +30,7 @@
   import { createWelcomeTab } from './lib/app/welcomeDoc';
   import { updateWindowTitle } from './lib/app/windowTitle';
   import { restoreProjectTabs } from './lib/app/projectTabs';
+  import { IMAGE_EXTENSIONS } from './lib/fileIcon';
   import { extractFrontmatter, attachFrontmatter } from './lib/utils/frontmatter';
   import { estimateTokens, collectTextFilePaths, buildContextPayload } from './lib/utils/aiContext';
   import { serializeDocToHtml, copyFormattedHtml, setActiveDocumentDir, veuMarkdownParser } from './lib/editor/proseMirrorSetup';
@@ -741,7 +742,7 @@
     try {
       const lower = fileName.toLowerCase();
       const ext = lower.split('.').pop() || '';
-      const isImg = ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'bmp', 'ico'].includes(ext);
+      const isImg = IMAGE_EXTENSIONS.has(ext);
 
       let content = '';
       if (isImg) {
@@ -1397,9 +1398,7 @@
       });
       if (!selected || typeof selected !== 'string') return;
       const base64Data = await fsService.readFileBase64(selected);
-      const ext = selected.split('.').pop()?.toLowerCase() || 'png';
-      const mime = ext === 'svg' ? 'image/svg+xml' : `image/${ext === 'jpg' ? 'jpeg' : ext}`;
-      await handlePasteImage(`data:${mime};base64,${base64Data}`);
+      await handlePasteImage(base64Data);
     } catch (err) {
       console.error('Erro ao inserir imagem:', err);
       notifyUser(`Erro ao inserir imagem: ${String(err)}`, 4000);

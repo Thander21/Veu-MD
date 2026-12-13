@@ -1,5 +1,6 @@
 import { fsService } from '../services/fsService';
 import { extractFrontmatter } from '../utils/frontmatter';
+import { IMAGE_EXTENSIONS } from '../fileIcon';
 import type { TabItem } from '../types';
 
 export async function restoreProjectTabs(
@@ -18,7 +19,7 @@ export async function restoreProjectTabs(
       try {
         const lower = (item.title || '').toLowerCase();
         const ext = lower.split('.').pop() || '';
-        const isImg = ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'bmp', 'ico'].includes(ext);
+        const isImg = IMAGE_EXTENSIONS.has(ext);
         let content = '';
         if (isImg) {
           content = await fsService.readFileBase64(item.path);

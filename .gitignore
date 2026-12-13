@@ -57,3 +57,6 @@ desktop.ini
 # Playwright E2E reports
 playwright-report/
 test-results/
+
+# Harness eval runs (local only, never tracked)
+.harness-eval/runs/

@@ -7,10 +7,12 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 
+/** @param {string} relPath */
 function readRepoFile(relPath) {
   return fs.readFileSync(path.join(rootDir, relPath), 'utf8');
 }
 
+/** @param {string} relPath */
 function existsRepoFile(relPath) {
   return fs.existsSync(path.join(rootDir, relPath));
 }
@@ -35,6 +37,7 @@ const terminalStoreSrc = readRepoFile('src/lib/stores/terminalStore.ts');
 assert.equal(/CommandBlock|appendBlockWithRingBuffer/.test(terminalStoreSrc), false, 'terminalStore.ts não deve conter CommandBlock ou appendBlockWithRingBuffer');
 for (const entry of fs.readdirSync(path.join(rootDir, 'scripts'))) {
   if (entry === 'test_escopo_fixes_e_essenciais.mjs') continue;
+  if (entry === 'test_cleanup_101.mjs') continue;
   const full = path.join(rootDir, 'scripts', entry);
   if (fs.statSync(full).isFile()) {
     const content = fs.readFileSync(full, 'utf8');
@@ -128,6 +131,7 @@ console.log('✓ PASSOU: FEAT-01 popover de inserir link na TopBar');
 // C16: FEAT-02 - botão Inserir Imagem Local conectado a handleInsertImageFromPicker
 assert.match(topBarSrc, /title="Inserir Imagem Local"\s+on:click=\{onInsertImage\}/, 'TopBar deve renderizar botão Inserir Imagem Local');
 assert.match(appSrc, /async\s+function\s+handleInsertImageFromPicker\(\)[\s\S]*?handlePasteImage\(/, 'App.svelte deve implementar handleInsertImageFromPicker');
+assert.match(appSrc, /async\s+function\s+handleInsertImageFromPicker\(\)[\s\S]*?await\s+handlePasteImage\(base64Data\)/, 'Picker deve repassar o data URL do backend sem prefixo duplo');
 assert.match(appSrc, /onInsertImage=\{handleInsertImageFromPicker\}/, 'App.svelte deve conectar onInsertImage na TopBar');
 console.log('✓ PASSOU: FEAT-02 botão Inserir Imagem Local conectado a handleInsertImageFromPicker');
 

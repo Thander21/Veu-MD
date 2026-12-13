@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+/** @param {any} condition @param {string} message */
 function assert(condition, message) {
   if (!condition) {
     console.error(`FAIL: ${message}`);

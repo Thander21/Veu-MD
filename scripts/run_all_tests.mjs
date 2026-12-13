@@ -48,10 +48,11 @@ for (const suite of testSuites) {
     console.log('✓ PASSOU');
     passedCount++;
   } catch (err) {
+    const execErr = /** @type {{ stdout?: { toString(): string }, stderr?: { toString(): string } }} */ (err);
     console.log('✗ FALHOU!\n');
     console.error(`[FAIL-FAST] Falha detectada na suíte "${suite.name}":`);
-    if (err.stdout) console.error(err.stdout.toString());
-    if (err.stderr) console.error(err.stderr.toString());
+    if (execErr.stdout) console.error(execErr.stdout.toString());
+    if (execErr.stderr) console.error(execErr.stderr.toString());
     process.exit(1);
   }
 }

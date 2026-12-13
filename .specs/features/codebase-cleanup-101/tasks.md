@@ -39,7 +39,7 @@
 - [x] **S12** Monolith splits - CLN-36
   Where: `src/App.svelte` into focused modules; `src/lib/components/TerminalPanel.svelte` into focused modules
   Gate also runs: full `npx playwright test`
-- [ ] **S13** Docs, scratch, tsconfig - CLN-37, CLN-38, CLN-39
+- [x] **S13** Docs, scratch, tsconfig - CLN-37, CLN-38, CLN-39
   Where: `README.md`, `Docs/c.md`, `.notebook/`, `.harness-eval` (git rm + gitignore), `.veu/veu-orchestrator.md` (delete), `image.png` (delete), `tsconfig.json`
 
 ## Handoff

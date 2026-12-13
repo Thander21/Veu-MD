@@ -6,6 +6,7 @@
     "resolveJsonModule": true,
     "allowJs": true,
     "checkJs": true,
+    "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "moduleResolution": "bundler",
     "strict": true,
@@ -16,6 +17,8 @@
     "src/**/*.d.ts",
     "src/**/*.ts",
     "src/**/*.js",
-    "src/**/*.svelte"
+    "src/**/*.svelte",
+    "scripts/**/*.mjs",
+    "tests/**/*.ts"
   ]
 }

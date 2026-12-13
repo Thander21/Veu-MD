@@ -2,13 +2,6 @@
 
 Cheat-sheet com os comandos de execução, desenvolvimento, testes e geração de builds para todas as plataformas suportadas.
 
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd 'W:\\\_Projetos\\Veu MD'; npm run tauri build"
-
-npm run build:desktop:external
-npm run tauri build
-
-.\src-tauri\target\release\veu-md.exe
-
 ---
 
 ## 🚦 Status Atual das Plataformas

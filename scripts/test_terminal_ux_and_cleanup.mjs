@@ -8,6 +8,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 
+/**
+ * @param {string} relPath
+ * @param {Record<string, any>} deps
+ * @returns {typeof import('../src/lib/utils/terminalContext')}
+ */
 function loadTsModule(relPath, deps = {}) {
   const fullPath = path.join(rootDir, relPath);
   const rawTs = fs.readFileSync(fullPath, 'utf8');
@@ -19,13 +24,13 @@ function loadTsModule(relPath, deps = {}) {
   }).outputText;
 
   const moduleObj = { exports: {} };
-  const customRequire = (id) => {
+  const customRequire = (/** @type {string} */ id) => {
     if (deps[id]) return deps[id];
     return {};
   };
   const fn = new Function('require', 'module', 'exports', transpiled);
   fn(customRequire, moduleObj, moduleObj.exports);
-  return moduleObj.exports;
+  return /** @type {any} */ (moduleObj.exports);
 }
 
 export async function run() {
@@ -80,7 +85,7 @@ export async function run() {
   assert.equal(modes.muse.fullPermissionCmd, 'muse --yolo');
   assert.equal(modes.codex.normalCmd, 'codex');
   assert.equal(modes.codex.fullPermissionCmd, 'codex --dangerously-bypass-approvals-and-sandbox');
-  for (const key of ['claude', 'agy', 'muse', 'codex']) {
+  for (const key of /** @type {Array<import('../src/lib/utils/terminalContext').AiCliId>} */ (['claude', 'agy', 'muse', 'codex'])) {
     assert.ok(modes[key].warningNote.toLowerCase().includes('cuidado'), `${key} deve ter aviso de cuidado`);
   }
   console.log('✓ AI_CLI_LAUNCH_MODES defines exact Normal and Full Permission commands with caution note for all 4 CLIs');

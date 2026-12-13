@@ -7,8 +7,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 
-const read = (p) => fs.readFileSync(path.join(rootDir, p), 'utf8');
-const exists = (p) => fs.existsSync(path.join(rootDir, p));
+const read = (/** @type {string} */ p) => fs.readFileSync(path.join(rootDir, p), 'utf8');
+const exists = (/** @type {string} */ p) => fs.existsSync(path.join(rootDir, p));
 
 export async function run() {
   // CLN-01: no plugin-fs/plugin-shell JS wrappers, grants or Rust registration (dialog intact)
@@ -50,7 +50,7 @@ export async function run() {
   assert.ok(exists('public/icon.png'), 'public/icon.png must be kept');
   const scanRoots = ['src', 'Docs', 'scripts', 'tests'];
   const hits = [];
-  const scan = (dir) => {
+  const scan = (/** @type {string} */ dir) => {
     for (const e of fs.readdirSync(path.join(rootDir, dir), { withFileTypes: true })) {
       const rel = `${dir}/${e.name}`;
       if (rel === 'scripts/test_cleanup_101.mjs') continue;
@@ -435,6 +435,37 @@ export async function run() {
   assert.ok(!termSrc.includes('new Terminal('), 'TerminalPanel must not construct xterm inline');
   assert.ok(!termSrc.includes('attachCustomKeyEventHandler('), 'TerminalPanel must not bind keys inline');
   console.log('✓ CLN-36: monoliths split into focused modules');
+
+  // CLN-37: docs carry no placeholders, scratch or removed-architecture references
+  const readmeSrc = read('README.md');
+  assert.ok(!readmeSrc.includes('seu-usuario'), 'README must not contain the clone placeholder');
+  assert.ok(readmeSrc.includes('https://github.com/Thander21/Veu-MD.git'), 'README must point at the real repo');
+  assert.ok(!readmeSrc.includes('src/prosemirror/') && !readmeSrc.includes('src/stores/'), 'README tree must match the src layout');
+  assert.ok(!readmeSrc.includes('arquivo de licença'), 'README must not point at a missing license file');
+  assert.ok(readmeSrc.includes('Docs/archived/PLANO_E_STACK_VEU_MD.md'), 'README must reference the archived plan path');
+  assert.strictEqual((readmeSrc.match(/^```/gm) || []).length % 2, 0, 'README fences must all close');
+  assert.ok(/```\n\s*\$env:Path[^\n]*\n\s*rustup target add/m.test(readmeSrc), 'README rustup block must sit inside one fence');
+  const cMdSrc = read('Docs/c.md');
+  assert.ok(!cMdSrc.includes('Start-Process powershell'), 'c.md must not contain pasted scratch');
+  assert.ok(!cMdSrc.includes('VeuLab') && !cMdSrc.includes('AiAssistantPanel'), 'c.md must not reference removed AI panels');
+  const notebookSrc = read('.notebook/INDEX.md') + read('.notebook/flows/architecture-flow.md') + read('.notebook/patterns/anti-loop-and-theming.md') + read('.notebook/gotchas/windows-conpty-and-build.md');
+  assert.ok(!notebookSrc.includes('TerminalVeuPanel') && !notebookSrc.includes('AiAssistantPanel') && !notebookSrc.includes('ai_cmd') && !notebookSrc.includes('appendBlockWithRingBuffer') && !notebookSrc.includes('Ring-Buffer'), 'notebook must not reference removed architecture');
+  assert.ok(notebookSrc.includes('xterm'), 'notebook must describe the xterm terminal');
+  console.log('✓ CLN-37: docs free of placeholders and removed architecture');
+
+  // CLN-38: tracked runs and playbook gone, runs gitignored, scratch follows Q3
+  assert.ok(!exists('.harness-eval/runs/2026-11-09-full/claims.md'), 'tracked harness run must be gone');
+  assert.ok(!exists('.veu/veu-orchestrator.md'), 'veu playbook must be gone');
+  assert.ok(!exists('image.png'), 'root image.png scratch must be gone');
+  assert.ok(read('.gitignore').includes('.harness-eval/runs/'), 'runs must be gitignored');
+  console.log('✓ CLN-38: scratch deleted and runs gitignored');
+
+  // CLN-39: check gate typechecks scripts and e2e with zero errors
+  /** @type {{ include: string[] }} */
+  const tsconfig = JSON.parse(read('tsconfig.json'));
+  assert.ok(tsconfig.include.some((g) => g.startsWith('scripts/')), 'tsconfig must include scripts');
+  assert.ok(tsconfig.include.some((g) => g.startsWith('tests/')), 'tsconfig must include tests');
+  console.log('✓ CLN-39: check gate covers scripts and e2e');
 
   // CLN-14: standing gate green (reached only when every assert above passed)
   console.log('✓ CLN-14: cleanup slice gates green');

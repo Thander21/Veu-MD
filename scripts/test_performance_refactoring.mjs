@@ -11,6 +11,11 @@ const pmSetupTs = fs.readFileSync(path.join(root, 'src', 'lib', 'editor', 'prose
 const termPanelSvelte = fs.readFileSync(path.join(root, 'src', 'lib', 'components', 'TerminalPanel.svelte'), 'utf8');
 const sidebarSvelte = fs.readFileSync(path.join(root, 'src', 'lib', 'components', 'Sidebar.svelte'), 'utf8');
 
+/**
+ * @param {string} source
+ * @param {string} startMarker
+ * @param {string} [endMarker]
+ */
 function sliceBlock(source, startMarker, endMarker) {
   const start = source.indexOf(startMarker);
   assert.ok(start !== -1, `Marker não encontrado: ${startMarker}`);
@@ -206,8 +211,8 @@ try {
   let mathInlineCount = 0;
   let mathBlockCount = 0;
   let mermaidCount = 0;
-  converted.descendants((node) => {
-    if (node.isText && node.marks.some((m) => m.type.name === 'wiki_link')) wikiCount++;
+  converted.descendants((/** @type {any} */ node) => {
+    if (node.isText && node.marks.some((/** @type {any} */ m) => m.type.name === 'wiki_link')) wikiCount++;
     if (node.type.name === 'math_inline') mathInlineCount++;
     if (node.type.name === 'math_block') mathBlockCount++;
     if (node.type.name === 'mermaid_block') mermaidCount++;
