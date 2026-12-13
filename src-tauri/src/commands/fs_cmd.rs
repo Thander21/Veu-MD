@@ -101,8 +101,8 @@ fn scan_directory_with_depth(dir: &Path, depth: usize, max_depth: usize) -> Resu
         }
     }
 
-    dirs_list.sort_by_key(|a| a.name.to_lowercase());
-    files_list.sort_by_key(|a| a.name.to_lowercase());
+    dirs_list.sort_by_cached_key(|a| a.name.to_lowercase());
+    files_list.sort_by_cached_key(|a| a.name.to_lowercase());
 
     entries.extend(dirs_list);
     entries.extend(files_list);
@@ -416,6 +416,21 @@ pub async fn search_in_files(
     .map_err(|e| format!("Erro de execução assíncrona: {}", e))?
 }
 
+struct SearchCtx {
+    root: PathBuf,
+    query_for_search: String,
+    is_case_sensitive: bool,
+    is_whole_word: bool,
+    limit: usize,
+    results: Vec<SearchMatch>,
+}
+
+impl SearchCtx {
+    fn limit_reached(&self) -> bool {
+        self.results.len() >= self.limit
+    }
+}
+
 fn search_in_files_sync(
     folder_path: String,
     query: String,
@@ -434,107 +449,36 @@ fn search_in_files_sync(
     }
 
     let is_case_sensitive = match_case.unwrap_or(false);
-    let is_whole_word = match_whole_word.unwrap_or(false);
-    let limit = max_results.unwrap_or(500);
+    let query_for_search = if is_case_sensitive {
+        trimmed_query.to_string()
+    } else {
+        trimmed_query.to_lowercase()
+    };
 
-    let mut results = Vec::new();
-    let mut files_to_scan = Vec::new();
-    collect_search_files(root, root, &mut files_to_scan)?;
-
-    for (file_path, relative_path, file_name) in files_to_scan {
-        if results.len() >= limit {
-            break;
-        }
-
-        let Ok(content) = fs::read_to_string(&file_path) else {
-            continue;
-        };
-
-        for (line_idx, line) in content.lines().enumerate() {
-            if results.len() >= limit {
-                break;
-            }
-
-            let line_for_search = if is_case_sensitive {
-                line.to_string()
-            } else {
-                line.to_lowercase()
-            };
-
-            let query_for_search = if is_case_sensitive {
-                trimmed_query.to_string()
-            } else {
-                trimmed_query.to_lowercase()
-            };
-
-            let mut start_pos = 0;
-            while let Some(found_idx) = line_for_search[start_pos..].find(&query_for_search) {
-                let actual_idx = start_pos + found_idx;
-                let match_end = actual_idx + query_for_search.len();
-
-                let is_valid = if is_whole_word {
-                    let before_ok = if actual_idx == 0 {
-                        true
-                    } else {
-                        let prev_char = line_for_search[..actual_idx].chars().last().unwrap_or(' ');
-                        !prev_char.is_alphanumeric() && prev_char != '_'
-                    };
-
-                    let after_ok = if match_end >= line_for_search.len() {
-                        true
-                    } else {
-                        let next_char = line_for_search[match_end..].chars().next().unwrap_or(' ');
-                        !next_char.is_alphanumeric() && next_char != '_'
-                    };
-
-                    before_ok && after_ok
-                } else {
-                    true
-                };
-
-                if is_valid {
-                    let display_line = if line.chars().count() > 400 {
-                        line.chars().take(400).collect::<String>()
-                    } else {
-                        line.to_string()
-                    };
-
-                    results.push(SearchMatch {
-                        file_path: file_path.to_string_lossy().to_string(),
-                        relative_path: relative_path.clone(),
-                        file_name: file_name.clone(),
-                        line_number: line_idx + 1,
-                        line_text: display_line,
-                        match_start: actual_idx,
-                        match_end,
-                    });
-
-                    if results.len() >= limit {
-                        break;
-                    }
-                }
-
-                start_pos = actual_idx + query_for_search.len().max(1);
-                if start_pos >= line_for_search.len() {
-                    break;
-                }
-            }
-        }
-    }
-
-    Ok(results)
+    let mut ctx = SearchCtx {
+        root: root.to_path_buf(),
+        query_for_search,
+        is_case_sensitive,
+        is_whole_word: match_whole_word.unwrap_or(false),
+        limit: max_results.unwrap_or(500),
+        results: Vec::new(),
+    };
+    search_dir_recursive(root, &mut ctx);
+    Ok(ctx.results)
 }
 
-fn collect_search_files(
-    root: &Path,
-    current_dir: &Path,
-    files: &mut Vec<(PathBuf, String, String)>,
-) -> Result<(), String> {
+fn search_dir_recursive(current_dir: &Path, ctx: &mut SearchCtx) {
+    if ctx.limit_reached() {
+        return;
+    }
     let Ok(read_dir) = fs::read_dir(current_dir) else {
-        return Ok(());
+        return;
     };
 
     for entry in read_dir.flatten() {
+        if ctx.limit_reached() {
+            return;
+        }
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().to_string();
 
@@ -550,7 +494,7 @@ fn collect_search_files(
             {
                 continue;
             }
-            let _ = collect_search_files(root, &path, files);
+            search_dir_recursive(&path, ctx);
         } else {
             let ext = path
                 .extension()
@@ -575,22 +519,98 @@ fn collect_search_files(
                     | "svelte"
             );
 
-            if is_searchable {
-                if let Ok(metadata) = entry.metadata() {
-                    if metadata.len() > 5 * 1024 * 1024 {
-                        continue;
-                    }
+            if !is_searchable {
+                continue;
+            }
+            if let Ok(metadata) = entry.metadata() {
+                if metadata.len() > 5 * 1024 * 1024 {
+                    continue;
                 }
-                let relative_path = path
-                    .strip_prefix(root)
-                    .map(|p| p.to_string_lossy().replace('\\', "/"))
-                    .unwrap_or_else(|_| name.clone());
+            }
+            let relative_path = path
+                .strip_prefix(&ctx.root)
+                .map(|p| p.to_string_lossy().replace('\\', "/"))
+                .unwrap_or_else(|_| name.clone());
 
-                files.push((path, relative_path, name));
+            scan_file_for_matches(&path, relative_path, name, ctx);
+        }
+    }
+}
+
+fn scan_file_for_matches(
+    file_path: &Path,
+    relative_path: String,
+    file_name: String,
+    ctx: &mut SearchCtx,
+) {
+    let Ok(content) = fs::read_to_string(file_path) else {
+        return;
+    };
+
+    for (line_idx, line) in content.lines().enumerate() {
+        if ctx.limit_reached() {
+            return;
+        }
+
+        let line_for_search = if ctx.is_case_sensitive {
+            line.to_string()
+        } else {
+            line.to_lowercase()
+        };
+
+        let mut start_pos = 0;
+        while let Some(found_idx) = line_for_search[start_pos..].find(&ctx.query_for_search) {
+            let actual_idx = start_pos + found_idx;
+            let match_end = actual_idx + ctx.query_for_search.len();
+
+            let is_valid = if ctx.is_whole_word {
+                let before_ok = if actual_idx == 0 {
+                    true
+                } else {
+                    let prev_char = line_for_search[..actual_idx].chars().last().unwrap_or(' ');
+                    !prev_char.is_alphanumeric() && prev_char != '_'
+                };
+
+                let after_ok = if match_end >= line_for_search.len() {
+                    true
+                } else {
+                    let next_char = line_for_search[match_end..].chars().next().unwrap_or(' ');
+                    !next_char.is_alphanumeric() && next_char != '_'
+                };
+
+                before_ok && after_ok
+            } else {
+                true
+            };
+
+            if is_valid {
+                let display_line = if line.chars().count() > 400 {
+                    line.chars().take(400).collect::<String>()
+                } else {
+                    line.to_string()
+                };
+
+                ctx.results.push(SearchMatch {
+                    file_path: file_path.to_string_lossy().to_string(),
+                    relative_path: relative_path.clone(),
+                    file_name: file_name.clone(),
+                    line_number: line_idx + 1,
+                    line_text: display_line,
+                    match_start: actual_idx,
+                    match_end,
+                });
+
+                if ctx.limit_reached() {
+                    return;
+                }
+            }
+
+            start_pos = actual_idx + ctx.query_for_search.len().max(1);
+            if start_pos >= line_for_search.len() {
+                break;
             }
         }
     }
-    Ok(())
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -658,18 +678,23 @@ pub async fn get_git_status(folder_path: String) -> Result<Vec<GitFileStatusEntr
         .map_err(|e| format!("Erro de execução assíncrona: {}", e))?
 }
 
-fn get_git_prefix(root: &Path) -> String {
-    let out = new_git_command(root)
-        .args(["rev-parse", "--show-prefix"])
-        .output();
-    match out {
-        Ok(o) if o.status.success() => {
-            String::from_utf8_lossy(&o.stdout)
-                .trim()
-                .replace('\\', "/")
+fn git_prefix_for_folder(folder: &Path) -> String {
+    let start = std::fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
+    let mut current: Option<&Path> = Some(start.as_path());
+    while let Some(dir) = current {
+        if dir.join(".git").exists() {
+            match start.strip_prefix(dir) {
+                Ok(rel) if !rel.as_os_str().is_empty() => {
+                    let mut prefix = rel.to_string_lossy().replace('\\', "/");
+                    prefix.push('/');
+                    return prefix;
+                }
+                _ => return String::new(),
+            }
         }
-        _ => String::new(),
+        current = dir.parent();
     }
+    String::new()
 }
 
 fn get_git_status_sync(folder_path: &str) -> Result<Vec<GitFileStatusEntry>, String> {
@@ -687,7 +712,7 @@ fn get_git_status_sync(folder_path: &str) -> Result<Vec<GitFileStatusEntry>, Str
         _ => return Ok(Vec::new()),
     };
 
-    let prefix = get_git_prefix(root);
+    let prefix = git_prefix_for_folder(root);
     let mut entries = Vec::new();
     for line in output.lines() {
         if let Some((mut path, status, staged)) = parse_porcelain_line(line) {
@@ -950,6 +975,86 @@ mod tests {
         let res = validate_safe_deletion_path("C:\\");
         assert!(res.is_err());
         assert!(res.unwrap_err().contains("Não é permitido excluir a raiz"));
+    }
+
+    #[test]
+    fn test_dir_tree_sorts_case_insensitively_and_dirs_first() {
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let test_dir = std::env::temp_dir().join(format!("veu_md_sort_test_{}", unique));
+        fs::create_dir_all(test_dir.join("zeta_dir")).unwrap();
+        fs::write(test_dir.join("b.md"), "b").unwrap();
+        fs::write(test_dir.join("A.md"), "a").unwrap();
+
+        let tree = tauri::async_runtime::block_on(read_dir_tree(
+            test_dir.to_string_lossy().to_string(),
+        ))
+        .expect("read_dir_tree should succeed");
+        let names: Vec<&str> = tree.iter().map(|n| n.name.as_str()).collect();
+        assert_eq!(names, vec!["zeta_dir", "A.md", "b.md"]);
+
+        let _ = fs::remove_dir_all(&test_dir);
+    }
+
+    #[test]
+    fn test_search_finds_nested_match_and_respects_limit() {
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let test_dir = std::env::temp_dir().join(format!("veu_md_search_test_{}", unique));
+        fs::create_dir_all(test_dir.join("sub")).unwrap();
+        fs::write(test_dir.join("top.md"), "alpha here").unwrap();
+        fs::write(test_dir.join("sub").join("note.md"), "nothing\nbeta alpha end").unwrap();
+
+        let dir_str = test_dir.to_string_lossy().to_string();
+        let all = tauri::async_runtime::block_on(search_in_files(
+            dir_str.clone(),
+            "alpha".to_string(),
+            None,
+            None,
+            None,
+        ))
+        .expect("search should succeed");
+        assert_eq!(all.len(), 2);
+        let nested = all.iter().find(|m| m.file_name == "note.md").unwrap();
+        assert_eq!(nested.line_number, 2);
+        assert_eq!(nested.relative_path, "sub/note.md");
+
+        let one = tauri::async_runtime::block_on(search_in_files(
+            dir_str,
+            "alpha".to_string(),
+            None,
+            None,
+            Some(1),
+        ))
+        .expect("search should succeed");
+        assert_eq!(one.len(), 1);
+
+        let _ = fs::remove_dir_all(&test_dir);
+    }
+
+    #[test]
+    fn test_git_prefix_walk_up_finds_dot_git() {
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let repo = std::env::temp_dir().join(format!("veu_md_prefix_test_{}", unique));
+        fs::create_dir_all(repo.join(".git")).unwrap();
+        let nested = repo.join("docs").join("sub");
+        fs::create_dir_all(&nested).unwrap();
+        assert_eq!(git_prefix_for_folder(&nested), "docs/sub/");
+        assert_eq!(git_prefix_for_folder(&repo), "");
+
+        let outside = std::env::temp_dir().join(format!("veu_md_norepo_test_{}", unique));
+        fs::create_dir_all(&outside).unwrap();
+        assert_eq!(git_prefix_for_folder(&outside), "");
+
+        let _ = fs::remove_dir_all(&repo);
+        let _ = fs::remove_dir_all(&outside);
     }
 
     #[test]

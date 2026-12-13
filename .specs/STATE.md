@@ -372,8 +372,8 @@ Como este repo testa (linhas `Run`/`Build` em `tasks.md` rodam via Git Bash — 
 
 ## Handoff
 
-- **Feature**: codebase-cleanup-101 (S1–S7 commitados)
-- **Phase / Task**: Execute — S7 editor+search hot paths; suite 24/24, e2e 7/7, svelte-check 0/0
+- **Feature**: codebase-cleanup-101 (S1–S8 commitados)
+- **Phase / Task**: Execute — S8 backend hot paths; suite 24/24, e2e 7/7, clippy limpo, rust 16/16
 - **Completed**:
   - S1: plugins shell/fs removidos (JS + grants + Rust), serde/dirs/uuid removidos, tool_path e campos mortos deletados, suíte test_cleanup_101 criada
   - S2: veu-logo.png deletado (icon.png virou fonte), 2 suítes IA deletadas, AD-040/041 superseded, dirs vazios removidos, 1.0.1 nos manifestos
@@ -382,9 +382,10 @@ Como este repo testa (linhas `Run`/`Build` em `tasks.md` rodam via Git Bash — 
   - S5: TerminalPanel dynamic-import (entry 1.3MB→202KB máx), dagre fixado (fim do fetch elk 1.5MB), vendor chunk separado
   - S6: autosave via helpers do store (Map local shadow removido), katex versionado, alt/title frescos, copy sem execCommand, debounce documentado; ARC-01 e FEAT-03 reapontados com aprovação
   - S7: serialize debounced 150ms + flush (saveTab/selectTab/destroy), task decos em plugin-state com map, seleção O(1), índices em search/tree/backlinks
+  - S8: sort cached-key, busca fundida com early-exit, prefixo git sem spawn, kill try_lock, shell OnceLock, tabela base64 const; rust 16/16
   - image.png sumiu do disco entre S1 e S2 sem comando meu que o mirasse (fim previsto e aprovado em Q3; S13 apenas afirma ausência)
-- **In-progress**: S8 Backend hot paths (próximo)
-- **Next step**: Retomar em S8 com `validate_tasks.py codebase-cleanup-101 --execute`
+- **In-progress**: S9 Editor + file + modal modules (próximo)
+- **Next step**: Retomar em S9 com `validate_tasks.py codebase-cleanup-101 --execute`
 - **Blockers**: none
 - **Uncommitted files**: none
 - **Branch**: master

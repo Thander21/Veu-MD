@@ -40,6 +40,7 @@ pub fn watch_file(app: AppHandle, state: State<'_, AppState>, path: String) -> R
     }
 
     let watched_path = path.clone();
+    let watched_path_buf = PathBuf::from(&path);
     let app_handle = app.clone();
     let last_emit_at: Arc<Mutex<Option<Instant>>> = Arc::new(Mutex::new(None));
 
@@ -54,7 +55,7 @@ pub fn watch_file(app: AppHandle, state: State<'_, AppState>, path: String) -> R
                             .ok()
                             .and_then(|g| {
                                 g.as_ref().and_then(|(p, t)| {
-                                    if std::path::Path::new(p) == std::path::Path::new(&watched_path) {
+                                    if std::path::Path::new(p) == watched_path_buf {
                                         Some(*t)
                                     } else {
                                         None

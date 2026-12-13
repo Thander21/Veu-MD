@@ -258,6 +258,29 @@ export async function run() {
   assert.ok(!backlinkSrc.includes('lineText.toLowerCase().includes'), 'backlinks must not lowercase inline per check');
   console.log('✓ CLN-23: search, tree and backlinks use indexes');
 
+  // CLN-24: backend hoists invariants, streams search, spawns git once per query
+  const fsCmd = read('src-tauri/src/commands/fs_cmd.rs');
+  assert.ok(fsCmd.includes('sort_by_cached_key'), 'listing must sort with cached keys');
+  assert.ok(!fsCmd.includes('sort_by_key(|a| a.name.to_lowercase())'), 'listing must not lowercase per comparison');
+  assert.ok(fsCmd.includes('fn scan_file_for_matches('), 'search must scan files inline while walking');
+  assert.ok(!fsCmd.includes('collect_search_files'), 'search must not pre-collect the whole tree');
+  assert.ok(fsCmd.includes('fn git_prefix_for_folder('), 'status must resolve prefix without spawning git');
+  assert.ok(!fsCmd.includes('"--show-prefix"'), 'status must not spawn rev-parse per query');
+  assert.ok(read('src-tauri/src/commands/watcher_cmd.rs').includes('watched_path_buf'), 'watcher must hoist the watched path');
+  console.log('✓ CLN-24: backend hot paths streamlined');
+
+  // CLN-25: kill never blocks on the child mutex, shell cached per process
+  const ptyCmd = read('src-tauri/src/commands/pty_cmd.rs');
+  const killSlice = ptyCmd.slice(ptyCmd.indexOf('pub fn kill_terminal'), ptyCmd.indexOf('#[cfg(test)]'));
+  assert.ok(killSlice.includes('try_lock()'), 'kill must not block on the child mutex');
+  assert.ok(!killSlice.includes('child.lock()'), 'kill must never blocking-lock the child');
+  assert.ok(ptyCmd.includes('OnceLock'), 'shell resolution must be cached per process');
+  assert.ok(ptyCmd.includes('get_or_init(resolve_default_shell_uncached)'), 'shell cache must init once');
+  const base64Rs = read('src-tauri/src/utils/base64.rs');
+  assert.ok(base64Rs.includes('const DECODE_TABLE'), 'base64 must hoist the decode table');
+  assert.ok(!base64Rs.includes('let mut decode_table'), 'base64 must not rebuild the table per call');
+  console.log('✓ CLN-25: non-blocking kill, cached shell and table');
+
   // CLN-14: standing gate green (reached only when every assert above passed)
   console.log('✓ CLN-14: cleanup slice gates green');
 }

@@ -2,10 +2,18 @@ use crate::state::{AppState, TerminalSession};
 use portable_pty::{native_pty_system, CommandBuilder, PtySize};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use tauri::{AppHandle, Emitter, State};
 
+static DEFAULT_SHELL: OnceLock<String> = OnceLock::new();
+
 fn resolve_default_shell() -> String {
+    DEFAULT_SHELL
+        .get_or_init(resolve_default_shell_uncached)
+        .clone()
+}
+
+fn resolve_default_shell_uncached() -> String {
     if cfg!(windows) {
         #[cfg(windows)]
         {
@@ -199,9 +207,14 @@ pub fn resize_terminal(
 
 #[tauri::command]
 pub fn kill_terminal(state: State<'_, AppState>, term_id: String) -> Result<(), String> {
-    let mut map = state.terminals.lock().map_err(|e| e.to_string())?;
-    if let Some(session) = map.remove(&term_id) {
-        if let Ok(mut child) = session.child.lock() {
+    let session = {
+        let mut map = state.terminals.lock().map_err(|e| e.to_string())?;
+        map.remove(&term_id)
+    };
+    if let Some(session) = session {
+        // Never block: if the reader thread holds the child in its post-EOF
+        // wait, the child is already exiting and the kill is redundant.
+        if let Ok(mut child) = session.child.try_lock() {
             let _ = child.kill();
         }
     }
