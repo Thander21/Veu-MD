@@ -13,7 +13,7 @@
 - [x] **S1** Rust dead-code sweep + standing gate - CLN-01, CLN-03, CLN-04, CLN-09, CLN-14
   Where: `src-tauri/Cargo.toml`, `src-tauri/src/lib.rs`, `src-tauri/src/utils/tool_path.rs` (delete), `src-tauri/src/state.rs`, `src-tauri/capabilities/default.json`, `package.json` (drop 2 JS deps)
   Gate also runs: `npm run check:clippy`, `npm run test:rust`
-- [ ] **S2** File/version hygiene + 1.0.1 - CLN-02, CLN-11, CLN-12, CLN-13
+- [x] **S2** File/version hygiene + 1.0.1 - CLN-02, CLN-11, CLN-12, CLN-13
   Where: `public/veu-logo.png` (delete), `scripts/test_ai_*.mjs` (delete 2, `Test deleted:` trailers), `.specs/STATE.md` (AD-040/041), `src/lib/ai` + `src/stores` (remove dirs), `npm run set-version 1.0.1`
 - [ ] **S3** Frontend dead-code sweep - CLN-05, CLN-06, CLN-07, CLN-10
   Where: `src/App.svelte`, `src/lib/components/TerminalPanel.svelte`, `src/lib/components/Sidebar.svelte`, `src/lib/components/CodeViewer.svelte`, `src/lib/components/GhostDiffViewer.svelte`, `src/types/ipc.ts`, `src/lib/editor/proseMirrorSetup.ts`

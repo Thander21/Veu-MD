@@ -110,10 +110,10 @@ Os instaladores e binários compilados são gerados em: `src-tauri/target/releas
 
 ### 3.2. Atualização e Geração de Ícones Multiplataforma (.ico, .png, Android)
 
-Ao alterar a identidade visual ou logotipo do aplicativo (`public/veu-logo.svg` ou `public/veu-logo.png` de alta resolução 512x512 ou superior), regenere todos os pacotes de ícones nativos executando:
+Ao alterar a identidade visual ou logotipo do aplicativo (`public/veu-logo.svg` ou `public/icon.png` de alta resolução 512x512 ou superior), regenere todos os pacotes de ícones nativos executando:
 
 ```powershell
-npx @tauri-apps/cli icon public/veu-logo.png
+npx @tauri-apps/cli icon public/icon.png
 ```
 
 Isso atualiza automaticamente os seguintes arquivos gerados:

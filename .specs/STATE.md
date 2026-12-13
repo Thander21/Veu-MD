@@ -324,9 +324,9 @@
 - **Decision**: Experiência nativa de Chat IA com Hero Card de metadados, streaming higienizado em tempo real via `stripAnsi`, renderização Markdown com blocos de código estilo IDE (cópia e inserção no documento) e gavetas retráteis de raciocínio (`<thinking>`).
 - **Reason**: Proporciona uma experiência moderna e fluida equivalente aos SDKs oficiais de LLMs locais (`agy`, `claude`, `muse`), aproveitando o PTY existente sem sequestrar comandos de terminal e enriquecendo a leitura editorial no Markdown.
 - **Trade-off**: Requer segmentação em blocos de texto e código durante o streaming para atualizar a interface reativamente.
-- **Scope**: src-tauri/src/utils/tool_path.rs, src/lib/components/AiAssistantPanel.svelte, src/lib/components/AiMessageRenderer.svelte, src/App.svelte, scripts/test_ai_native_chat.mjs.
+- **Scope**: (removed by terminal-ux-and-legacy-cleanup; was chat IA panels + tool probing).
 - **Date**: 2026-11-13
-- **Status**: active
+- **Status**: superseded by terminal-ux-and-legacy-cleanup
 
 ---
 
@@ -334,9 +334,9 @@
 - **Decision**: Inserção rica WYSIWYG de respostas de IA via `veuMarkdownParser.parse` com `replaceSelection(slice)`, transporte resiliente de prompts grandes (> 4000 caracteres) via stdin no Win32 ConPTY, continuidade multi-turno no `aiChatStore` para CLIs sem persistência por flag, 4 chips de ação rápida editorial no empty state e renderização visual direta de diagramas Mermaid (`mermaid.render`) e fórmulas LaTeX (`katex.renderToString`) no `AiMessageRenderer.svelte`.
 - **Reason**: Elimina marcações Markdown brutas no corpo do texto ProseMirror (invariante do AGENTS.md), protege contra estouro de argumentos no Win32 `CreateProcessW` / `cmd.exe`, restaura contexto em diálogos contínuos com Claude/Gemini/Muse e oferece prévia gráfica e valor editorial imediato ao escritor.
 - **Trade-off**: Requer inicialização assíncrona sob demanda do engine Mermaid e compilação de fórmulas KaTeX no card de mensagens da IA.
-- **Scope**: src/App.svelte, src/lib/stores/aiChatStore.ts, src-tauri/src/commands/ai_cmd.rs, src/lib/components/AiAssistantPanel.svelte, src/lib/components/AiMessageRenderer.svelte, scripts/test_ai_chat_ux_and_robustness.mjs.
+- **Scope**: (removed by terminal-ux-and-legacy-cleanup; was chat store + commands + panels).
 - **Date**: 2026-11-18
-- **Status**: active
+- **Status**: superseded by terminal-ux-and-legacy-cleanup
 
 ---
 
