@@ -84,6 +84,7 @@ O **Veu MD** é um editor de Markdown e texto puro focado em alta velocidade, le
 
 * **Resolução de Assets e Imagens Locais no ProseMirror:**
   * Caminhos relativos (ex: `./assets/img.png`) **DEVEM** ser convertidos via `convertFileSrc` em `nodeView` customizado. Imagens coladas (`Ctrl + V`) devem ser salvas em `./assets/` como binário, **NUNCA** em base64 dentro do `.md`.
+  * Leitores de backend que retornam data URL (`read_file_base64`) são consumidos pass-through: **NUNCA** re-envolver com outro prefixo `data:...;base64,` (`save_image_asset` corta na primeira vírgula e o decode rejeita `:`/`;`).
 
 * **Smart Paste & Wiki-Links sem Colchetes Brutos:**
   * `handleSmartPaste` deve converter blocos e marcas inline (`**`, `*`, `~~`, `` ` ``, `[texto](link)`) diretamente em nós/marks ProseMirror.
@@ -136,6 +137,9 @@ O fluxo SDD segue a skill `.agent/skills/tlc-spec-driven/SKILL.md` (fases **Spec
 4. **Revisão e verificação independentes**: plano com `design.md` passa por leitura fria (`review.md`); **Verificador independente** (`Author != Verifier`) confirma cada achado Major com probe descartável; `validate_verification.py` exige árvore limpa.
 5. **Blast Radius**: aprovações autorizam implementação e commits locais; `git push`, `reset`/force push, deploy e mudanças destrutivas exigem autorização explícita por ação.
 6. **Memória viva**: decisões em `.specs/STATE.md` (`## Decisions`), como testar o repo em `## Testing`, pendências fora de escopo em `.specs/backlog/BL-XXX-*.md` (AD-042).
+7. **Congelamento pós-proofs**: após `check_proofs.py` verde, `spec.md` e `tasks.md` estão congelados — só `verification.md` (mais errata do orquestrador, se preciso) entra em `.specs/`; qualquer toque em spec/tasks exige re-rodar `check_proofs.py` antes de `validate_verification.py`.
+8. **Testes estáticos de contagem**: contagens exatas **DEVEM** derivar de inventário auditado na árvore no momento da escrita (incluindo negações e guards); asserts de contagem + ausência **DEVEM** ser mutuamente satisfatíveis antes do commit.
+9. **Varredura de pins literais**: refatoração que move código entre arquivos **DEVE** mapear antes de implementar todos os pins literais em `scripts/*.mjs` e `tests/` (imports, construções, strings de config) e listar os repoints previstos.
 
 ---
 
@@ -153,3 +157,4 @@ Consulte `Docs/c.md` para detalhes completos:
 * `npm run check` (`svelte-check`) | `npm test` (suíte JS)
 * `npm run check:rust` | `npm run check:clippy` | `npm run test:rust`
 * `npm run dev` | `npm run tauri dev` | `npm run tauri build` | `npm run tauri android dev` | `npm run tauri android build`
+* **Correção type-only em scripts**: erros de `npm run check` em `scripts/*.mjs` (checkJs) corrigem-se com JSDoc (`@param`/`@type`/casts, zero mudança de runtime); **NUNCA** reestruturando asserts ou lógica para calar o checker.
