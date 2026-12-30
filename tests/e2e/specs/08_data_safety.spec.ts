@@ -5,7 +5,8 @@ const ALPHA = '/workspace/alpha';
 const OUTRA = `${ALPHA}/outra.md`;
 const NOTAS = `${ALPHA}/notas.md`;
 const MAIN = `${ALPHA}/main.rs`;
-const EXTRA_FILES = { [OUTRA]: '# Outra\n\nTexto da outra nota.\n' };
+const TXT = `${ALPHA}/lista.txt`;
+const EXTRA_FILES = { [OUTRA]: '# Outra\n\nTexto da outra nota.\n', [TXT]: 'item um\n' };
 
 const primary = (page: Page) => page.locator('.primary-pane .ProseMirror');
 const secondary = (page: Page) => page.locator('.secondary-pane .ProseMirror');
@@ -158,4 +159,52 @@ test.describe('08_data_safety — Cada edição fica no próprio arquivo', () =>
     await clickNow(page, page.locator('.tabbar .tab', { hasText: 'notas.md' }));
     await expectOnlyChanged(page, before, MAIN, '// DIGITADO fn main()');
   });
+
+  test('SAFE-03 ir para um .txt com a gravação ainda em curso mantém o Markdown do .md', async ({ page }) => {
+    await openVeu(page, { openFirst: [TXT] });
+    const before = await allFiles(page);
+    await typeInTitle(page, primary(page), ' UM');
+    await page.evaluate(() => (window as any).__VEU_E2E__.holdWrites());
+    await clickNow(page, page.locator('.tabbar .tab', { hasText: 'lista.txt' }));
+    await page.keyboard.type(' DOIS');
+    await page.evaluate(() => (window as any).__VEU_E2E__.releaseWrites());
+    await expect(page.locator('.primary-pane .cm-content')).toContainText('item um');
+    await expectOnlyChanged(page, before, NOTAS, '# Notas Alpha UM DOIS\n');
+    expect(await fileContent(page, NOTAS)).toContain('```mermaid\ngraph TD');
+    expect(await fileContent(page, NOTAS)).toContain('$E = mc^2$');
+  });
+
+  test('SAFE-04 editar o mesmo documento nos dois painéis mantém todas as edições', async ({ page }) => {
+    await openVeu(page, { openFirst: [OUTRA] });
+    const before = await allFiles(page);
+    await page.keyboard.press('Control+\\');
+    await page.locator('.secondary-tab-select').selectOption({ label: 'notas.md' });
+    await expect(secondary(page)).toContainText('Notas Alpha');
+    await typeInTitle(page, primary(page), ' UM');
+    await typeInTitle(page, secondary(page), ' DOIS');
+    await typeInTitle(page, primary(page), ' TRES');
+    await expect(secondary(page).locator('h1')).toHaveText('Notas Alpha UM DOIS TRES');
+    await expect(primary(page).locator('h1')).toHaveText('Notas Alpha UM DOIS TRES');
+    await expectOnlyChanged(page, before, NOTAS, '# Notas Alpha UM DOIS TRES\n');
+  });
+
+  for (const pane of ['primário', 'secundário'] as const) {
+    test(`SAFE-05 colar imagem no painel ${pane} insere só no documento desse painel`, async ({ page }) => {
+      await openVeu(page, { openFirst: [OUTRA] });
+      await page.keyboard.press('Control+\\');
+      await expect(secondary(page)).toContainText('Outra');
+      const before = await allFiles(page);
+      const [target, other, path] =
+        pane === 'primário' ? [primary(page), secondary(page), NOTAS] : [secondary(page), primary(page), OUTRA];
+      await typeInTitle(page, target, ' ');
+      await target.evaluate((el) => {
+        const clipboardData = new DataTransfer();
+        clipboardData.items.add(new File([new Uint8Array([1, 2, 3])], 'x.png', { type: 'image/png' }));
+        el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+      });
+      await expect(target.locator('img[title^="img_"]')).toHaveCount(1);
+      await expect(other.locator('img[title^="img_"]')).toHaveCount(0);
+      await expectOnlyChanged(page, before, path, '](./assets/img_');
+    });
+  }
 });

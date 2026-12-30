@@ -1179,6 +1179,10 @@
         if (!wasDirty) {
           tabs = [...tabs];
         }
+        // O mesmo documento no outro painel precisa receber o texto
+        if (splitActive && activeTabId === secondaryTabId) {
+          tabs = tabs;
+        }
 
         const tabId = targetTab.id;
         scheduleTabAutoSave(tabId, () => {
@@ -1408,27 +1412,32 @@
     }
   }
 
-  async function handlePasteImage(base64Data: string) {
+  // Sem documento e view, como no seletor de imagem da barra, vale o painel focado
+  async function handlePasteImage(
+    base64Data: string,
+    documentId = (focusedPane === 'secondary' && splitActive ? secondaryTabId : activeTabId) ?? '',
+    view = focusedEditorView
+  ) {
     if (!currentFolderPath) {
       notifyUser('Selecione uma pasta antes de colar imagens.', 4000);
       return;
     }
-    if (!activeTab || !activeTab.path) return;
-    const path = activeTab.path;
+    const path = findTabById(documentId)?.path;
+    if (!path) return;
     const baseDir = parentDirOf(path, currentFolderPath);
     const filename = `img_${Date.now()}.png`;
 
     try {
       const relPath: string = await fsService.saveImageAsset(baseDir, filename, base64Data);
 
-      if (activeEditorView) {
-        const { schema, tr } = activeEditorView.state;
+      if (view && !view.isDestroyed) {
+        const { schema, tr } = view.state;
         const imageNode = schema.nodes.image.create({
           src: relPath,
           alt: filename,
           title: filename
         });
-        activeEditorView.dispatch(tr.replaceSelectionWith(imageNode));
+        view.dispatch(tr.replaceSelectionWith(imageNode));
         notifyUser(`Imagem salva em ${relPath}`, 4000);
       }
     } catch (err) {

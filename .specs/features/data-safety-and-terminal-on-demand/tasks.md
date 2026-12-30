@@ -12,7 +12,7 @@
 
 - [x] **S1** Cada texto é gravado no arquivo em que foi digitado - SAFE-01, SAFE-02
   Where: `Editor.svelte`, `CodeViewer.svelte`, `App.svelte`, `mockIpc.ts`, novo `08_data_safety.spec.ts`; repoint `test_performance_refactoring.mjs:91-92`, `test_escopo_fixes_e_essenciais.mjs:139`
-- [ ] **S2** Troca para `.txt`, dois painéis e imagem colada - SAFE-03, SAFE-04, SAFE-05
+- [x] **S2** Troca para `.txt`, dois painéis e imagem colada - SAFE-03, SAFE-04, SAFE-05
   Where: `Editor.svelte`, `App.svelte`
 - [ ] **S3** Renomear e criar não sobrescrevem - SAFE-14, SAFE-15, SAFE-16
   Where: `fs_cmd.rs`, `fsService.ts`, `ipc.ts`, `App.svelte`; repoint `test_templates.mjs:136`, `test_wiki_links.mjs:82`

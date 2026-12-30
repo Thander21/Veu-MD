@@ -22,7 +22,7 @@
   export let onHeadingsChange: (headings: HeadingItem[]) => void;
   export let onStatsChange: (stats: { words: number; chars: number; tokens: number; readTime: string }) => void;
   export let onEditorReady: (view: EditorView) => void;
-  export let onPasteImage: ((base64: string) => void) | undefined = undefined;
+  export let onPasteImage: ((base64: string, documentId: string, view: EditorView) => void) | undefined = undefined;
   export let onOpenWikiLink: ((target: string) => void) | undefined = undefined;
   export let smartPasteSanitizeAi: boolean = true;
   export let typewriterMode: boolean = false;
@@ -34,6 +34,9 @@
   let editorView: EditorView | null = null;
   // Capturado na montagem: ao desmontar, a prop já aponta para o próximo documento
   let mountedDocumentId = documentId;
+  let mountedIsMarkdown = isMarkdown;
+  // Último texto recebido ou emitido: separa a mudança vinda de fora do eco da própria digitação
+  let syncedContent = content;
 
   // Estados dos menus flutuantes
   let floatingVisible = false;
@@ -112,9 +115,29 @@
     if (!pendingDocChanged || !editorView) return;
     pendingDocChanged = false;
     const doc = editorView.state.doc;
-    const newContent = isMarkdown ? veuMarkdownSerializer.serialize(doc) : serializePlainText(doc);
+    const newContent = mountedIsMarkdown ? veuMarkdownSerializer.serialize(doc) : serializePlainText(doc);
+    syncedContent = newContent;
     onChange(newContent, mountedDocumentId);
   }
+
+  /** Mostra o texto vindo de fora trocando só o trecho que mudou, sem desfazer nem emitir `onChange`. */
+  function showExternalContent(next: string) {
+    if (!editorView || documentId !== mountedDocumentId || next === syncedContent || pendingDocChanged) return;
+    syncedContent = next;
+    const { doc, tr } = editorView.state;
+    const nextDoc = createEditorState(next, handleSelection).doc;
+    const from = doc.content.findDiffStart(nextDoc.content);
+    const end = doc.content.findDiffEnd(nextDoc.content);
+    if (from === null || !end) return;
+    const overlap = Math.max(0, from - Math.min(end.a, end.b));
+    tr.replace(from, end.a + overlap, nextDoc.slice(from, end.b + overlap));
+    if (!tr.doc.eq(nextDoc)) {
+      tr.replaceWith(0, tr.doc.content.size, nextDoc.content);
+    }
+    editorView.dispatch(tr.setMeta('addToHistory', false).setMeta('externalContent', true));
+  }
+
+  $: showExternalContent(content);
 
   function cancelPendingChange() {
     pendingDocChanged = false;
@@ -176,6 +199,7 @@
     cancelPendingChange();
     const newState = createEditorState(newContent, handleSelection, () => focusMode);
     editorView.updateState(newState);
+    syncedContent = newContent;
     recalculateDocumentMetrics(editorView);
     onChange(newContent, mountedDocumentId);
   }
@@ -187,6 +211,8 @@
     }
 
     mountedDocumentId = documentId;
+    mountedIsMarkdown = isMarkdown;
+    syncedContent = content;
     const state = createEditorState(content, handleSelection, () => focusMode);
 
     editorView = new EditorView(editorContainer, {
@@ -207,8 +233,15 @@
 
         if (transaction.docChanged) {
           // Propaga Markdown de volta de forma debounced (serialização integral fora do keystroke)
-          scheduleContentChange();
+          if (!transaction.getMeta('externalContent')) scheduleContentChange();
           scheduleMetricsUpdate(editorView!);
+        }
+      },
+      handleDOMEvents: {
+        blur() {
+          // Ao sair do painel, o outro editor do mesmo documento já recebe o texto
+          flushPendingChange();
+          return false;
         }
       },
       handlePaste(view, event) {
@@ -226,7 +259,7 @@
             reader.onload = (e) => {
               const base64Data = e.target?.result as string;
               if (onPasteImage) {
-                onPasteImage(base64Data);
+                onPasteImage(base64Data, mountedDocumentId, view);
               }
             };
             reader.readAsDataURL(blob);

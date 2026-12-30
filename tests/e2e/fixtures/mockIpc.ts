@@ -35,6 +35,8 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
       const spawnedTerminals: string[] = [];
       const calls: Array<{ cmd: string; args: any }> = [];
       let nextCallbackId = 1;
+      let writeGate: Promise<void> = Promise.resolve();
+      let openWriteGate = () => {};
 
       function dispatchEvent(eventName: string, payload: any) {
         const ids = eventListeners[eventName] || [];
@@ -52,6 +54,11 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
         getSpawnedTerminals: () => [...spawnedTerminals],
         getFileContent: (filePath: string) => files[filePath],
         getFiles: () => ({ ...files }),
+        /** Segura as gravações, como um disco lento, até `releaseWrites`. */
+        holdWrites: () => {
+          writeGate = new Promise((resolve) => (openWriteGate = resolve));
+        },
+        releaseWrites: () => openWriteGate(),
         getCalls: (cmd: string) => calls.filter((c) => c.cmd === cmd).map((c) => c.args),
       };
 
@@ -95,8 +102,12 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
             return files[args.path] ?? '';
           }
           if (cmd === 'write_text_file') {
+            await writeGate;
             files[args.path] = args.content;
             return null;
+          }
+          if (cmd === 'save_image_asset') {
+            return `./assets/${args.filename}`;
           }
           if (cmd === 'plugin:dialog|open') {
             return dialogResult;
