@@ -14,59 +14,29 @@ _none_
 
 Seen once or not yet corroborated. Tracked, not trusted.
 
-### L-001 - In Windows, tauri-winres panics if rc.exe is absent in PATH; auto-detecting Windows Kits rc.exe in build.rs avoids build failure
-- signal: `gate_fail` · recurrence: 1 feature(s) · scope: `src-tauri` · harmful: 0
-- features: veu-md-core
-- evidence: src-tauri/build.rs:1 (src-tauri)
-- last seen: 2026-11-06T16:45:22Z
+### L-010 - Todo diálogo que espera resposta precisa de um teste em que outro diálogo se abre por cima, provando que a primeira pergunta ainda é respondida.
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `frontend/dialogs` · harmful: 0
+- features: data-safety-and-terminal-on-demand
+- evidence: SAFE-06 (frontend/dialogs)
+- last seen: 2026-12-30T22:41:28Z
 
-### L-002 - Never enter Phase 4 Execute without clarifying gray areas in context.md and receiving formal user approval in spec.md and tasks.md.
-- signal: `gate_fail` · recurrence: 1 feature(s) · scope: `sdd/orchestration` · harmful: 0
-- features: veu-md-advanced
-- evidence: validate_tasks.py:--execute (sdd/orchestration)
-- last seen: 2026-11-07T13:32:02Z
+### L-011 - Teste de operação assíncrona sobre um arquivo deve também fechar a aba durante a espera e conferir o disco no fim.
+- signal: `weak_test` · recurrence: 1 feature(s) · scope: `frontend/save` · harmful: 0
+- features: data-safety-and-terminal-on-demand
+- evidence: SAFE-09 (frontend/save)
+- last seen: 2026-12-30T22:41:28Z
 
-### L-003 - Sempre compilar o executavel de producao com 'npm run tauri build' (com Path do cargo carregado) para embutir assets dist, nunca via cargo build direto
-- signal: `gate_fail` · recurrence: 1 feature(s) · scope: `desktop-build` · harmful: 0
-- features: architecture-ipc-contracts-and-ringbuffer
-- evidence: Docs/c.md:110 (desktop-build)
-- last seen: 2026-11-09T01:33:38Z
+### L-012 - Caminho devolvido pelo backend deve ser testado contra a forma usada por quem chamou, incluindo pasta de rede e junção.
+- signal: `weak_test` · recurrence: 1 feature(s) · scope: `backend/paths` · harmful: 0
+- features: data-safety-and-terminal-on-demand
+- evidence: SAFE-08 (backend/paths)
+- last seen: 2026-12-30T22:41:28Z
 
-### L-004 - AiAssistantPanel deve ser flex-child acoplado em .workspace com position relative e 100% de altura, nunca fixed, evitando sobrepor texto do editor
-- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `ui-layout` · harmful: 0
-- features: ai-assistant-wizard-and-multi-cli
-- evidence: src/lib/components/AiAssistantPanel.svelte:620 (ui-layout)
-- last seen: 2026-11-09T01:33:43Z
-
-### L-005 - Auto-save multi-aba exige timers isolados por tabId com flush atomico no blur ou switch para prevenir race condition e perda de dados
-- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `editor-state` · harmful: 0
-- features: architecture-resilience-and-lifecycle
-- evidence: src/App.svelte:687 (editor-state)
-- last seen: 2026-11-09T08:37:06Z
-
-### L-006 - Imagens locais em Markdown no Tauri WebView2 requerem resolucao via convertFileSrc no nodeView para evitar 404s e bloat de base64 no disco
-- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `editor-assets` · harmful: 0
-- features: architecture-resilience-and-lifecycle
-- evidence: src/lib/editor/proseMirrorSetup.ts:135 (editor-assets)
-- last seen: 2026-11-09T08:37:11Z
-
-### L-007 - Motores dual-engine de terminal devem coexistir no DOM via CSS display para evitar vazamento de PTYs zumbis no Windows
-- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `terminal-lifecycle` · harmful: 0
-- features: architecture-resilience-and-lifecycle
-- evidence: src/lib/components/TerminalPanel.svelte:472 (terminal-lifecycle)
-- last seen: 2026-11-09T08:37:54Z
-
-### L-008 - Scripts e novos utilitarios exigem terminacao de linha normalizada com newline final commitados antes de check_proofs.py para evitar arvore dirty durante o build.
-- signal: `gate_fail` · recurrence: 1 feature(s) · scope: `sdd/verification` · harmful: 0
-- features: zero-server-cloud-sync
-- evidence: scripts/test_cloud_sync.mjs:1 (sdd/verification)
-- last seen: 2026-11-10T19:32:42Z
-
-### L-009 - xterm com ConPTY exige registro de listen IPC antes de spawn_terminal e cursorInactiveStyle block para evitar perda de banner e cursor invisivel
-- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `terminal-lifecycle` · harmful: 0
-- features: zero-server-cloud-sync
-- evidence: src/lib/components/TerminalPanel.svelte:339 (terminal-lifecycle)
-- last seen: 2026-11-10T19:48:13Z
+### L-013 - Teste que decide se um shell está parado deve incluir um programa cujo processo pai já terminou, com o shell padrão da máquina.
+- signal: `weak_test` · recurrence: 1 feature(s) · scope: `backend/terminal` · harmful: 0
+- features: data-safety-and-terminal-on-demand
+- evidence: TERM-04 (backend/terminal)
+- last seen: 2026-12-30T22:41:28Z
 
 ## Quarantined (failed when applied - ignore)
 

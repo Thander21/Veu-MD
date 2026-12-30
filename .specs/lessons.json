@@ -3,169 +3,79 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 10,
+  "next_id": 14,
   "lessons": [
     {
-      "id": "L-001",
-      "key": "gate_fail::in windows tauri winres panics if rc exe is absent in path auto detecting windows kits rc exe in build rs avoids build failure",
-      "text": "In Windows, tauri-winres panics if rc.exe is absent in PATH; auto-detecting Windows Kits rc.exe in build.rs avoids build failure",
-      "signal": "gate_fail",
-      "scope": "src-tauri",
-      "status": "candidate",
-      "features": [
-        "veu-md-core"
-      ],
-      "recurrence": 1,
-      "harmful": 0,
-      "evidence": [
-        "src-tauri/build.rs:1 (src-tauri)"
-      ],
-      "created": "2026-11-06T16:45:22Z",
-      "last_seen": "2026-11-06T16:45:22Z"
-    },
-    {
-      "id": "L-002",
-      "key": "gate_fail::never enter phase 4 execute without clarifying gray areas in context md and receiving formal user approval in spec md and tasks md",
-      "text": "Never enter Phase 4 Execute without clarifying gray areas in context.md and receiving formal user approval in spec.md and tasks.md.",
-      "signal": "gate_fail",
-      "scope": "sdd/orchestration",
-      "status": "candidate",
-      "features": [
-        "veu-md-advanced"
-      ],
-      "recurrence": 1,
-      "harmful": 0,
-      "evidence": [
-        "validate_tasks.py:--execute (sdd/orchestration)"
-      ],
-      "created": "2026-11-07T13:32:02Z",
-      "last_seen": "2026-11-07T13:32:02Z"
-    },
-    {
-      "id": "L-003",
-      "key": "gate_fail::sempre compilar o executavel de producao com npm run tauri build com path do cargo carregado para embutir assets dist nunca via cargo build direto",
-      "text": "Sempre compilar o executavel de producao com 'npm run tauri build' (com Path do cargo carregado) para embutir assets dist, nunca via cargo build direto",
-      "signal": "gate_fail",
-      "scope": "desktop-build",
-      "status": "candidate",
-      "features": [
-        "architecture-ipc-contracts-and-ringbuffer"
-      ],
-      "recurrence": 1,
-      "harmful": 0,
-      "evidence": [
-        "Docs/c.md:110 (desktop-build)"
-      ],
-      "created": "2026-11-09T01:33:38Z",
-      "last_seen": "2026-11-09T01:33:38Z"
-    },
-    {
-      "id": "L-004",
-      "key": "ac_gap::aiassistantpanel deve ser flex child acoplado em workspace com position relative e 100 de altura nunca fixed evitando sobrepor texto do editor",
-      "text": "AiAssistantPanel deve ser flex-child acoplado em .workspace com position relative e 100% de altura, nunca fixed, evitando sobrepor texto do editor",
+      "id": "L-010",
+      "key": "ac_gap::todo dialogo que espera resposta precisa de um teste em que outro dialogo se abre por cima provando que a primeira pergunta ainda e respondida",
+      "text": "Todo diálogo que espera resposta precisa de um teste em que outro diálogo se abre por cima, provando que a primeira pergunta ainda é respondida.",
       "signal": "ac_gap",
-      "scope": "ui-layout",
+      "scope": "frontend/dialogs",
       "status": "candidate",
       "features": [
-        "ai-assistant-wizard-and-multi-cli"
+        "data-safety-and-terminal-on-demand"
       ],
       "recurrence": 1,
       "harmful": 0,
       "evidence": [
-        "src/lib/components/AiAssistantPanel.svelte:620 (ui-layout)"
+        "SAFE-06 (frontend/dialogs)"
       ],
-      "created": "2026-11-09T01:33:43Z",
-      "last_seen": "2026-11-09T01:33:43Z"
+      "created": "2026-12-30T22:41:28Z",
+      "last_seen": "2026-12-30T22:41:28Z"
     },
     {
-      "id": "L-005",
-      "key": "ac_gap::auto save multi aba exige timers isolados por tabid com flush atomico no blur ou switch para prevenir race condition e perda de dados",
-      "text": "Auto-save multi-aba exige timers isolados por tabId com flush atomico no blur ou switch para prevenir race condition e perda de dados",
-      "signal": "ac_gap",
-      "scope": "editor-state",
+      "id": "L-011",
+      "key": "weak_test::teste de operacao assincrona sobre um arquivo deve tambem fechar a aba durante a espera e conferir o disco no fim",
+      "text": "Teste de operação assíncrona sobre um arquivo deve também fechar a aba durante a espera e conferir o disco no fim.",
+      "signal": "weak_test",
+      "scope": "frontend/save",
       "status": "candidate",
       "features": [
-        "architecture-resilience-and-lifecycle"
+        "data-safety-and-terminal-on-demand"
       ],
       "recurrence": 1,
       "harmful": 0,
       "evidence": [
-        "src/App.svelte:687 (editor-state)"
+        "SAFE-09 (frontend/save)"
       ],
-      "created": "2026-11-09T08:37:06Z",
-      "last_seen": "2026-11-09T08:37:06Z"
+      "created": "2026-12-30T22:41:28Z",
+      "last_seen": "2026-12-30T22:41:28Z"
     },
     {
-      "id": "L-006",
-      "key": "ac_gap::imagens locais em markdown no tauri webview2 requerem resolucao via convertfilesrc no nodeview para evitar 404s e bloat de base64 no disco",
-      "text": "Imagens locais em Markdown no Tauri WebView2 requerem resolucao via convertFileSrc no nodeView para evitar 404s e bloat de base64 no disco",
-      "signal": "ac_gap",
-      "scope": "editor-assets",
+      "id": "L-012",
+      "key": "weak_test::caminho devolvido pelo backend deve ser testado contra a forma usada por quem chamou incluindo pasta de rede e juncao",
+      "text": "Caminho devolvido pelo backend deve ser testado contra a forma usada por quem chamou, incluindo pasta de rede e junção.",
+      "signal": "weak_test",
+      "scope": "backend/paths",
       "status": "candidate",
       "features": [
-        "architecture-resilience-and-lifecycle"
+        "data-safety-and-terminal-on-demand"
       ],
       "recurrence": 1,
       "harmful": 0,
       "evidence": [
-        "src/lib/editor/proseMirrorSetup.ts:135 (editor-assets)"
+        "SAFE-08 (backend/paths)"
       ],
-      "created": "2026-11-09T08:37:11Z",
-      "last_seen": "2026-11-09T08:37:11Z"
+      "created": "2026-12-30T22:41:28Z",
+      "last_seen": "2026-12-30T22:41:28Z"
     },
     {
-      "id": "L-007",
-      "key": "ac_gap::motores dual engine de terminal devem coexistir no dom via css display para evitar vazamento de ptys zumbis no windows",
-      "text": "Motores dual-engine de terminal devem coexistir no DOM via CSS display para evitar vazamento de PTYs zumbis no Windows",
-      "signal": "ac_gap",
-      "scope": "terminal-lifecycle",
+      "id": "L-013",
+      "key": "weak_test::teste que decide se um shell esta parado deve incluir um programa cujo processo pai ja terminou com o shell padrao da maquina",
+      "text": "Teste que decide se um shell está parado deve incluir um programa cujo processo pai já terminou, com o shell padrão da máquina.",
+      "signal": "weak_test",
+      "scope": "backend/terminal",
       "status": "candidate",
       "features": [
-        "architecture-resilience-and-lifecycle"
+        "data-safety-and-terminal-on-demand"
       ],
       "recurrence": 1,
       "harmful": 0,
       "evidence": [
-        "src/lib/components/TerminalPanel.svelte:472 (terminal-lifecycle)"
+        "TERM-04 (backend/terminal)"
       ],
-      "created": "2026-11-09T08:37:54Z",
-      "last_seen": "2026-11-09T08:37:54Z"
-    },
-    {
-      "id": "L-008",
-      "key": "gate_fail::scripts e novos utilitarios exigem terminacao de linha normalizada com newline final commitados antes de check proofs py para evitar arvore dirty durante o build",
-      "text": "Scripts e novos utilitarios exigem terminacao de linha normalizada com newline final commitados antes de check_proofs.py para evitar arvore dirty durante o build.",
-      "signal": "gate_fail",
-      "scope": "sdd/verification",
-      "status": "candidate",
-      "features": [
-        "zero-server-cloud-sync"
-      ],
-      "recurrence": 1,
-      "harmful": 0,
-      "evidence": [
-        "scripts/test_cloud_sync.mjs:1 (sdd/verification)"
-      ],
-      "created": "2026-11-10T19:32:42Z",
-      "last_seen": "2026-11-10T19:32:42Z"
-    },
-    {
-      "id": "L-009",
-      "key": "ac_gap::xterm com conpty exige registro de listen ipc antes de spawn terminal e cursorinactivestyle block para evitar perda de banner e cursor invisivel",
-      "text": "xterm com ConPTY exige registro de listen IPC antes de spawn_terminal e cursorInactiveStyle block para evitar perda de banner e cursor invisivel",
-      "signal": "ac_gap",
-      "scope": "terminal-lifecycle",
-      "status": "candidate",
-      "features": [
-        "zero-server-cloud-sync"
-      ],
-      "recurrence": 1,
-      "harmful": 0,
-      "evidence": [
-        "src/lib/components/TerminalPanel.svelte:339 (terminal-lifecycle)"
-      ],
-      "created": "2026-11-10T19:48:13Z",
-      "last_seen": "2026-11-10T19:48:13Z"
+      "created": "2026-12-30T22:41:28Z",
+      "last_seen": "2026-12-30T22:41:28Z"
     }
   ]
 }
