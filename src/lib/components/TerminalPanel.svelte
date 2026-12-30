@@ -109,6 +109,8 @@
   }
   export let visible: boolean = false;
   export let currentFolderPath: string = "";
+  /** Pasta que a primeira sessão usa no lugar da pasta do projeto. */
+  export let pendingFolder: string = "";
   export let hasActiveFile: boolean = true;
   export let orientation: "horizontal" | "vertical" = "horizontal";
   export let isMaximized: boolean = false;
@@ -768,11 +770,21 @@
     }
 
     isSpawningSession = true;
+    const requestedFolder = pendingFolder;
+    pendingFolder = "";
     try {
-      await createTerminalSession(
-        undefined,
-        currentFolderPath || undefined,
-      );
+      if (requestedFolder) {
+        await createTerminalSession(
+          "powershell.exe",
+          requestedFolder,
+          requestedFolder.split(/[/\\]/).pop() || "Terminal",
+        );
+      } else {
+        await createTerminalSession(
+          undefined,
+          currentFolderPath || undefined,
+        );
+      }
     } finally {
       isSpawningSession = false;
     }

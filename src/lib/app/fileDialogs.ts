@@ -33,6 +33,16 @@ export function warnNotUtf8(names: string[]): Promise<void> {
   );
 }
 
+export function warnTerminalUnavailable(): Promise<void> {
+  return whenModalIsFree(() =>
+    openAlertModalStore({
+      title: 'Terminal indisponível',
+      message: 'Não foi possível carregar o terminal. Abra-o de novo para tentar outra vez.',
+      iconType: 'warning'
+    })
+  );
+}
+
 /** O arquivo mudou no disco com edição pendente. `null` adia a decisão. */
 export async function askConflict(name: string): Promise<'mine' | 'disk' | null> {
   const choice = await whenModalIsFree(() =>

@@ -31,7 +31,7 @@
   import { createWelcomeTab } from './lib/app/welcomeDoc';
   import { updateWindowTitle } from './lib/app/windowTitle';
   import { restoreProjectTabs, remapTabPaths, tabsUnder } from './lib/app/projectTabs';
-  import { warnNotUtf8, askConflict, confirmDiscard } from './lib/app/fileDialogs';
+  import { warnNotUtf8, warnTerminalUnavailable, askConflict, confirmDiscard } from './lib/app/fileDialogs';
   import { IMAGE_EXTENSIONS } from './lib/fileIcon';
   import { extractFrontmatter, attachFrontmatter } from './lib/utils/frontmatter';
   import { estimateTokens, collectTextFilePaths, buildContextPayload } from './lib/utils/aiContext';
@@ -176,6 +176,23 @@
   let secondaryEditorRef: any = null;
   let editorPaneEl: HTMLDivElement | null = null;
   let terminalPanelRef: TerminalPanel | null = null;
+  // O módulo do terminal carrega na primeira abertura e, depois disso, o painel nunca é desmontado
+  let terminalRequested = false;
+  $: if (terminalOpen) terminalRequested = true;
+  // Pasta pedida enquanto o módulo ainda carrega; vale para a primeira sessão e só enquanto o terminal segue aberto
+  let pendingTerminalFolder = '';
+  $: if (!terminalOpen) pendingTerminalFolder = '';
+
+  function loadTerminalPanel() {
+    const loading = import('./lib/components/TerminalPanel.svelte');
+    loading.catch((err) => {
+      console.error('Erro ao carregar o terminal:', err);
+      terminalOpen = false;
+      terminalRequested = false;
+      warnTerminalUnavailable();
+    });
+    return loading;
+  }
 
   let statusNotificationClearTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -1453,6 +1470,8 @@
     if (terminalPanelRef && typeof terminalPanelRef.createTerminalSession === 'function') {
       const folderName = folderPath.split(/[/\\]/).pop() || 'Terminal';
       await terminalPanelRef.createTerminalSession('powershell.exe', folderPath, folderName);
+    } else {
+      pendingTerminalFolder = folderPath;
     }
   }
 
@@ -1907,12 +1926,14 @@
 
         <!-- Terminal Integrado Contextualizado no Projeto (Persistente entre projetos) -->
         <!-- Chunk sob demanda: xterm fora do entry; após carregar, permanece montado -->
-        {#await import('./lib/components/TerminalPanel.svelte') then { default: TerminalPanel }}
+        {#if terminalRequested}
+        {#await loadTerminalPanel() then { default: TerminalPanel }}
           <TerminalPanel
             bind:this={terminalPanelRef}
             projectId={$activeProjectIdStore || 'default'}
             visible={terminalOpen}
             {currentFolderPath}
+            bind:pendingFolder={pendingTerminalFolder}
             hasActiveFile={!!activeTab}
             bind:orientation={terminalOrientation}
             bind:isMaximized={terminalMaximized}
@@ -1927,7 +1948,10 @@
             }}
             onClose={() => (terminalOpen = false)}
           />
+        {:catch}
+          <!-- loadTerminalPanel já avisou e fechou o terminal -->
         {/await}
+        {/if}
       </div>
     </main>
 

@@ -31,7 +31,7 @@
   Gate also runs: `"$USERPROFILE/.cargo/bin/cargo.exe" test --manifest-path src-tauri/Cargo.toml`
 - [x] **S8** Falha ao salvar, renomear, mover e excluir com abas abertas - SAFE-06, SAFE-08, SAFE-09
   Where: `App.svelte`, `projectTabs.ts`
-- [ ] **S9** Terminal só quando aberto - TERM-08, TERM-09, TERM-10, TERM-11
+- [x] **S9** Terminal só quando aberto - TERM-08, TERM-09, TERM-10, TERM-11
   Where: `projectStore.ts`, `App.svelte`, `TerminalPanel.svelte`, novo `09_terminal_on_demand.spec.ts`
 - [ ] **S10** Estado por projeto e teto de memória - TERM-12, TERM-13
   Where: `scripts/measure_boot_memory.mjs`

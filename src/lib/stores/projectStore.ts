@@ -15,6 +15,8 @@ export function loadProjectsFromStorage(): {
     if (raw) {
       const parsed: ProjectWorkspace[] = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
+        // O terminal só volta a existir quando o usuário o abre: iniciar com ele aberto custaria um shell e o xterm
+        for (const project of parsed) project.terminalOpen = false;
         openProjects.set(parsed);
         const resolvedActiveId = storedActive && parsed.some((p) => p.id === storedActive)
           ? storedActive

@@ -8,6 +8,8 @@ export interface MockIpcOptions {
   files?: Record<string, string>;
   /** Abas do projeto alpha salvas na sessão anterior, sem conteúdo, como o app as grava. */
   savedTabs?: string[];
+  /** Os projetos foram salvos com o terminal aberto na sessão anterior. */
+  terminalSavedOpen?: boolean;
   /** Arquivos que não são UTF-8 no disco. */
   notUtf8?: string[];
   /** Arquivos alterados que o git lista na auditoria. */
@@ -24,6 +26,8 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
   projects[0].tabs = (options.savedTabs ?? []).map(
     (path) => ({ id: path, path, title: path.split('/').pop()!, isMarkdown: path.endsWith('.md') }) as TabItem
   );
+
+  for (const project of projects) project.terminalOpen = Boolean(options.terminalSavedOpen);
 
   await page.route('https://fonts.googleapis.com/**', (route) => route.abort());
   await page.route('https://fonts.gstatic.com/**', (route) => route.abort());
