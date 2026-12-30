@@ -22,7 +22,6 @@ pub struct TerminalSession {
 #[derive(Default)]
 pub struct WatcherState {
     pub watcher: Option<RecommendedWatcher>,
-    pub last_self_write: Arc<Mutex<Option<(String, std::time::Instant)>>>,
 }
 
 #[derive(Default)]

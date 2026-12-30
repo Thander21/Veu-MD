@@ -14,6 +14,7 @@
   export let visible: boolean = false;
   export let currentFolderPath: string = '';
   export let onClose: () => void;
+  export let onBeforeRollback: () => Promise<boolean> = async () => true;
   export let onRollbackSuccess: ((filePath: string) => void) | undefined = undefined;
 
   let pendingRollbackPath: string | null = null;
@@ -42,6 +43,10 @@
     const targetPath = pendingRollbackPath;
     pendingRollbackPath = null;
     rollbackError = '';
+    if (!(await onBeforeRollback())) {
+      rollbackError = 'Não foi possível salvar as edições abertas. Nada foi revertido.';
+      return;
+    }
     try {
       await diffAuditStore.rollback(currentFolderPath, targetPath);
       if (onRollbackSuccess) onRollbackSuccess(targetPath);

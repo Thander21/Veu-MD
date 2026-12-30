@@ -122,7 +122,7 @@ export interface IpcCommandMap {
 
   // --- File Watcher Commands (watcher_cmd.rs) ---
   watch_file: {
-    args: { path: string };
+    args: { path: string; secondary?: string };
     return: void;
   };
   unwatch_file: {

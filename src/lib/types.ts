@@ -10,6 +10,8 @@ export interface TabItem {
   isImage?: boolean;
   isCode?: boolean;
   frontmatter?: string | null;
+  /** Texto bruto da última leitura ou gravação, para reconhecer mudança externa. Não é persistido. */
+  diskContent?: string;
 }
 
 export interface HeadingItem {

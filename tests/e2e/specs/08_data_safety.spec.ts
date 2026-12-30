@@ -54,6 +54,13 @@ const typeWhileModalIsOpen = (page: Page, text: string) =>
     view.dispatch(view.state.tr.insertText(t, view.state.doc.firstChild.nodeSize - 1));
   }, text);
 
+async function revertInAudit(page: Page) {
+  await page.getByTitle('Abrir resumo de alterações Git e Diff').click();
+  await page.getByTitle('Reverter alterações deste arquivo (Rollback)').click();
+  await page.getByRole('button', { name: 'Confirmar' }).click();
+  await page.getByRole('button', { name: 'Fechar (Esc)' }).or(page.getByTitle('Fechar (Esc)')).first().click();
+}
+
 /** O texto foi para `path` e todos os outros arquivos seguem iguais, mesmo depois do auto-save. */
 async function expectOnlyChanged(page: Page, before: Record<string, string>, path: string, text: string) {
   await expect.poll(() => fileContent(page, path), { timeout: 5_000 }).toContain(text);
@@ -207,6 +214,105 @@ test.describe('08_data_safety — Cada edição fica no próprio arquivo', () =>
       await expectOnlyChanged(page, before, path, '](./assets/img_');
     });
   }
+
+  test('SAFE-04 editar o mesmo código nos dois painéis mantém todas as edições', async ({ page }) => {
+    await openVeu(page, { openFirst: [MAIN] });
+    const before = await allFiles(page);
+    await page.locator('.tabbar .tab', { hasText: 'main.rs' }).click();
+    await page.keyboard.press('Control+\\');
+    await page.locator('.secondary-tab-select').selectOption({ label: 'main.rs' });
+    for (const [pane, text] of [['primary', '// UM '], ['secondary', '// DOIS '], ['primary', '// TRES ']]) {
+      await page.locator(`.${pane}-pane .cm-line`).first().click();
+      await page.keyboard.press('Home');
+      await page.keyboard.type(text);
+    }
+    await expect(page.locator('.secondary-pane .cm-line').first()).toHaveText('// TRES // DOIS // UM fn main() {');
+    await expectOnlyChanged(page, before, MAIN, '// TRES // DOIS // UM fn main()');
+  });
+
+  const NEW_NOTES = '# Notas Alpha\n\nTrecho de outro programa.\n';
+
+  /** O editor mostra o texto novo e a edição seguinte o mantém no arquivo. */
+  async function expectShownAndKept(page: Page, pane: ReturnType<typeof primary>, path: string, title: string) {
+    await expect(pane).toContainText('Trecho de outro programa.');
+    await typeInTitle(page, pane, ' DIGITADO');
+    await expect.poll(() => fileContent(page, path)).toBe(`# ${title} DIGITADO\n\nTrecho de outro programa.`);
+  }
+
+  const changeOnDisk = (page: Page, path: string, content: string, notify = false) =>
+    page.evaluate(
+      ([p, c, n]) => {
+        const veu = (window as any).__VEU_E2E__;
+        veu.setFile(p, c);
+        if (n) veu.emitEvent('file-changed-externally', p);
+      },
+      [path, content, notify] as const
+    );
+
+  test('SAFE-07 SAFE-22 mudança externa aparece no painel ativo sem trocar de aba', async ({ page }) => {
+    await openVeu(page);
+    await changeOnDisk(page, NOTAS, NEW_NOTES, true);
+    await expectShownAndKept(page, primary(page), NOTAS, 'Notas Alpha');
+  });
+
+  test('SAFE-07 SAFE-22 mudança externa aparece no painel secundário sem trocar de aba', async ({ page }) => {
+    await openVeu(page, { openFirst: [OUTRA] });
+    await page.keyboard.press('Control+\\');
+    await expect(secondary(page)).toContainText('Outra');
+    await expect
+      .poll(() => page.evaluate(() => (window as any).__VEU_E2E__.getCalls('watch_file').at(-1)))
+      .toEqual({ path: NOTAS, secondary: OUTRA });
+    await changeOnDisk(page, OUTRA, '# Outra\n\nTrecho de outro programa.\n', true);
+    await expectShownAndKept(page, secondary(page), OUTRA, 'Outra');
+  });
+
+  test('SAFE-07 mudança feita com outra aba ativa aparece ao voltar para o documento', async ({ page }) => {
+    await openVeu(page, { openFirst: [OUTRA] });
+    await page.locator('.tabbar .tab', { hasText: 'outra.md' }).click();
+    await changeOnDisk(page, NOTAS, NEW_NOTES);
+    await page.locator('.tabbar .tab', { hasText: 'notas.md' }).click();
+    await expectShownAndKept(page, primary(page), NOTAS, 'Notas Alpha');
+  });
+
+  test('SAFE-07 mudança feita com outra aba ativa aparece ao fechar essa aba', async ({ page }) => {
+    await openVeu(page, { openFirst: [OUTRA] });
+    await page.locator('.tabbar .tab', { hasText: 'outra.md' }).click();
+    await changeOnDisk(page, NOTAS, NEW_NOTES);
+    await page.locator('.tabbar .tab', { hasText: 'outra.md' }).getByTitle('Fechar aba').click();
+    await expectShownAndKept(page, primary(page), NOTAS, 'Notas Alpha');
+  });
+
+  test('SAFE-07 mudança feita com outro projeto ativo aparece ao voltar para o projeto', async ({ page }) => {
+    await openVeu(page, { twoProjects: true });
+    await page.getByRole('button', { name: 'Alternar para o projeto beta' }).click();
+    await expect(primary(page)).toContainText('Projeto Beta');
+    await changeOnDisk(page, NOTAS, NEW_NOTES);
+    await page.getByRole('button', { name: 'Alternar para o projeto alpha' }).click();
+    await expectShownAndKept(page, primary(page), NOTAS, 'Notas Alpha');
+  });
+
+  test('SAFE-07 reverter um arquivo aberto mostra o conteúdo revertido no editor', async ({ page }) => {
+    await openVeu(page, {
+      gitChanges: [{ path: 'notas.md', status: 'modified' }],
+      committed: { [NOTAS]: NEW_NOTES },
+    });
+    await typeInTitle(page, primary(page), ' APAGAR');
+    await revertInAudit(page);
+    await expectShownAndKept(page, primary(page), NOTAS, 'Notas Alpha');
+  });
+
+  test('SAFE-07 reverter um arquivo que a reversão remove fecha a aba sem recriá-lo', async ({ page }) => {
+    await openVeu(page, {
+      openFirst: [OUTRA],
+      gitChanges: [{ path: 'notas.md', status: 'untracked' }],
+      committed: { [NOTAS]: null },
+    });
+    await typeInTitle(page, primary(page), ' APAGAR');
+    await revertInAudit(page);
+    await expect(page.locator('.tabbar .tab')).toHaveText(['outra.md']);
+    await page.waitForTimeout(1_400);
+    expect(Object.keys(await allFiles(page))).not.toContain(NOTAS);
+  });
 
   test('SAFE-11 reversão que falha mostra a mensagem do git na auditoria', async ({ page }) => {
     await openVeu(page, { gitChanges: [{ path: 'notas.md', status: 'modified' }] });

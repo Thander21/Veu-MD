@@ -12,6 +12,8 @@ export interface MockIpcOptions {
   notUtf8?: string[];
   /** Arquivos alterados que o git lista na auditoria. */
   gitChanges?: Array<{ path: string; status: string }>;
+  /** Conteúdo de cada arquivo depois de revertido; `null` quando a reversão o remove. */
+  committed?: Record<string, string | null>;
   /** Resposta do seletor de pasta ou arquivo. */
   dialogResult?: string;
 }
@@ -32,7 +34,7 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
   await page.route('https://fonts.gstatic.com/**', (route) => route.abort());
 
   await page.addInitScript(
-    ({ initialProjects, initialTrees, initialFiles, dialogResult, gitChanges, notUtf8 }) => {
+    ({ initialProjects, initialTrees, initialFiles, dialogResult, gitChanges, notUtf8, committed }) => {
       localStorage.setItem('veu_open_projects', JSON.stringify(initialProjects));
       localStorage.setItem('veu_active_project_id', initialProjects[0].id);
       localStorage.setItem('veu_recent_projects', JSON.stringify([]));
@@ -120,7 +122,8 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
           }
           if (cmd === 'read_text_file') {
             if (notUtf8.includes(args.path)) throw 'NOT_UTF8: o arquivo não está em UTF-8';
-            return files[args.path] ?? '';
+            if (!(args.path in files)) throw 'Erro ao ler arquivo: não encontrado';
+            return files[args.path];
           }
           if (cmd === 'write_text_file') {
             await writeGate;
@@ -135,6 +138,13 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
           }
           if (cmd === 'get_workspace_diff') {
             return gitChanges.map((c) => ({ ...c, additions: 1, deletions: 0, diff: '+x' }));
+          }
+          if (cmd === 'rollback_file_changes') {
+            const path = `${args.folderPath}/${args.filePath}`;
+            const content = committed[path];
+            if (typeof content === 'string') files[path] = content;
+            else delete files[path];
+            return null;
           }
           if (cmd === 'save_image_asset') {
             return `./assets/${args.filename}`;
@@ -177,6 +187,7 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
       dialogResult: options.dialogResult ?? null,
       gitChanges: options.gitChanges ?? [],
       notUtf8: options.notUtf8 ?? [],
+      committed: options.committed ?? {},
     }
   );
 }

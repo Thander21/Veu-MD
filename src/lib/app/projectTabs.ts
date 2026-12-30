@@ -27,6 +27,7 @@ export async function restoreProjectTabs(
         } else {
           content = await fsService.readTextFile(item.path);
         }
+        const diskContent = isImg ? undefined : content;
         let frontmatter: string | null = null;
         if (item.isMarkdown && !isImg) {
           const parsed = extractFrontmatter(content);
@@ -44,7 +45,8 @@ export async function restoreProjectTabs(
           isMarkdown: isMd && !item.title.endsWith('.txt') && !item.title.endsWith('.log'),
           isImage: isImg,
           isCode,
-          frontmatter
+          frontmatter,
+          diskContent
         });
       } catch (err) {
         // Arquivo movido ou inacessível é ignorado; o que não é UTF-8 volta para o aviso

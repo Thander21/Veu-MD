@@ -26,6 +26,7 @@
   import { formatDocument } from './lib/utils/codeFormatter';
   import type { DocumentTemplate } from './lib/utils/templateRegistry';
   import { scanBacklinksForFile, type BacklinkItem } from './lib/utils/backlinkScanner';
+  import { toRelativeGitPath } from './lib/utils/paths';
   import { hasMod } from './lib/utils/keyboard';
   import { createWelcomeTab } from './lib/app/welcomeDoc';
   import { updateWindowTitle } from './lib/app/windowTitle';
@@ -494,30 +495,8 @@
     // Escuta notificações de alterações externas de arquivo (File Watcher nativo)
     unlistenWatcher = await listen('file-changed-externally', async (event: any) => {
       const changedPath = event.payload as string;
-      const targetTab = tabs.find((t) => t.path === changedPath);
-      if (!targetTab) return;
-
-      try {
-        const newRawContent: string = await fsService.readTextFile(changedPath);
-        let updatedContent = newRawContent;
-        let updatedFrontmatter: string | null = targetTab.frontmatter || null;
-        if (targetTab.isMarkdown && !targetTab.isImage) {
-          const parsed = extractFrontmatter(newRawContent);
-          updatedFrontmatter = parsed.frontmatter;
-          updatedContent = parsed.body;
-        }
-        if (updatedContent !== targetTab.content || updatedFrontmatter !== targetTab.frontmatter) {
-          if (!targetTab.isDirty) {
-            targetTab.content = updatedContent;
-            targetTab.frontmatter = updatedFrontmatter;
-            tabs = [...tabs];
-            notifyUser(`Arquivo "${targetTab.title}" sincronizado com alteração externa.`, 4000);
-          } else {
-            notifyUser(`Alteração externa detectada em "${targetTab.title}". Suas edições locais foram preservadas.`, 5000);
-          }
-        }
-      } catch (err) {
-        console.warn('Erro ao ler arquivo sincronizado externamente:', err);
+      for (const t of allOpenTabs()) {
+        if (t.path === changedPath) await refreshTabFromDisk(t.id);
       }
     });
 
@@ -650,14 +629,29 @@
     prevActiveDirPath = '';
   }
 
-  // Gerencia o arquivo sendo monitorado pelo File Watcher nativo
-  let watchedPath: string = '';
-  $: if (activeTab?.path && activeTab.path !== watchedPath) {
-    watchedPath = activeTab.path;
-    fsService.watchFile(watchedPath).catch(() => {});
-  } else if (!activeTab?.path && watchedPath) {
-    watchedPath = '';
-    fsService.unwatchFile().catch(() => {});
+  // Gerencia o arquivo sendo monitorado pelo File Watcher nativo, um por painel visível
+  let watchedKey: string = '';
+  $: {
+    const [first, second] = [activeTab?.path, splitActive ? secondaryTab?.path : ''].filter(Boolean) as string[];
+    const nextKey = first ? `${first}\0${second ?? ''}` : '';
+    if (nextKey !== watchedKey) {
+      watchedKey = nextKey;
+      (first ? fsService.watchFile(first, second) : fsService.unwatchFile()).catch(() => {});
+    }
+  }
+
+  // Sincronização externa ao focar aba inativa (ARC-07)
+  // Um documento que volta a ficar visível é relido: ele não era monitorado enquanto estava oculto
+  let visibleDocsKey: string = '';
+  $: {
+    const visibleIds = [activeTabId, splitActive ? secondaryTabId : null];
+    const nextKey = visibleIds.join('\0');
+    if (nextKey !== visibleDocsKey) {
+      visibleDocsKey = nextKey;
+      for (const id of new Set(visibleIds)) {
+        if (id) refreshTabFromDisk(id);
+      }
+    }
   }
 
   // Sincroniza estado de abas e terminal no projeto ativo
@@ -761,6 +755,7 @@
       } else {
         content = await fsService.readTextFile(filePath);
       }
+      const diskContent = isImg ? undefined : content;
 
       await commitPendingEdits();
 
@@ -782,7 +777,8 @@
         isMarkdown: isMarkdown && !fileName.endsWith('.txt') && !fileName.endsWith('.log'),
         isImage: isImg,
         isCode,
-        frontmatter
+        frontmatter,
+        diskContent
       };
 
       tabs = [...tabs, newTab];
@@ -1153,6 +1149,7 @@
         contentToSave = attachFrontmatter(savedContent, targetTab.frontmatter);
       }
       await fsService.writeTextFile(targetTab.path, contentToSave);
+      targetTab.diskContent = contentToSave;
       if (targetTab.content === savedContent) {
         targetTab.isDirty = false;
         tabs = [...tabs];
@@ -1167,6 +1164,62 @@
       notifyUser(`Erro ao salvar "${targetTab.title}": ${String(err)}`, 5000);
       return false;
     }
+  }
+
+  /** Traz para a aba o que mudou no disco. Falso quando o arquivo não pode ser lido. */
+  async function refreshTabFromDisk(tabId: string): Promise<boolean> {
+    for (;;) {
+      const tab = findTabById(tabId);
+      if (!tab || !tab.path || tab.isImage) return true;
+      await tabWrites.get(tabId);
+      const { path, diskContent: knownContent } = tab;
+      let diskContent: string;
+      try {
+        diskContent = await fsService.readTextFile(path);
+      } catch (err) {
+        console.warn('Erro ao reler arquivo do disco:', err);
+        return false;
+      }
+      flushAllEditors();
+      const targetTab = findTabById(tabId);
+      if (!targetTab) return true;
+      // Uma gravação nossa durante a leitura deixa o texto lido velho: lê de novo
+      if (targetTab.path !== path || targetTab.diskContent !== knownContent || tabWrites.has(tabId)) continue;
+      if (diskContent === knownContent) return true;
+
+      if (targetTab.isDirty) {
+        if (diskContent !== targetTab.content) notifyUser(`Alteração externa detectada em "${targetTab.title}". Suas edições locais foram preservadas.`, 5000);
+        return true;
+      }
+      const parsed = targetTab.isMarkdown
+        ? extractFrontmatter(diskContent)
+        : { frontmatter: null, body: diskContent };
+      targetTab.content = parsed.body;
+      targetTab.frontmatter = parsed.frontmatter;
+      targetTab.diskContent = diskContent;
+      tabs = [...tabs];
+      notifyUser(`Arquivo "${targetTab.title}" sincronizado com alteração externa.`, 4000);
+      return true;
+    }
+  }
+
+  /** Remove abas cujo arquivo deixou de existir, sem gravar o que estava nelas. */
+  function discardTabs(discarded: TabItem[]) {
+    const ids = new Set(discarded.map((t) => t.id));
+    ids.forEach(clearTabAutoSave);
+    tabs = tabs.filter((t) => !ids.has(t.id));
+    if (activeTabId && ids.has(activeTabId)) {
+      activeTabId = tabs[tabs.length - 1]?.id || null;
+    }
+  }
+
+  async function handleRollbackSuccess(relPath: string) {
+    await refreshFileTree();
+    for (const t of [...tabs]) {
+      const readable = await refreshTabFromDisk(t.id);
+      if (!readable && toRelativeGitPath(t.path, currentFolderPath) === relPath) discardTabs([t]);
+    }
+    notifyUser('Arquivo revertido com sucesso (Rollback).', 3000);
   }
 
   async function saveCurrentFile() {
@@ -1287,26 +1340,6 @@
       await saveTab(activeTab);
     }
     activeTabId = targetId;
-
-    // Sincronização externa ao focar aba inativa (ARC-07)
-    const targetTab = tabs.find((t) => t.id === targetId);
-    if (targetTab && targetTab.path && !targetTab.isDirty && !targetTab.isImage) {
-      try {
-        const diskContent = await fsService.readTextFile(targetTab.path);
-        if (diskContent !== targetTab.content) {
-          const parsed = targetTab.isMarkdown
-            ? extractFrontmatter(diskContent)
-            : { frontmatter: null, body: diskContent };
-          if (parsed.body !== targetTab.content || parsed.frontmatter !== (targetTab.frontmatter ?? null)) {
-            targetTab.content = parsed.body;
-            targetTab.frontmatter = parsed.frontmatter;
-            tabs = [...tabs];
-          }
-        }
-      } catch {
-        // Ignora silenciosamente se o arquivo não estiver disponível
-      }
-    }
   }
 
   async function handleOpenTerminalInFolder(folderPath: string) {
@@ -1849,10 +1882,8 @@
     bind:visible={auditModalOpen}
     {currentFolderPath}
     onClose={() => (auditModalOpen = false)}
-    onRollbackSuccess={async () => {
-      await refreshFileTree();
-      notifyUser('Arquivo revertido com sucesso (Rollback).', 3000);
-    }}
+    onBeforeRollback={() => commitPendingEdits()}
+    onRollbackSuccess={handleRollbackSuccess}
   />
 
   <!-- Modal Nativo e Personalizado do Veu MD (Prompt, Confirm e Alert) -->

@@ -65,8 +65,8 @@ export const fsService = {
     return await ipcInvoke('save_image_asset', { baseDir, filename, base64Data });
   },
 
-  async watchFile(path: string): Promise<void> {
-    await ipcInvoke('watch_file', { path });
+  async watchFile(path: string, secondary?: string): Promise<void> {
+    await ipcInvoke('watch_file', { path, secondary });
   },
 
   async unwatchFile(): Promise<void> {

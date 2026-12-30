@@ -1,4 +1,4 @@
-use crate::state::{AppState, FileNode};
+use crate::state::FileNode;
 use crate::utils::base64::{decode_base64, encode_base64};
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -154,16 +154,10 @@ pub fn read_file_base64(path: String) -> Result<String, String> {
 
 #[tauri::command]
 pub fn write_text_file(
-    state: tauri::State<'_, AppState>,
     path: String,
     content: String,
     create_new: Option<bool>,
 ) -> Result<(), String> {
-    if let Ok(watcher_guard) = state.file_watcher.lock() {
-        if let Ok(mut self_write) = watcher_guard.last_self_write.lock() {
-            *self_write = Some((path.clone(), std::time::Instant::now()));
-        }
-    }
     write_text_to_disk(&path, &content, create_new.unwrap_or(false))
 }
 

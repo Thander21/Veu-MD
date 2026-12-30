@@ -74,16 +74,16 @@ assert.ok(savedIdx !== -1 && awaitIdx !== -1 && savedIdx < awaitIdx, 'savedConte
 assert.ok(clearIdx > awaitIdx && saveTabSlice.includes('if (targetTab.content === savedContent)'), 'isDirty = false só pode rodar após await se targetTab.content === savedContent');
 console.log('✓ PERF-02 AC3: saveTab preserves isDirty when content changes during async write');
 
-// PERF-02 AC4: handleSelectTab strips YAML frontmatter via extractFrontmatter
-const selectTabSlice = sliceBlock(appSvelte, 'async function handleSelectTab(', 'async function handleOpenTerminalInFolder(');
+// PERF-02 AC4: refreshTabFromDisk strips YAML frontmatter via extractFrontmatter
+const refreshTabSlice = sliceBlock(appSvelte, 'async function refreshTabFromDisk(', 'function discardTabs(');
 assert.ok(
-  selectTabSlice.includes('targetTab.isMarkdown') &&
-    selectTabSlice.includes('extractFrontmatter(diskContent)') &&
-    selectTabSlice.includes('targetTab.content = parsed.body;') &&
-    selectTabSlice.includes('targetTab.frontmatter = parsed.frontmatter;'),
-  'handleSelectTab deve aplicar extractFrontmatter(diskContent) e atualizar body e frontmatter'
+  refreshTabSlice.includes('targetTab.isMarkdown') &&
+    refreshTabSlice.includes('extractFrontmatter(diskContent)') &&
+    refreshTabSlice.includes('targetTab.content = parsed.body;') &&
+    refreshTabSlice.includes('targetTab.frontmatter = parsed.frontmatter;'),
+  'refreshTabFromDisk deve aplicar extractFrontmatter(diskContent) e atualizar body e frontmatter'
 );
-console.log('✓ PERF-02 AC4: handleSelectTab strips YAML frontmatter via extractFrontmatter');
+console.log('✓ PERF-02 AC4: refreshTabFromDisk strips YAML frontmatter via extractFrontmatter');
 
 // PERF-02 AC5: unified content change handler used for both panes
 assert.ok(

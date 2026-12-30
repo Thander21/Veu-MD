@@ -1,94 +1,85 @@
 use crate::state::AppState;
 use notify::{Config, Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, State};
 
-pub const WATCHER_DEBOUNCE_MS: u64 = 250;
-pub const WATCHER_SELF_WRITE_SUPPRESS_MS: u64 = 600;
+/// Silêncio que encerra uma rajada de gravações.
+const WATCHER_QUIET: Duration = Duration::from_millis(200);
+/// Teto da espera, para um arquivo gravado sem parar também ser mostrado.
+const WATCHER_MAX_WAIT: Duration = Duration::from_secs(1);
 
-pub fn should_emit_watcher_event(
-    last_self_write: Option<Instant>,
-    last_emit: Option<Instant>,
-    now: Instant,
-    suppress_ms: u64,
-    debounce_ms: u64,
-) -> bool {
-    if let Some(written_at) = last_self_write {
-        if now.saturating_duration_since(written_at) < Duration::from_millis(suppress_ms) {
-            return false;
+/// Espera uma rajada terminar e devolve os itens alterados nela, sem repetição.
+/// `None` quando o watcher foi solto e não resta nada a avisar.
+fn next_burst<T: PartialEq>(rx: &Receiver<T>, quiet: Duration, max_wait: Duration) -> Option<Vec<T>> {
+    let mut changed = vec![rx.recv().ok()?];
+    let deadline = Instant::now() + max_wait;
+    loop {
+        let wait = quiet.min(deadline.saturating_duration_since(Instant::now()));
+        match rx.recv_timeout(wait) {
+            Ok(item) if !changed.contains(&item) => changed.push(item),
+            Ok(_) => {}
+            Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => return Some(changed),
         }
     }
-    if let Some(emitted_at) = last_emit {
-        if now.saturating_duration_since(emitted_at) < Duration::from_millis(debounce_ms) {
-            return false;
-        }
-    }
-    true
 }
 
-#[tauri::command]
-pub fn watch_file(app: AppHandle, state: State<'_, AppState>, path: String) -> Result<(), String> {
-    let mut watcher_guard = state.file_watcher.lock().map_err(|e| e.to_string())?;
-    watcher_guard.watcher = None;
-    let self_write_ref = Arc::clone(&watcher_guard.last_self_write);
-
-    let target_path = PathBuf::from(&path);
-    if !target_path.exists() {
-        return Ok(());
-    }
-
-    let watched_path = path.clone();
-    let watched_path_buf = PathBuf::from(&path);
-    let app_handle = app.clone();
-    let last_emit_at: Arc<Mutex<Option<Instant>>> = Arc::new(Mutex::new(None));
+/// Observa os arquivos existentes e chama `emit` com o caminho recebido, depois de cada rajada.
+fn start_watcher(
+    paths: Vec<String>,
+    emit: impl Fn(&str) + Send + 'static,
+) -> Result<RecommendedWatcher, String> {
+    let watched_path_bufs: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
+    let targets: Vec<PathBuf> = watched_path_bufs.iter().filter(|p| p.exists()).cloned().collect();
+    let (tx, rx) = channel::<String>();
 
     let mut watcher = RecommendedWatcher::new(
         move |res: Result<Event, notify::Error>| {
-            if let Ok(event) = res {
-                match event.kind {
-                    EventKind::Modify(_) | EventKind::Create(_) => {
-                        let now = Instant::now();
-                        let self_write_time = self_write_ref
-                            .lock()
-                            .ok()
-                            .and_then(|g| {
-                                g.as_ref().and_then(|(p, t)| {
-                                    if std::path::Path::new(p) == watched_path_buf {
-                                        Some(*t)
-                                    } else {
-                                        None
-                                    }
-                                })
-                            });
-                        let mut emit_guard = match last_emit_at.lock() {
-                            Ok(g) => g,
-                            Err(_) => return,
-                        };
-                        if should_emit_watcher_event(
-                            self_write_time,
-                            *emit_guard,
-                            now,
-                            WATCHER_SELF_WRITE_SUPPRESS_MS,
-                            WATCHER_DEBOUNCE_MS,
-                        ) {
-                            *emit_guard = Some(now);
-                            let _ = app_handle.emit("file-changed-externally", watched_path.clone());
-                        }
-                    }
-                    _ => {}
+            let Ok(event) = res else { return };
+            if !matches!(event.kind, EventKind::Modify(_) | EventKind::Create(_)) {
+                return;
+            }
+            for (path, path_buf) in paths.iter().zip(&watched_path_bufs) {
+                if event.paths.contains(path_buf) {
+                    let _ = tx.send(path.clone());
                 }
             }
         },
         Config::default(),
-    ).map_err(|e| e.to_string())?;
+    )
+    .map_err(|e| e.to_string())?;
 
-    watcher
-        .watch(&target_path, RecursiveMode::NonRecursive)
-        .map_err(|e| e.to_string())?;
+    for target in &targets {
+        watcher
+            .watch(target, RecursiveMode::NonRecursive)
+            .map_err(|e| e.to_string())?;
+    }
 
-    watcher_guard.watcher = Some(watcher);
+    // Termina sozinha quando o watcher é solto e o canal se fecha
+    std::thread::spawn(move || {
+        while let Some(changed) = next_burst(&rx, WATCHER_QUIET, WATCHER_MAX_WAIT) {
+            for path in &changed {
+                emit(path);
+            }
+        }
+    });
+    Ok(watcher)
+}
+
+#[tauri::command]
+pub fn watch_file(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+    secondary: Option<String>,
+) -> Result<(), String> {
+    let mut watcher_guard = state.file_watcher.lock().map_err(|e| e.to_string())?;
+    watcher_guard.watcher = None;
+    let paths = std::iter::once(path).chain(secondary).collect();
+    watcher_guard.watcher = Some(start_watcher(paths, move |changed| {
+        let _ = app.emit("file-changed-externally", changed);
+    })?);
     Ok(())
 }
 
@@ -102,33 +93,68 @@ pub fn unwatch_file(state: State<'_, AppState>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::{Arc, Mutex};
 
     #[test]
-    fn test_watcher_debounce_and_self_write_suppression() {
-        let base = Instant::now();
-        // Suprime dentro da janela de 600ms após self-write
-        assert!(!should_emit_watcher_event(
-            Some(base),
-            None,
-            base + Duration::from_millis(200),
-            600,
-            250
-        ));
-        // Suprime burst dentro da janela de 250ms após último emit
-        assert!(!should_emit_watcher_event(
-            None,
-            Some(base),
-            base + Duration::from_millis(100),
-            600,
-            250
-        ));
-        // Permite após ambas as janelas expirarem
-        assert!(should_emit_watcher_event(
-            Some(base),
-            Some(base + Duration::from_millis(700)),
-            base + Duration::from_millis(1000),
-            600,
-            250
-        ));
+    fn safe_22_quiet_window_ends_the_burst() {
+        println!("SAFE-22 a rajada só termina após o silêncio, ou no teto de espera");
+        let (quiet, max_wait) = (Duration::from_millis(60), Duration::from_millis(200));
+        let (tx, rx) = channel();
+        let sender = std::thread::spawn(move || {
+            for i in 0..3 {
+                tx.send("a").unwrap();
+                if i == 1 {
+                    tx.send("b").unwrap();
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            std::thread::sleep(Duration::from_millis(150));
+            // Gravação contínua, mais longa que o teto
+            for _ in 0..20 {
+                tx.send("a").unwrap();
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        });
+        assert_eq!(next_burst(&rx, quiet, max_wait), Some(vec!["a", "b"]));
+        let started = Instant::now();
+        assert_eq!(next_burst(&rx, quiet, max_wait), Some(vec!["a"]));
+        assert!(started.elapsed() < Duration::from_millis(500), "o teto deve encerrar a espera");
+        sender.join().unwrap();
+    }
+
+    #[test]
+    fn safe_22_last_write_of_each_file_is_announced() {
+        println!("SAFE-22 a última gravação seguida de cada arquivo observado é avisada");
+        let dir = std::env::temp_dir().join(format!("veu_md_watch_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let paths: Vec<String> = ["a.md", "b.md"]
+            .iter()
+            .map(|n| dir.join(n).to_string_lossy().to_string())
+            .collect();
+        for p in &paths {
+            std::fs::write(p, "0").unwrap();
+        }
+        // Lê o arquivo no momento do aviso, como o app faz
+        let seen: Arc<Mutex<Vec<(String, String)>>> = Arc::default();
+        let log = Arc::clone(&seen);
+        let watcher = start_watcher(paths.clone(), move |p| {
+            let text = std::fs::read_to_string(p).unwrap_or_default();
+            log.lock().unwrap().push((p.to_string(), text));
+        })
+        .unwrap();
+        for i in 1..=8 {
+            for p in &paths {
+                std::fs::write(p, i.to_string()).unwrap();
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        std::thread::sleep(Duration::from_millis(900));
+        drop(watcher);
+        let seen = seen.lock().unwrap();
+        for p in &paths {
+            let last = seen.iter().rev().find(|(path, _)| path == p).map(|(_, text)| text.as_str());
+            assert_eq!(last, Some("8"), "avisos: {:?}", seen);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
