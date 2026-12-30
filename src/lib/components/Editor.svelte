@@ -28,6 +28,8 @@
   export let typewriterMode: boolean = false;
   export let focusMode: boolean = false;
   export let autoFocus: boolean = true;
+  /** O mesmo documento está no outro painel, que precisa receber o texto antes de ganhar o foco. */
+  export let flushOnBlur: boolean = false;
 
   let editorContainer: HTMLDivElement;
   let scrollAreaEl: HTMLDivElement;
@@ -239,8 +241,7 @@
       },
       handleDOMEvents: {
         blur() {
-          // Ao sair do painel, o outro editor do mesmo documento já recebe o texto
-          flushPendingChange();
+          if (flushOnBlur) flushPendingChange();
           return false;
         }
       },

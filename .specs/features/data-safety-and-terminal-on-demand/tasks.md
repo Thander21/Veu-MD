@@ -29,7 +29,7 @@
 - [x] **S7** Conflito com o disco é perguntado - SAFE-19, SAFE-20, SAFE-21
   Where: `fs_cmd.rs`, `App.svelte`, `modalStore.ts`, `VeuModal.svelte`
   Gate also runs: `"$USERPROFILE/.cargo/bin/cargo.exe" test --manifest-path src-tauri/Cargo.toml`
-- [ ] **S8** Falha ao salvar, renomear, mover e excluir com abas abertas - SAFE-06, SAFE-08, SAFE-09
+- [x] **S8** Falha ao salvar, renomear, mover e excluir com abas abertas - SAFE-06, SAFE-08, SAFE-09
   Where: `App.svelte`, `projectTabs.ts`
 - [ ] **S9** Terminal só quando aberto - TERM-08, TERM-09, TERM-10, TERM-11
   Where: `projectStore.ts`, `App.svelte`, `TerminalPanel.svelte`, novo `09_terminal_on_demand.spec.ts`

@@ -46,3 +46,17 @@ export async function askConflict(name: string): Promise<'mine' | 'disk' | null>
   );
   return choice === 'confirm' ? 'mine' : choice === 'alternate' ? 'disk' : null;
 }
+
+/** Os textos não puderam ser gravados e o usuário está fechando os documentos. */
+export async function confirmDiscard(names: string[], error: string): Promise<boolean> {
+  const choice = await whenModalIsFree(() =>
+    openChoiceModalStore({
+      title: 'Não foi possível salvar',
+      message: `As edições de ${quoteNames(names)} não foram gravadas: ${error}. Fechar agora descarta esse texto.`,
+      confirmText: 'Descartar texto',
+      cancelText: 'Continuar editando',
+      danger: true
+    })
+  );
+  return choice === 'confirm';
+}

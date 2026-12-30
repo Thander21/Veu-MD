@@ -3,6 +3,24 @@ import { extractFrontmatter } from '../utils/frontmatter';
 import { IMAGE_EXTENSIONS } from '../fileIcon';
 import type { TabItem } from '../types';
 
+/** Abas do próprio item ou de algo dentro dele, quando é uma pasta. */
+export function tabsUnder(tabs: TabItem[], itemPath: string): TabItem[] {
+  return tabs.filter(
+    (t) => t.path === itemPath || t.path.startsWith(`${itemPath}/`) || t.path.startsWith(`${itemPath}\\`)
+  );
+}
+
+/**
+ * Aponta para o caminho novo as abas do item renomeado ou movido. Altera os próprios objetos,
+ * porque uma gravação em espera já guarda a referência à aba.
+ */
+export function remapTabPaths(tabs: TabItem[], oldPath: string, newPath: string): void {
+  for (const t of tabsUnder(tabs, oldPath)) {
+    t.path = newPath + t.path.slice(oldPath.length);
+    t.title = t.path.split(/[/\\]/).pop() || t.title;
+  }
+}
+
 export async function restoreProjectTabs(
   savedTabs: TabItem[] | undefined | null,
   savedActiveId: string | null | undefined
@@ -14,7 +32,7 @@ export async function restoreProjectTabs(
   const notUtf8: string[] = [];
   for (const item of savedTabs) {
     // Se a aba já existe na memória da sessão, preserva seu conteúdo e estado dirty
-    if (item.content !== undefined && item.content !== null && item.content !== '') {
+    if (item.isDirty || (item.content !== undefined && item.content !== null && item.content !== '')) {
       loadedTabs.push(item);
     } else if (item.path) {
       try {

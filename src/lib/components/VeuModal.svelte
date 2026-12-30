@@ -182,7 +182,7 @@
             {cancelText}
           </button>
         {/if}
-        {#if type === 'choice'}
+        {#if type === 'choice' && alternateText}
           <button type="button" class="modal-btn btn-secondary" on:click={onAlternate}>
             {alternateText}
           </button>

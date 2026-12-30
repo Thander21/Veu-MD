@@ -114,13 +114,14 @@ export function openAlertModalStore(options: {
   });
 }
 
-/** Pergunta com duas saídas e a opção de adiar (`null`). */
+/** Pergunta com até duas saídas e a opção de adiar (`null`). Enter não escolhe por ninguém. */
 export function openChoiceModalStore(options: {
   title: string;
   message: string;
   confirmText: string;
-  alternateText: string;
+  alternateText?: string;
   cancelText: string;
+  danger?: boolean;
 }): Promise<'confirm' | 'alternate' | null> {
   return new Promise((resolve) => {
     activeType = 'choice';

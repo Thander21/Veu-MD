@@ -30,8 +30,8 @@
   import { hasMod } from './lib/utils/keyboard';
   import { createWelcomeTab } from './lib/app/welcomeDoc';
   import { updateWindowTitle } from './lib/app/windowTitle';
-  import { restoreProjectTabs } from './lib/app/projectTabs';
-  import { warnNotUtf8, askConflict } from './lib/app/fileDialogs';
+  import { restoreProjectTabs, remapTabPaths, tabsUnder } from './lib/app/projectTabs';
+  import { warnNotUtf8, askConflict, confirmDiscard } from './lib/app/fileDialogs';
   import { IMAGE_EXTENSIONS } from './lib/fileIcon';
   import { extractFrontmatter, attachFrontmatter } from './lib/utils/frontmatter';
   import { estimateTokens, collectTextFilePaths, buildContextPayload } from './lib/utils/aiContext';
@@ -385,7 +385,7 @@
 
     const closingTabs = () =>
       projectId === $activeProjectIdStore ? tabs : $openProjectsStore.find((p) => p.id === projectId)?.tabs || [];
-    await commitPendingEdits(closingTabs);
+    if (!(await canClose(closingTabs))) return;
 
     // Encerra imediatamente as sessões PTY associadas a este projeto no backend Rust (Decision 2 / AC-ADV-003)
     if (terminalPanelRef) {
@@ -502,17 +502,14 @@
     });
 
     // Flush de auto-save pendente antes de fechar a janela nativa
-    const unlistenClose = await getCurrentWindow().onCloseRequested(async (_event) => {
-      try {
-        flushAllEditors();
-        clearAllTabAutoSaves();
-        const dirtyTabs = allOpenTabs().filter((t) => t.isDirty && t.path && !t.isImage);
-        for (const dt of dirtyTabs) {
-          await saveTab(dt);
-        }
-      } catch (err) {
-        console.warn('Erro ao fazer flush de abas ao fechar:', err);
-      }
+    let closeRequested = false;
+    const unlistenClose = await getCurrentWindow().onCloseRequested(async (event) => {
+      // Um segundo clique em fechar não repete a pergunta que já está na tela
+      if (closeRequested) return event.preventDefault();
+      closeRequested = true;
+      clearAllTabAutoSaves();
+      if (!(await canClose(allOpenTabs))) event.preventDefault();
+      closeRequested = false;
     });
     const prevUnlistenWatcher = unlistenWatcher;
     unlistenWatcher = () => {
@@ -613,6 +610,7 @@
 
   $: activeTab = tabs.find((t) => t.id === activeTabId) || null;
   $: secondaryTab = tabs.find((t) => t.id === secondaryTabId) || null;
+  $: sameDocInBothPanes = splitActive && !!activeTabId && activeTabId === secondaryTabId;
   $: if (splitActive && !secondaryTabId && tabs.length > 0) {
     const candidate = tabs.find((t) => t.id !== activeTabId);
     secondaryTabId = candidate ? candidate.id : (tabs[0]?.id || null);
@@ -963,11 +961,11 @@
     if (!confirmed) return;
 
     try {
-      await fsService.deleteEntry(path);
-      const openTab = tabs.find((t) => t.path === path);
-      if (openTab) {
-        closeTab(openTab.id);
-      }
+      const affected = tabsUnder(allOpenTabs(), path);
+      await holdTabWrites(affected, async () => {
+        await fsService.deleteEntry(path);
+        discardTabs(affected);
+      });
       await refreshFileTree();
       notifyUser(`${isDir ? 'Pasta' : 'Arquivo'} "${name}" excluído.`, 3000);
     } catch (err) {
@@ -991,13 +989,10 @@
     const newPath = `${parentDir}${sep}${trimmedName}`;
 
     try {
-      await fsService.renameEntry(oldPath, newPath);
-      const openTab = tabs.find((t) => t.path === oldPath);
-      if (openTab) {
-        openTab.path = newPath;
-        openTab.title = trimmedName;
-        tabs = [...tabs];
-      }
+      await relocateEntry(oldPath, async () => {
+        await fsService.renameEntry(oldPath, newPath);
+        return newPath;
+      });
       await refreshFileTree();
       notifyUser(`Renomeado para "${trimmedName}".`, 3000);
     } catch (err) {
@@ -1106,11 +1101,57 @@
       const pending = getTargets().filter((t) => t.isDirty && t.path && !t.isImage);
       if (pending.length === 0) return true;
       let allSaved = true;
-      for (const t of pending) {
-        allSaved = (await saveTab(t)) && allSaved;
+      for (const dt of pending) {
+        allSaved = (await saveTab(dt)) && allSaved;
       }
       if (!allSaved) return false;
     }
+  }
+
+  /** Grava antes de fechar. O que não pôde ser gravado só é descartado com a confirmação do usuário. */
+  async function canClose(getTargets: () => TabItem[]): Promise<boolean> {
+    let error = 'o texto não pôde ser lido do editor';
+    try {
+      if (await commitPendingEdits(getTargets)) return true;
+      error = lastSaveError;
+    } catch (err) {
+      console.error('Erro ao gravar antes de fechar:', err);
+    }
+    const unsaved = getTargets().filter((t) => t.isDirty);
+    // O usuário adiou a escolha entre as duas versões: fechar também espera
+    if (unsaved.some((t) => t.conflict)) return false;
+    return confirmDiscard(unsaved.map((t) => t.title), error);
+  }
+
+  /** Executa a operação no disco com as gravações dessas abas em espera. */
+  async function holdTabWrites<T>(held: TabItem[], operation: () => Promise<T>): Promise<T> {
+    while (held.some((t) => tabWrites.has(t.id))) {
+      await Promise.all(held.map((t) => tabWrites.get(t.id)));
+    }
+    const running = operation();
+    const gate = running.then(() => true, () => true);
+    held.forEach((t) => tabWrites.set(t.id, gate));
+    try {
+      return await running;
+    } finally {
+      for (const t of held) {
+        if (tabWrites.get(t.id) === gate) tabWrites.delete(t.id);
+      }
+    }
+  }
+
+  /** Renomeia ou move no disco, com as abas do item gravadas antes e apontadas para o caminho novo depois. */
+  async function relocateEntry(oldPath: string, operation: () => Promise<string>): Promise<string> {
+    const affected = () => tabsUnder(allOpenTabs(), oldPath);
+    if (!(await commitPendingEdits(affected))) {
+      throw new Error(`Há edições que não foram gravadas, e nada foi alterado. ${lastSaveError}`);
+    }
+    return holdTabWrites(affected(), async () => {
+      const newPath = await operation();
+      remapTabPaths(allOpenTabs(), oldPath, newPath);
+      tabs = [...tabs];
+      return newPath;
+    });
   }
 
   /** Sair de um documento não repete a pergunta de um conflito que o usuário adiou. */
@@ -1120,13 +1161,14 @@
 
   // Gravações de uma mesma aba correm uma por vez, para a mais nova ser sempre a última
   const tabWrites = new Map<string, Promise<boolean>>();
+  let lastSaveError = '';
 
   async function saveTab(targetTab: TabItem | null | undefined, overwriteDisk = false): Promise<boolean> {
     if (!targetTab || targetTab.isImage) return true;
     if (targetTab.conflict && !overwriteDisk) return resolveConflict(targetTab.id);
     const previous = tabWrites.get(targetTab.id);
     const write = previous
-      ? previous.then(() => writeTab(targetTab, overwriteDisk))
+      ? previous.then(() => (findTabById(targetTab.id) ? writeTab(targetTab, overwriteDisk) : true))
       : writeTab(targetTab, overwriteDisk);
     tabWrites.set(targetTab.id, write);
     const saved = await write;
@@ -1177,6 +1219,7 @@
         return false;
       }
       console.error('Erro ao salvar aba:', err);
+      lastSaveError = String(err);
       notifyUser(`Erro ao salvar "${targetTab.title}": ${String(err)}`, 5000);
       return false;
     }
@@ -1227,6 +1270,7 @@
     const ids = new Set(discarded.map((t) => t.id));
     ids.forEach(clearTabAutoSave);
     tabs = tabs.filter((t) => !ids.has(t.id));
+    for (const p of $openProjectsStore) p.tabs = (p.tabs || []).filter((t) => !ids.has(t.id));
     if (activeTabId && ids.has(activeTabId)) {
       activeTabId = tabs[tabs.length - 1]?.id || null;
     }
@@ -1302,7 +1346,7 @@
           tabs = [...tabs];
         }
         // O mesmo documento no outro painel precisa receber o texto
-        if (splitActive && activeTabId === secondaryTabId) {
+        if (sameDocInBothPanes) {
           tabs = tabs;
         }
 
@@ -1383,7 +1427,7 @@
       clearTabAutoSave(tabId);
       // Flush imediato de alterações não salvas antes de fechar a aba
       if (tabToClose.isDirty && currentFolderPath) {
-        await commitPendingEdits(() => [tabToClose]);
+        if (!(await canClose(() => [tabToClose]))) return;
       }
     }
 
@@ -1427,21 +1471,8 @@
   async function handleMoveEntry(sourcePath: string, targetFolderPath: string) {
     if (sourcePath === targetFolderPath) return;
     try {
-      const newPath = await fsService.moveEntry(sourcePath, targetFolderPath);
+      await relocateEntry(sourcePath, () => fsService.moveEntry(sourcePath, targetFolderPath));
       await refreshFileTree();
-      tabs = tabs.map((t) => {
-        if (t.path === sourcePath) {
-          const fileName = newPath.split(/[/\\]/).pop() || t.title;
-          return { ...t, path: newPath, title: fileName };
-        }
-        if (t.path.startsWith(sourcePath + '/') || t.path.startsWith(sourcePath + '\\')) {
-          const subRel = t.path.slice(sourcePath.length);
-          const sep = newPath.includes('/') ? '/' : '\\';
-          const updatedSub = `${newPath}${sep}${subRel.replace(/^[/\\]+/, '')}`;
-          return { ...t, path: updatedSub };
-        }
-        return t;
-      });
       notifyUser('Item movido com sucesso.', 3000);
     } catch (err) {
       await openAlertModalStore({ title: 'Erro ao Mover Item', message: String(err), iconType: 'warning' });
@@ -1743,6 +1774,7 @@
                     {typewriterMode}
                     {focusMode}
                     onChange={handleEditorContentChange}
+                    flushOnBlur={sameDocInBothPanes}
                     onHeadingsChange={(h) => (headings = h)}
                     onStatsChange={(s) => (stats = s)}
                     onEditorReady={(view) => (activeEditorView = view)}
@@ -1854,6 +1886,7 @@
                       {typewriterMode}
                       {focusMode}
                       onChange={handleSecondaryEditorContentChange}
+                      flushOnBlur={sameDocInBothPanes}
                       onHeadingsChange={() => {}}
                       onStatsChange={() => {}}
                       onEditorReady={(view) => (secondaryEditorView = view)}

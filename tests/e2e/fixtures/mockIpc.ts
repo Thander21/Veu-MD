@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { TabItem } from '../../../src/lib/types';
-import { createSampleProjects, SAMPLE_FILES, SAMPLE_TREES } from './sampleWorkspace';
+import { createSampleProjects, SAMPLE_FILES } from './sampleWorkspace';
 
 export interface MockIpcOptions {
   twoProjects?: boolean;
@@ -21,11 +21,6 @@ export interface MockIpcOptions {
 export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
   const projects = createSampleProjects(Boolean(options.twoProjects));
   const initialFiles = { ...SAMPLE_FILES, ...options.files };
-  const alphaTree = [...SAMPLE_TREES['/workspace/alpha']];
-  for (const path of Object.keys(options.files ?? {})) {
-    const name = path.split('/').pop()!;
-    alphaTree.push({ name, path, is_dir: false, extension: name.split('.').pop()!, children: null });
-  }
   projects[0].tabs = (options.savedTabs ?? []).map(
     (path) => ({ id: path, path, title: path.split('/').pop()!, isMarkdown: path.endsWith('.md') }) as TabItem
   );
@@ -34,13 +29,12 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
   await page.route('https://fonts.gstatic.com/**', (route) => route.abort());
 
   await page.addInitScript(
-    ({ initialProjects, initialTrees, initialFiles, dialogResult, gitChanges, notUtf8, committed }) => {
+    ({ initialProjects, initialFiles, dialogResult, gitChanges, notUtf8, committed }) => {
       localStorage.setItem('veu_open_projects', JSON.stringify(initialProjects));
       localStorage.setItem('veu_active_project_id', initialProjects[0].id);
       localStorage.setItem('veu_recent_projects', JSON.stringify([]));
 
       const files: Record<string, string> = { ...initialFiles };
-      const trees: Record<string, any[]> = { ...initialTrees };
       const callbacks = new Map<number, (payload: any) => void>();
       const eventListeners: Record<string, number[]> = {};
       const writtenTerminalInputs: Array<{ termId: string; data: string }> = [];
@@ -50,6 +44,33 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
       let nextCallbackId = 1;
       let writeGate: Promise<void> = Promise.resolve();
       let openWriteGate = () => {};
+
+      /** Árvore da pasta, derivada dos arquivos que existem agora. */
+      function treeOf(folder: string): any[] {
+        const nodes = new Map<string, any>();
+        for (const filePath of Object.keys(files)) {
+          if (!filePath.startsWith(`${folder}/`)) continue;
+          const [name, ...rest] = filePath.slice(folder.length + 1).split('/');
+          const path = `${folder}/${name}`;
+          if (nodes.has(name)) continue;
+          nodes.set(
+            name,
+            rest.length > 0
+              ? { name, path, is_dir: true, extension: null, children: treeOf(path) }
+              : { name, path, is_dir: false, extension: name.split('.').pop()!, children: null }
+          );
+        }
+        return [...nodes.values()];
+      }
+
+      /** Leva o arquivo ou a pasta para `to`; sem `to`, remove. */
+      function relocate(from: string, to: string | null) {
+        for (const filePath of Object.keys(files)) {
+          if (filePath !== from && !filePath.startsWith(`${from}/`)) continue;
+          if (to) files[to + filePath.slice(from.length)] = files[filePath];
+          delete files[filePath];
+        }
+      }
 
       function dispatchEvent(eventName: string, payload: any) {
         const ids = eventListeners[eventName] || [];
@@ -75,7 +96,7 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
         setFailure: (cmd: string, message: string | null) => {
           failures[cmd] = message ?? undefined;
         },
-        /** Segura as gravações, como um disco lento, até `releaseWrites`. */
+        /** Segura toda mudança no disco, como um disco lento, até `releaseWrites`. */
         holdWrites: () => {
           writeGate = new Promise((resolve) => (openWriteGate = resolve));
         },
@@ -118,7 +139,7 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
             return null;
           }
           if (cmd === 'read_dir_tree') {
-            return trees[args.path] || [];
+            return treeOf(args.path);
           }
           if (cmd === 'read_text_file') {
             if (notUtf8.includes(args.path)) throw 'NOT_UTF8: o arquivo não está em UTF-8';
@@ -153,6 +174,22 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
           if (cmd === 'save_image_asset') {
             return `./assets/${args.filename}`;
           }
+          if (cmd === 'rename_entry') {
+            await writeGate;
+            relocate(args.oldPath, args.newPath);
+            return null;
+          }
+          if (cmd === 'move_entry') {
+            await writeGate;
+            const moved = `${args.destinationFolder}/${args.sourcePath.split('/').pop()}`;
+            relocate(args.sourcePath, moved);
+            return moved;
+          }
+          if (cmd === 'delete_entry') {
+            await writeGate;
+            relocate(args.path, null);
+            return null;
+          }
           if (cmd === 'plugin:dialog|open') {
             return dialogResult;
           }
@@ -186,7 +223,6 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
     },
     {
       initialProjects: projects,
-      initialTrees: { ...SAMPLE_TREES, '/workspace/alpha': alphaTree },
       initialFiles,
       dialogResult: options.dialogResult ?? null,
       gitChanges: options.gitChanges ?? [],

@@ -1,4 +1,3 @@
-import type { FileNode } from '../../../src/types/ipc';
 import type { ProjectWorkspace } from '../../../src/lib/types';
 
 export const SAMPLE_FILES: Record<string, string> = {
@@ -17,18 +16,6 @@ export const SAMPLE_FILES: Record<string, string> = {
   '/workspace/alpha/script.py': 'def greet(name: str) -> str:\n    return f"Hello {name}"\n',
   '/workspace/alpha/config.yaml': 'app: veu-md\nmode: desktop\n',
   '/workspace/beta/readme.md': '# Projeto Beta\n\nConteúdo do segundo projeto.\n',
-};
-
-export const SAMPLE_TREES: Record<string, FileNode[]> = {
-  '/workspace/alpha': [
-    { name: 'notas.md', path: '/workspace/alpha/notas.md', is_dir: false, extension: 'md', children: null },
-    { name: 'main.rs', path: '/workspace/alpha/main.rs', is_dir: false, extension: 'rs', children: null },
-    { name: 'script.py', path: '/workspace/alpha/script.py', is_dir: false, extension: 'py', children: null },
-    { name: 'config.yaml', path: '/workspace/alpha/config.yaml', is_dir: false, extension: 'yaml', children: null },
-  ],
-  '/workspace/beta': [
-    { name: 'readme.md', path: '/workspace/beta/readme.md', is_dir: false, extension: 'md', children: null },
-  ],
 };
 
 export function createSampleProjects(twoProjects = false): ProjectWorkspace[] {

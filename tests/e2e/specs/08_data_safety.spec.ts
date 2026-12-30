@@ -412,6 +412,152 @@ test.describe('08_data_safety — Cada edição fica no próprio arquivo', () =>
     await expect(primary(page)).toContainText('Notas Alpha');
   });
 
+  const failWrites = (page: Page, message: string | null) =>
+    page.evaluate((m) => (window as any).__VEU_E2E__.setFailure('write_text_file', m), message);
+
+  const closers: Array<{ what: string; close: (page: Page) => Promise<unknown>; closed: (page: Page) => Promise<unknown> }> = [
+    {
+      what: 'a aba',
+      close: (page) => page.locator('.tabbar .tab', { hasText: 'notas.md' }).getByTitle('Fechar aba').click(),
+      closed: (page) => expect(page.locator('.tabbar .tab')).toHaveCount(0),
+    },
+    {
+      what: 'o projeto',
+      close: async (page) => {
+        await page.getByTitle('Fechar Projeto', { exact: true }).click();
+        await page.locator('.modal-footer').getByRole('button', { name: 'Fechar Projeto' }).click();
+      },
+      closed: (page) => expect(primary(page)).toContainText('Projeto Beta'),
+    },
+    {
+      what: 'a janela',
+      close: (page) => page.evaluate(() => (window as any).__VEU_E2E__.emitEvent('tauri://close-requested', null)),
+      closed: (page) => expect.poll(() => callsTo(page, 'plugin:window|destroy')).toBe(1),
+    },
+  ];
+
+  for (const { what, close, closed } of closers) {
+    test(`SAFE-06 falha ao gravar ao fechar ${what} mostra o erro e só descarta com confirmação`, async ({ page }) => {
+      await openVeu(page, { twoProjects: true });
+      const before = await allFiles(page);
+      await failWrites(page, 'Erro ao salvar arquivo: disco cheio');
+      await typeInTitle(page, primary(page), ' DIGITADO');
+
+      await close(page);
+      await expect(page.locator('.modal-message')).toContainText('disco cheio');
+      await expect(page.locator('.modal-message')).toContainText('"notas.md"');
+      await page.getByRole('button', { name: 'Continuar editando' }).click();
+      await expect(primary(page).locator('h1')).toHaveText('Notas Alpha DIGITADO');
+      expect(await callsTo(page, 'plugin:window|destroy')).toBe(0);
+
+      await close(page);
+      await page.getByRole('button', { name: 'Descartar texto' }).click();
+      await closed(page);
+      expect(await allFiles(page)).toEqual(before);
+    });
+  }
+
+  test('SAFE-06 apagar todo o texto e falhar ao gravar mantém a edição ao trocar de projeto', async ({ page }) => {
+    await openVeu(page, { twoProjects: true });
+    await failWrites(page, 'Erro ao salvar arquivo: disco cheio');
+    await primary(page).locator('h1').click();
+    await page.keyboard.press('Control+a');
+    await page.keyboard.press('Delete');
+    await page.getByRole('button', { name: 'Alternar para o projeto beta' }).click();
+    await expect(primary(page)).toContainText('Projeto Beta');
+    await page.getByRole('button', { name: 'Alternar para o projeto alpha' }).click();
+    await expect(page.locator('.tabbar .tab .dirty-indicator')).toBeVisible();
+    await expect(primary(page)).toHaveText('');
+  });
+
+  const DENTRO = `${ALPHA}/pasta/dentro.md`;
+  const WITH_FOLDER = { ...EXTRA_FILES, [DENTRO]: '# Dentro\n' };
+
+  async function openInFolder(page: Page) {
+    await openVeu(page, { files: WITH_FOLDER });
+    // Na seta: com o mouse sobre a linha, os botões de ação da pasta cobrem o nome
+    await tree(page).locator('.node.folder .chevron').click();
+    await tree(page).getByRole('button', { name: 'dentro.md' }).click();
+    await expect(primary(page)).toContainText('Dentro');
+  }
+
+  async function chooseInTree(page: Page, item: string, action: RegExp) {
+    await tree(page).locator('.node', { hasText: item }).click({ button: 'right', position: { x: 12, y: 8 } });
+    await page.getByRole('menu').getByRole('menuitem', { name: action }).click();
+    await expect(page.locator('.modal-footer')).toBeVisible();
+  }
+
+  /** O disco fica lento durante `confirm`; o texto digitado nesse meio tempo passa do auto-save. */
+  async function typeDuringSlowDisk(page: Page, confirm: () => Promise<unknown>) {
+    await page.evaluate(() => (window as any).__VEU_E2E__.holdWrites());
+    await confirm();
+    await typeInTitle(page, primary(page), ' DURANTE');
+    await page.waitForTimeout(1_300);
+    await page.evaluate(() => (window as any).__VEU_E2E__.releaseWrites());
+  }
+
+  /** O texto só existe no caminho novo, mesmo depois do auto-save. */
+  async function expectMoved(page: Page, from: string, to: string, text: string) {
+    await expect.poll(() => fileContent(page, to)).toContain(text);
+    await page.waitForTimeout(1_400);
+    expect(Object.keys(await allFiles(page))).not.toContain(from);
+    expect(await fileContent(page, to)).toContain(text);
+  }
+
+  test('SAFE-08 renomear um arquivo aberto grava as edições só no nome novo', async ({ page }) => {
+    await openVeu(page);
+    await chooseInTree(page, 'notas.md', /Renomear/);
+    await page.locator('.modal-input').fill('diario.md');
+    await typeWhileModalIsOpen(page, ' ANTES');
+    await clickNow(page, page.locator('.modal-footer .btn-primary'));
+    await expectMoved(page, NOTAS, `${ALPHA}/diario.md`, '# Notas Alpha ANTES');
+    await expect(page.locator('.tabbar .tab')).toHaveText(['diario.md']);
+  });
+
+  test('SAFE-08 digitar enquanto a pasta é renomeada grava só no caminho novo', async ({ page }) => {
+    await openInFolder(page);
+    await chooseInTree(page, 'pasta', /Renomear/);
+    await page.locator('.modal-input').fill('arquivo');
+    await typeDuringSlowDisk(page, () => page.locator('.modal-footer .btn-primary').click());
+    await expectMoved(page, DENTRO, `${ALPHA}/arquivo/dentro.md`, '# Dentro DURANTE');
+  });
+
+  test('SAFE-08 mover um arquivo aberto grava as edições só na pasta nova', async ({ page }) => {
+    await openVeu(page, { files: WITH_FOLDER });
+    await typeInTitle(page, primary(page), ' MOVIDO');
+    await tree(page)
+      .getByRole('button', { name: 'notas.md' })
+      .dragTo(tree(page).getByRole('button', { name: 'pasta' }).first());
+    await expectMoved(page, NOTAS, `${ALPHA}/pasta/notas.md`, '# Notas Alpha MOVIDO');
+  });
+
+  test('SAFE-08 renomear é cancelado quando as edições não podem ser gravadas', async ({ page }) => {
+    await openVeu(page);
+    await failWrites(page, 'Erro ao salvar arquivo: disco cheio');
+    await typeInTitle(page, primary(page), ' DIGITADO');
+    await chooseInTree(page, 'notas.md', /Renomear/);
+    await page.locator('.modal-input').fill('diario.md');
+    await page.locator('.modal-footer .btn-primary').click();
+    await expect(page.locator('.modal-message')).toContainText('disco cheio');
+    expect(await callsTo(page, 'rename_entry')).toBe(0);
+    await expect(page.locator('.tabbar .tab')).toHaveText(['notas.md']);
+  });
+
+  for (const { item, path, open } of [
+    { item: 'notas.md', path: NOTAS, open: (page: Page) => openVeu(page) },
+    { item: 'pasta', path: DENTRO, open: openInFolder },
+  ]) {
+    test(`SAFE-09 excluir "${item}" com edição pendente não recria o arquivo`, async ({ page }) => {
+      await open(page);
+      await chooseInTree(page, item, /Excluir/);
+      await typeWhileModalIsOpen(page, ' ANTES');
+      await typeDuringSlowDisk(page, () => clickNow(page, page.locator('.modal-footer .btn-primary')));
+      await expect(page.locator('.tabbar .tab', { hasText: path.split('/').pop()! })).toHaveCount(0);
+      await page.waitForTimeout(1_400);
+      expect(Object.keys(await allFiles(page))).not.toContain(path);
+    });
+  }
+
   test('SAFE-16 criar por modelo com nome existente mostra o erro e mantém o arquivo', async ({ page }) => {
     await openVeu(page);
     const before = await allFiles(page);
