@@ -45,4 +45,4 @@
 
 **Settled mid-build:** TERM-12: teto de memória no início passa de 120 MB para 200 MB, e a medição mostra o que consome - user: "teto de 200 mas vamso sempre entendendo o que esta consumindo"
 **Dispatched:** none
-**Walked:** none
+**Walked:** 2026-12-30, no exe de release. Arquivos: pasta descartável com git; editar e trocar de aba, mudança externa, conflito, renomear para nome existente, renomear com edição pendente, arquivo latin1, reversão com `index.lock` e sem ele, fechar a janela com edição: cada arquivo terminou com o texto esperado, a menos da quebra de linha final, removida pelo serializador como antes (BL-015). Terminal: projeto salvo com ele aberto inicia sem shell e sem painel, o primeiro clique abre um shell, e o reinício volta com ele fechado.

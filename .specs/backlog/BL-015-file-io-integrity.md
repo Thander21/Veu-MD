@@ -12,6 +12,7 @@
 - `read_text_file` não tem limite de tamanho
 
 Todos vistos no código.
+- Salvar um `.md` editado remove a quebra de linha final do arquivo (`proseMirrorSetup.ts`, `cleaned.trim()`), o que aparece no diff do git como `No newline at end of file`
 
 ## Pronto quando
 
