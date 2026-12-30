@@ -14,7 +14,7 @@
   Where: `Editor.svelte`, `CodeViewer.svelte`, `App.svelte`, `mockIpc.ts`, novo `08_data_safety.spec.ts`; repoint `test_performance_refactoring.mjs:91-92`, `test_escopo_fixes_e_essenciais.mjs:139`
 - [x] **S2** Troca para `.txt`, dois painéis e imagem colada - SAFE-03, SAFE-04, SAFE-05
   Where: `Editor.svelte`, `App.svelte`
-- [ ] **S3** Renomear e criar não sobrescrevem - SAFE-14, SAFE-15, SAFE-16
+- [x] **S3** Renomear e criar não sobrescrevem - SAFE-14, SAFE-15, SAFE-16
   Where: `fs_cmd.rs`, `fsService.ts`, `ipc.ts`, `App.svelte`; repoint `test_templates.mjs:136`, `test_wiki_links.mjs:82`
   Gate also runs: `"$USERPROFILE/.cargo/bin/cargo.exe" test --manifest-path src-tauri/Cargo.toml`
 - [ ] **S4** Reverter não apaga nem esconde erro - SAFE-10, SAFE-11, SAFE-12, SAFE-13

@@ -133,7 +133,7 @@ assert(
 );
 
 assert(
-  appContent.includes('await fsService.writeTextFile(fullPath, content);'),
+  appContent.includes('await fsService.writeTextFile(fullPath, content, { createNew: true });'),
   'handleCreateFromTemplate deve gravar fisicamente o documento gerado com fsService.writeTextFile'
 );
 

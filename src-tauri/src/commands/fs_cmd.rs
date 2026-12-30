@@ -2,6 +2,7 @@ use crate::state::{AppState, FileNode};
 use crate::utils::base64::{decode_base64, encode_base64};
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -155,19 +156,48 @@ pub fn write_text_file(
     state: tauri::State<'_, AppState>,
     path: String,
     content: String,
+    create_new: Option<bool>,
 ) -> Result<(), String> {
-    validate_no_parent_traversal(&path)?;
-    if let Some(parent) = Path::new(&path).parent() {
-        if !parent.exists() {
-            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-        }
-    }
     if let Ok(watcher_guard) = state.file_watcher.lock() {
         if let Ok(mut self_write) = watcher_guard.last_self_write.lock() {
             *self_write = Some((path.clone(), std::time::Instant::now()));
         }
     }
-    fs::write(path, content).map_err(|e| format!("Erro ao salvar arquivo: {}", e))
+    write_text_to_disk(&path, &content, create_new.unwrap_or(false))
+}
+
+fn display_name(path: &Path) -> String {
+    path.file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| path.to_string_lossy().to_string())
+}
+
+/// Grava o texto. Com `create_new`, recusa um arquivo que já existe.
+fn write_text_to_disk(path: &str, content: &str, create_new: bool) -> Result<(), String> {
+    validate_no_parent_traversal(path)?;
+    let target = Path::new(path);
+    if let Some(parent) = target.parent() {
+        if !parent.exists() {
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+    }
+    if create_new {
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(target)
+            .map_err(|e| {
+                if target.exists() {
+                    format!("Já existe um arquivo com o nome \"{}\"", display_name(target))
+                } else {
+                    format!("Erro ao criar arquivo: {}", e)
+                }
+            })?;
+        return file
+            .write_all(content.as_bytes())
+            .map_err(|e| format!("Erro ao salvar arquivo: {}", e));
+    }
+    fs::write(target, content).map_err(|e| format!("Erro ao salvar arquivo: {}", e))
 }
 
 #[tauri::command]
@@ -193,7 +223,18 @@ pub fn create_entry(path: String, is_dir: bool) -> Result<(), String> {
 pub fn rename_entry(old_path: String, new_path: String) -> Result<(), String> {
     validate_no_parent_traversal(&old_path)?;
     validate_no_parent_traversal(&new_path)?;
-    fs::rename(old_path, new_path).map_err(|e| e.to_string())
+    let (old, new) = (Path::new(&old_path), Path::new(&new_path));
+    // No Windows, fs::rename substitui o destino. Só o próprio item, em outra caixa, pode "existir"
+    if fs::symlink_metadata(new).is_ok() {
+        let same_item = matches!((old.canonicalize(), new.canonicalize()), (Ok(a), Ok(b)) if a == b);
+        if !same_item {
+            return Err(format!(
+                "Já existe um arquivo ou pasta com o nome \"{}\"",
+                display_name(new)
+            ));
+        }
+    }
+    fs::rename(old, new).map_err(|e| e.to_string())
 }
 
 pub fn validate_safe_deletion_path(path: &str) -> Result<std::path::PathBuf, String> {
@@ -1117,6 +1158,87 @@ mod tests {
         assert!(diff.is_empty());
 
         let _ = fs::remove_dir_all(&test_dir);
+    }
+
+    /// Pasta temporária exclusiva do teste, removida no fim.
+    struct TestDir(PathBuf);
+
+    impl TestDir {
+        fn new(label: &str) -> Self {
+            let unique = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos();
+            let dir = std::env::temp_dir().join(format!("veu_md_{}_{}", label, unique));
+            fs::create_dir_all(&dir).unwrap();
+            TestDir(dir)
+        }
+
+        fn path(&self, rel: &str) -> String {
+            self.0.join(rel).to_string_lossy().to_string()
+        }
+
+        fn names(&self) -> Vec<String> {
+            let mut names: Vec<String> = fs::read_dir(&self.0)
+                .unwrap()
+                .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
+                .collect();
+            names.sort();
+            names
+        }
+    }
+
+    impl Drop for TestDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn safe_14_rename_refuses_name_of_another_item() {
+        println!("SAFE-14 renomear recusa um nome que já pertence a outro arquivo ou pasta");
+        let dir = TestDir::new("safe14");
+        fs::write(dir.path("a.md"), "texto a").unwrap();
+        fs::write(dir.path("b.md"), "texto b").unwrap();
+        fs::create_dir(dir.path("pasta")).unwrap();
+        fs::create_dir(dir.path("vazia")).unwrap();
+
+        for (old, taken) in [("a.md", "b.md"), ("a.md", "pasta"), ("vazia", "pasta"), ("vazia", "b.md")] {
+            let err = rename_entry(dir.path(old), dir.path(taken)).unwrap_err();
+            assert!(err.contains(&format!("\"{}\"", taken)), "o erro deve citar {}: {}", taken, err);
+        }
+
+        assert_eq!(dir.names(), vec!["a.md", "b.md", "pasta", "vazia"]);
+        assert_eq!(fs::read_to_string(dir.path("a.md")).unwrap(), "texto a");
+        assert_eq!(fs::read_to_string(dir.path("b.md")).unwrap(), "texto b");
+    }
+
+    #[test]
+    fn safe_15_rename_changes_only_letter_case() {
+        println!("SAFE-15 renomear conclui a troca só de maiúsculas e minúsculas");
+        let dir = TestDir::new("safe15");
+        fs::write(dir.path("notas.md"), "texto").unwrap();
+        fs::create_dir(dir.path("pasta")).unwrap();
+
+        rename_entry(dir.path("notas.md"), dir.path("Notas.MD")).unwrap();
+        rename_entry(dir.path("pasta"), dir.path("PASTA")).unwrap();
+
+        assert_eq!(dir.names(), vec!["Notas.MD", "PASTA"]);
+        assert_eq!(fs::read_to_string(dir.path("Notas.MD")).unwrap(), "texto");
+    }
+
+    #[test]
+    fn safe_16_create_refuses_existing_file() {
+        println!("SAFE-16 criar um documento recusa um nome que já existe");
+        let dir = TestDir::new("safe16");
+        fs::write(dir.path("ata.md"), "original").unwrap();
+
+        let err = write_text_to_disk(&dir.path("ata.md"), "modelo", true).unwrap_err();
+        assert!(err.contains("\"ata.md\""), "o erro deve citar o nome: {}", err);
+        assert_eq!(fs::read_to_string(dir.path("ata.md")).unwrap(), "original");
+
+        write_text_to_disk(&dir.path("nova.md"), "modelo", true).unwrap();
+        assert_eq!(fs::read_to_string(dir.path("nova.md")).unwrap(), "modelo");
     }
 
     #[test]

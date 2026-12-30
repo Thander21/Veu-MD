@@ -207,4 +207,29 @@ test.describe('08_data_safety — Cada edição fica no próprio arquivo', () =>
       await expectOnlyChanged(page, before, path, '](./assets/img_');
     });
   }
+
+  test('SAFE-16 criar por modelo com nome existente mostra o erro e mantém o arquivo', async ({ page }) => {
+    await openVeu(page);
+    const before = await allFiles(page);
+    await page.getByTitle('Novo a partir de Modelo (Template)').click();
+    await page.locator('#template-file-name').fill('outra.md');
+    await page.getByRole('button', { name: 'Criar Documento' }).click();
+    await expect(page.locator('.modal-message')).toContainText('"outra.md"');
+    expect(await allFiles(page)).toEqual(before);
+  });
+
+  test('SAFE-16 criar por wiki-link com nome existente mostra o erro e mantém o arquivo', async ({ page }) => {
+    await openVeu(page, { files: { ...EXTRA_FILES, [OUTRA]: '# Outra\n\nVer [[ata]]\n' } });
+    await tree(page).getByRole('button', { name: 'outra.md' }).click();
+    // Criado por outro programa depois que a árvore foi lida
+    await page.evaluate(
+      (path) => (window as any).__VEU_E2E__.setFile(path, 'original'),
+      `${ALPHA}/ata.md`
+    );
+    const before = await allFiles(page);
+    await primary(page).locator('a[data-wiki-link]').click({ modifiers: ['ControlOrMeta'] });
+    await page.locator('.modal-footer').getByRole('button', { name: 'Criar Nota' }).click();
+    await expect(page.locator('.modal-message')).toContainText('"ata.md"');
+    expect(await allFiles(page)).toEqual(before);
+  });
 });

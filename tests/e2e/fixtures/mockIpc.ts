@@ -54,6 +54,10 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
         getSpawnedTerminals: () => [...spawnedTerminals],
         getFileContent: (filePath: string) => files[filePath],
         getFiles: () => ({ ...files }),
+        /** Outro programa grava no disco, sem evento do watcher. */
+        setFile: (filePath: string, content: string) => {
+          files[filePath] = content;
+        },
         /** Segura as gravações, como um disco lento, até `releaseWrites`. */
         holdWrites: () => {
           writeGate = new Promise((resolve) => (openWriteGate = resolve));
@@ -103,6 +107,9 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
           }
           if (cmd === 'write_text_file') {
             await writeGate;
+            if (args.createNew && args.path in files) {
+              throw `Já existe um arquivo com o nome "${args.path.split('/').pop()}"`;
+            }
             files[args.path] = args.content;
             return null;
           }

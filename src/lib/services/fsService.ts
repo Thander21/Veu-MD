@@ -28,8 +28,8 @@ export const fsService = {
     return await ipcInvoke('read_file_base64', { path });
   },
 
-  async writeTextFile(path: string, content: string): Promise<void> {
-    await ipcInvoke('write_text_file', { path, content });
+  async writeTextFile(path: string, content: string, options: { createNew?: boolean } = {}): Promise<void> {
+    await ipcInvoke('write_text_file', { path, content, ...options });
   },
 
   async createEntry(path: string, isDir: boolean): Promise<void> {

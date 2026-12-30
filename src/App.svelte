@@ -835,7 +835,7 @@
     const fullPath = `${currentFolderPath}${separator}${fileName}`;
 
     try {
-      await fsService.writeTextFile(fullPath, content);
+      await fsService.writeTextFile(fullPath, content, { createNew: true });
       await refreshFileTree();
       await openFile(fullPath, fileName);
       notifyUser(`Documento criado a partir do modelo "${template.name}".`, 4000);
@@ -883,7 +883,7 @@
       const initialContent = `# ${cleanTarget}\n\nNota criada automaticamente a partir de wiki-link.\n`;
 
       try {
-        await fsService.writeTextFile(newPath, initialContent);
+        await fsService.writeTextFile(newPath, initialContent, { createNew: true });
         await refreshFileTree();
         await openFile(newPath, `${cleanTarget}.md`);
         notifyUser(`Nota "${cleanTarget}.md" criada e aberta.`, 4000);

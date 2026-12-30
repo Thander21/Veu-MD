@@ -79,7 +79,7 @@ assert(
 assert(
   (appContent.includes('confirm(`A nota "${cleanTarget}.md" não existe no projeto. Deseja criá-la agora?`)') ||
    appContent.includes('message: `A nota "${cleanTarget}.md" não existe no projeto. Deseja criá-la agora?`')) &&
-  appContent.includes('await fsService.writeTextFile(newPath, initialContent);'),
+  appContent.includes('await fsService.writeTextFile(newPath, initialContent, { createNew: true });'),
   'handleOpenWikiLink deve oferecer criação sob demanda de notas inexistentes (WIKI-03)'
 );
 
