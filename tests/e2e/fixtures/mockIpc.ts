@@ -5,6 +5,8 @@ export interface MockIpcOptions {
   twoProjects?: boolean;
   /** Arquivos extras de `/workspace/alpha` (caminho e conteúdo), também listados na árvore. */
   files?: Record<string, string>;
+  /** Arquivos alterados que o git lista na auditoria. */
+  gitChanges?: Array<{ path: string; status: string }>;
   /** Resposta do seletor de pasta ou arquivo. */
   dialogResult?: string;
 }
@@ -22,7 +24,7 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
   await page.route('https://fonts.gstatic.com/**', (route) => route.abort());
 
   await page.addInitScript(
-    ({ initialProjects, initialTrees, initialFiles, dialogResult }) => {
+    ({ initialProjects, initialTrees, initialFiles, dialogResult, gitChanges }) => {
       localStorage.setItem('veu_open_projects', JSON.stringify(initialProjects));
       localStorage.setItem('veu_active_project_id', initialProjects[0].id);
       localStorage.setItem('veu_recent_projects', JSON.stringify([]));
@@ -33,6 +35,7 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
       const eventListeners: Record<string, number[]> = {};
       const writtenTerminalInputs: Array<{ termId: string; data: string }> = [];
       const spawnedTerminals: string[] = [];
+      const failures: Record<string, string | undefined> = {};
       const calls: Array<{ cmd: string; args: any }> = [];
       let nextCallbackId = 1;
       let writeGate: Promise<void> = Promise.resolve();
@@ -57,6 +60,10 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
         /** Outro programa grava no disco, sem evento do watcher. */
         setFile: (filePath: string, content: string) => {
           files[filePath] = content;
+        },
+        /** O comando passa a falhar com `message`, ou volta ao normal com `null`. */
+        setFailure: (cmd: string, message: string | null) => {
+          failures[cmd] = message ?? undefined;
         },
         /** Segura as gravações, como um disco lento, até `releaseWrites`. */
         holdWrites: () => {
@@ -85,6 +92,7 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
         },
         invoke: async (cmd: string, args: any = {}) => {
           calls.push({ cmd, args });
+          if (failures[cmd]) throw failures[cmd];
           if (cmd === 'plugin:event|listen') {
             const eventName = args.event;
             const handlerId = args.handler;
@@ -112,6 +120,12 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
             }
             files[args.path] = args.content;
             return null;
+          }
+          if (cmd === 'get_git_status') {
+            return gitChanges.map((c) => ({ ...c, staged: false }));
+          }
+          if (cmd === 'get_workspace_diff') {
+            return gitChanges.map((c) => ({ ...c, additions: 1, deletions: 0, diff: '+x' }));
           }
           if (cmd === 'save_image_asset') {
             return `./assets/${args.filename}`;
@@ -152,6 +166,7 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
       initialTrees: { ...SAMPLE_TREES, '/workspace/alpha': alphaTree },
       initialFiles,
       dialogResult: options.dialogResult ?? null,
+      gitChanges: options.gitChanges ?? [],
     }
   );
 }

@@ -17,7 +17,7 @@
 - [x] **S3** Renomear e criar não sobrescrevem - SAFE-14, SAFE-15, SAFE-16
   Where: `fs_cmd.rs`, `fsService.ts`, `ipc.ts`, `App.svelte`; repoint `test_templates.mjs:136`, `test_wiki_links.mjs:82`
   Gate also runs: `"$USERPROFILE/.cargo/bin/cargo.exe" test --manifest-path src-tauri/Cargo.toml`
-- [ ] **S4** Reverter não apaga nem esconde erro - SAFE-10, SAFE-11, SAFE-12, SAFE-13
+- [x] **S4** Reverter não apaga nem esconde erro - SAFE-10, SAFE-11, SAFE-12, SAFE-13
   Where: `fs_cmd.rs`
   Gate also runs: `"$USERPROFILE/.cargo/bin/cargo.exe" test --manifest-path src-tauri/Cargo.toml`
 - [ ] **S5** Arquivo de codificação inválida não abre nem é sobrescrito - SAFE-17, SAFE-18

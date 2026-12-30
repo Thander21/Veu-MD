@@ -958,30 +958,105 @@ pub fn rollback_file_changes(folder_path: String, file_path: String) -> Result<(
         return Err(format!("Diretório inválido: {}", folder_path));
     }
 
-    let full_target = validate_path_in_workspace(root, &file_path)?;
+    validate_path_in_workspace(root, &file_path)?;
+    let target = root.join(&file_path);
 
-    let checkout = new_git_command(root)
-        .args(["checkout", "HEAD", "--", &file_path])
-        .output();
+    // Caminhos relativos à raiz do repositório, que pode estar acima da pasta aberta
+    let top = PathBuf::from(run_git(root, &["rev-parse", "--show-toplevel"])?.trim_end());
+    let rel = format!("{}{}", git_prefix_for_folder(root), file_path.replace('\\', "/"));
 
-    if let Ok(out) = checkout {
-        if out.status.success() {
-            return Ok(());
-        }
+    if is_in_last_commit(&top, &rel)? {
+        run_git(&top, &["checkout", "HEAD", "--", &rel])?;
+        return Ok(());
     }
 
-    let _ = new_git_command(root)
-        .args(["clean", "-f", "--", &file_path])
-        .output();
+    match find_status_entry(&top, &rel)? {
+        Some((_, Some(old_rel))) => rollback_rename(&top, &rel, &old_rel),
+        Some((code, None)) if code == "??" || (code.starts_with('A') && code != "AU" && code != "AA") => {
+            if target.is_dir() {
+                return Err(format!("\"{}\" é uma pasta e não pode ser revertida", file_path));
+            }
+            if code != "??" {
+                run_git(&top, &["rm", "-q", "-f", "--cached", "--", &rel])?;
+            }
+            if fs::symlink_metadata(&target).is_ok() {
+                fs::remove_file(&target).map_err(|e| format!("Erro ao remover arquivo: {}", e))?;
+            }
+            Ok(())
+        }
+        Some((code, None)) => Err(format!("\"{}\" está em um estado do git que o Veu não reverte ({})", file_path, code)),
+        None => Err(format!("O git não lista alterações em \"{}\"", file_path)),
+    }
+}
 
-    if full_target.exists() {
-        if full_target.is_file() {
-            fs::remove_file(&full_target).map_err(|e| format!("Erro ao remover arquivo: {}", e))?;
-        } else if full_target.is_dir() {
-            fs::remove_dir_all(&full_target).map_err(|e| format!("Erro ao remover pasta: {}", e))?;
+/// Executa o git sem interpretar caminhos como padrões. A falha traz a mensagem do próprio git.
+fn run_git(dir: &Path, args: &[&str]) -> Result<String, String> {
+    let out = new_git_command(dir)
+        .arg("--literal-pathspecs")
+        .args(args)
+        .output()
+        .map_err(|e| format!("Não foi possível executar o git: {}", e))?;
+    if out.status.success() {
+        Ok(String::from_utf8_lossy(&out.stdout).to_string())
+    } else {
+        Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+    }
+}
+
+/// Falso só quando o git confirma a ausência: a dúvida é erro, porque a ausência autoriza apagar.
+fn is_in_last_commit(top: &Path, rel: &str) -> Result<bool, String> {
+    if run_git(top, &["rev-parse", "--verify", "-q", "HEAD"]).is_ok() {
+        return Ok(!run_git(top, &["ls-tree", "-z", "HEAD", "--", rel])?.is_empty());
+    }
+    let unreadable = || "Não foi possível ler o último commit do repositório".to_string();
+    let branch = run_git(top, &["symbolic-ref", "-q", "HEAD"]).map_err(|_| unreadable())?;
+    let refs = new_git_command(top)
+        .args(["for-each-ref", branch.trim()])
+        .output()
+        .map_err(|_| unreadable())?;
+    // Um ramo sem commit não aparece; uma referência corrompida aparece no stderr
+    if refs.status.success() && refs.stdout.is_empty() && refs.stderr.is_empty() {
+        Ok(false)
+    } else {
+        Err(unreadable())
+    }
+}
+
+/// Código de duas letras de `rel` no `git status` e, se renomeado, o caminho antigo.
+fn find_status_entry(top: &Path, rel: &str) -> Result<Option<(String, Option<String>)>, String> {
+    let output = run_git(
+        top,
+        &["-c", "status.renames=true", "status", "--porcelain", "-z", "-uall"],
+    )?;
+    let mut fields = output.split('\0');
+    while let Some(entry) = fields.next() {
+        let (Some(code), Some(path)) = (entry.get(..2), entry.get(3..)) else {
+            continue;
+        };
+        let renamed = code.contains('R');
+        let old = if renamed || code.contains('C') { fields.next() } else { None };
+        if path == rel {
+            return Ok(Some((code.to_string(), old.filter(|_| renamed).map(str::to_string))));
         }
     }
+    Ok(None)
+}
 
+/// Traz de volta o nome antigo antes de remover o novo, para nunca faltar o conteúdo no disco.
+fn rollback_rename(top: &Path, rel: &str, old_rel: &str) -> Result<(), String> {
+    let (new, old) = (top.join(rel), top.join(old_rel));
+    let old_exists = fs::symlink_metadata(&old).is_ok();
+    let same_item = matches!((old.canonicalize(), new.canonicalize()), (Ok(a), Ok(b)) if a == b);
+    if old_exists && !same_item {
+        return Err(format!("Já existe outro arquivo com o nome antigo, \"{}\"", display_name(&old)));
+    }
+    if same_item {
+        run_git(top, &["mv", "-f", "--", rel, old_rel])?;
+        run_git(top, &["checkout", "HEAD", "--", old_rel])?;
+    } else {
+        run_git(top, &["checkout", "HEAD", "--", old_rel])?;
+        run_git(top, &["rm", "-q", "-f", "--", rel])?;
+    }
     Ok(())
 }
 
@@ -1239,6 +1314,143 @@ mod tests {
 
         write_text_to_disk(&dir.path("nova.md"), "modelo", true).unwrap();
         assert_eq!(fs::read_to_string(dir.path("nova.md")).unwrap(), "modelo");
+    }
+
+    /// Repositório com `r.md` ("v1") e `sub/s.md` ("s1") no último commit.
+    fn test_repo(label: &str) -> TestDir {
+        let dir = TestDir::new(label);
+        fs::create_dir(dir.path("sub")).unwrap();
+        fs::write(dir.path("r.md"), "v1").unwrap();
+        fs::write(dir.path("sub/s.md"), "s1").unwrap();
+        git(&dir, &["init", "-q"]);
+        git(&dir, &["config", "core.autocrlf", "false"]);
+        git(&dir, &["add", "."]);
+        git(&dir, &["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base"]);
+        dir
+    }
+
+    fn git(dir: &TestDir, args: &[&str]) -> String {
+        let out = new_git_command(&dir.0).args(args).output().unwrap();
+        assert!(out.status.success(), "git {:?}: {}", args, String::from_utf8_lossy(&out.stderr));
+        String::from_utf8_lossy(&out.stdout).to_string()
+    }
+
+    fn revert(dir: &TestDir, folder: &str, file: &str) -> Result<(), String> {
+        rollback_file_changes(dir.path(folder), file.to_string())
+    }
+
+    fn read(dir: &TestDir, rel: &str) -> String {
+        fs::read_to_string(dir.path(rel)).unwrap()
+    }
+
+    #[test]
+    fn safe_10_failed_rollback_keeps_the_file() {
+        println!("SAFE-10 reversão que falha ou não confirma a ausência mantém o arquivo");
+        // Outro processo do git segura o índice
+        let dir = test_repo("safe10_lock");
+        fs::write(dir.path("r.md"), "editado").unwrap();
+        fs::write(dir.path("novo.md"), "novo").unwrap();
+        git(&dir, &["add", "novo.md"]);
+        fs::write(dir.path(".git/index.lock"), "").unwrap();
+        assert!(revert(&dir, "", "r.md").is_err());
+        assert!(revert(&dir, "", "novo.md").is_err());
+        assert_eq!(read(&dir, "r.md"), "editado");
+        assert_eq!(read(&dir, "novo.md"), "novo");
+
+        // O último commit não pode ser lido
+        let dir = test_repo("safe10_head");
+        fs::write(dir.path("r.md"), "editado").unwrap();
+        let branch = git(&dir, &["symbolic-ref", "HEAD"]);
+        fs::write(dir.path(&format!(".git/{}", branch.trim())), "lixo").unwrap();
+        assert!(revert(&dir, "", "r.md").is_err());
+        assert_eq!(read(&dir, "r.md"), "editado");
+
+        // Pasta sem git, arquivo ignorado e arquivo sem mudança nenhuma a desfazer
+        let dir = TestDir::new("safe10_nogit");
+        fs::write(dir.path("r.md"), "texto").unwrap();
+        assert!(revert(&dir, "", "r.md").is_err());
+        assert_eq!(read(&dir, "r.md"), "texto");
+        let dir = test_repo("safe10_ignored");
+        fs::write(dir.path(".gitignore"), "segredo.md").unwrap();
+        fs::write(dir.path("segredo.md"), "texto").unwrap();
+        assert!(revert(&dir, "", "segredo.md").is_err());
+        assert_eq!(read(&dir, "segredo.md"), "texto");
+        assert!(revert(&dir, "", "nao-existe.md").is_err());
+    }
+
+    #[test]
+    fn safe_11_rollback_error_carries_git_message() {
+        println!("SAFE-11 o erro da reversão traz a mensagem do git");
+        let dir = test_repo("safe11");
+        fs::write(dir.path("r.md"), "editado").unwrap();
+        fs::write(dir.path(".git/index.lock"), "").unwrap();
+        let err = revert(&dir, "", "r.md").unwrap_err();
+        assert!(err.contains("index.lock"), "mensagem do git ausente: {}", err);
+    }
+
+    #[test]
+    fn safe_12_rollback_removes_untracked_and_added() {
+        println!("SAFE-12 reverter remove o arquivo não rastreado ou recém-adicionado");
+        let dir = test_repo("safe12");
+        fs::write(dir.path("solto.md"), "x").unwrap();
+        fs::write(dir.path("add.md"), "x").unwrap();
+        fs::write(dir.path("sub/add2.md"), "x").unwrap();
+        fs::write(dir.path("sub/[s].md"), "x").unwrap();
+        git(&dir, &["add", "add.md", "sub/add2.md"]);
+        fs::write(dir.path("add.md"), "x editado").unwrap();
+
+        revert(&dir, "", "solto.md").unwrap();
+        revert(&dir, "", "add.md").unwrap();
+        // Projeto aberto em uma subpasta do repositório; `[s].md` não é um padrão que casa `s.md`
+        revert(&dir, "sub", "add2.md").unwrap();
+        revert(&dir, "sub", "[s].md").unwrap();
+        assert_eq!(git(&dir, &["status", "--porcelain", "-uall"]), "");
+        assert_eq!(read(&dir, "sub/s.md"), "s1");
+
+        // Repositório ainda sem commit
+        let dir = TestDir::new("safe12_unborn");
+        git(&dir, &["init", "-q"]);
+        fs::write(dir.path("a.md"), "x").unwrap();
+        git(&dir, &["add", "a.md"]);
+        revert(&dir, "", "a.md").unwrap();
+        assert!(!Path::new(&dir.path("a.md")).exists());
+    }
+
+    #[test]
+    fn safe_13_rollback_restores_renamed_file() {
+        println!("SAFE-13 reverter um arquivo renomeado restaura nome e conteúdo do último commit");
+        let dir = test_repo("safe13");
+        git(&dir, &["mv", "r.md", "novo.md"]);
+        revert(&dir, "", "novo.md").unwrap();
+        assert_eq!(read(&dir, "r.md"), "v1");
+        assert_eq!(git(&dir, &["status", "--porcelain", "-uall"]), "");
+
+        // Só a caixa do nome, em um projeto aberto na subpasta
+        git(&dir, &["mv", "sub/s.md", "sub/S.md"]);
+        revert(&dir, "sub", "S.md").unwrap();
+        assert_eq!(read(&dir, "sub/s.md"), "s1");
+        assert_eq!(git(&dir, &["status", "--porcelain", "-uall"]), "");
+        let names: Vec<_> = fs::read_dir(dir.path("sub")).unwrap().map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(names, vec!["s.md"]);
+
+        // O nome antigo já é de outro arquivo: nada é tocado
+        git(&dir, &["mv", "r.md", "novo.md"]);
+        fs::write(dir.path("r.md"), "outro").unwrap();
+        let err = revert(&dir, "", "novo.md").unwrap_err();
+        assert!(err.contains("\"r.md\""), "o erro deve citar o nome antigo: {}", err);
+        assert_eq!(read(&dir, "r.md"), "outro");
+        assert_eq!(read(&dir, "novo.md"), "v1");
+    }
+
+    #[test]
+    fn test_rollback_restores_modified_and_deleted_files() {
+        let dir = test_repo("rollback_ok");
+        fs::write(dir.path("r.md"), "editado").unwrap();
+        fs::remove_file(dir.path("sub/s.md")).unwrap();
+        revert(&dir, "", "r.md").unwrap();
+        revert(&dir, "sub", "s.md").unwrap();
+        assert_eq!(read(&dir, "r.md"), "v1");
+        assert_eq!(read(&dir, "sub/s.md"), "s1");
     }
 
     #[test]

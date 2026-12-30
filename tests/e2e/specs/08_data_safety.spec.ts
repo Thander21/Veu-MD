@@ -208,6 +208,17 @@ test.describe('08_data_safety — Cada edição fica no próprio arquivo', () =>
     });
   }
 
+  test('SAFE-11 reversão que falha mostra a mensagem do git na auditoria', async ({ page }) => {
+    await openVeu(page, { gitChanges: [{ path: 'notas.md', status: 'modified' }] });
+    await page.evaluate(() =>
+      (window as any).__VEU_E2E__.setFailure('rollback_file_changes', "fatal: Unable to create '.git/index.lock'")
+    );
+    await page.getByTitle('Abrir resumo de alterações Git e Diff').click();
+    await page.getByTitle('Reverter alterações deste arquivo (Rollback)').click();
+    await page.getByRole('button', { name: 'Confirmar' }).click();
+    await expect(page.getByText("fatal: Unable to create '.git/index.lock'")).toBeVisible();
+  });
+
   test('SAFE-16 criar por modelo com nome existente mostra o erro e mantém o arquivo', async ({ page }) => {
     await openVeu(page);
     const before = await allFiles(page);
