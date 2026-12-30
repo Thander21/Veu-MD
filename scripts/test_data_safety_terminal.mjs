@@ -13,6 +13,24 @@ const vite = await createServer({
 });
 
 try {
+  const modal = await vite.ssrLoadModule('/src/lib/stores/modalStore.ts');
+  /** @type {any} */
+  let shown;
+  modal.modalStore.subscribe((/** @type {any} */ s) => (shown = s));
+  const nextDialog = () => new Promise((resolve) => setTimeout(resolve, 20));
+  const question = modal.openChoiceModalStore({ title: 'pergunta', message: '', confirmText: 'sim', cancelText: 'depois' });
+  const warning = modal.openAlertModalStore({ title: 'aviso', message: '' });
+  assert.equal(shown.title, 'pergunta', 'um aviso não ocupa o lugar da pergunta');
+  modal.confirmActiveModal();
+  assert.equal(await question, 'confirm');
+  await nextDialog();
+  assert.deepEqual([shown.visible, shown.title], [true, 'aviso'], 'o aviso aparece depois da resposta');
+  modal.confirmActiveModal();
+  await warning;
+  await nextDialog();
+  assert.equal(shown.visible, false);
+  console.log('✓ SAFE-19 nenhum diálogo substitui outro sem resposta');
+
   const { unconfirmedShell, applyMarker, noteWrite, isConfirmedIdle } = await vite.ssrLoadModule(
     '/src/lib/utils/shellState.ts'
   );

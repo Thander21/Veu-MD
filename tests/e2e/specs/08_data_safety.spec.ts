@@ -328,6 +328,29 @@ test.describe('08_data_safety — Cada edição fica no próprio arquivo', () =>
     expect(await fileContent(page, NOTAS)).toBe(NEW_NOTES);
   });
 
+  test('SAFE-19 SAFE-06 a pergunta espera outro diálogo e um aviso não a substitui', async ({ page }) => {
+    await openVeu(page);
+    await typeInTitle(page, primary(page), ' MEU');
+    await page.evaluate(() => (window as any).__VEU_E2E__.setFailure('create_entry', 'Já existe "outra.md"'));
+    await clickNow(page, page.getByTitle('Novo Arquivo').first());
+    await page.locator('.modal-input').fill('outra.md');
+    await changeOnDisk(page, NOTAS, NEW_NOTES);
+    await page.waitForTimeout(1_400);
+    // O nome digitado continua na tela, e o erro da criação entra na fila
+    await expect(page.locator('.modal-input')).toHaveValue('outra.md');
+    await page.locator('.modal-footer .btn-primary').click();
+    for (const _ of [1, 2]) {
+      const question = keepMine(page);
+      const warning = page.locator('.modal-footer').getByRole('button', { name: 'OK' });
+      await expect(question.or(warning)).toBeVisible();
+      await (await question.isVisible() ? question : warning).click();
+      await page.waitForTimeout(300);
+    }
+    await expect.poll(() => fileContent(page, NOTAS)).toContain('# Notas Alpha MEU');
+    await page.evaluate(() => (window as any).__VEU_E2E__.emitEvent('tauri://close-requested', null));
+    await expect.poll(() => callsTo(page, 'plugin:window|destroy')).toBe(1);
+  });
+
   test('SAFE-19 a pergunta adiada volta ao reativar a aba', async ({ page }) => {
     await openVeu(page, { openFirst: [OUTRA] });
     await typeInTitle(page, primary(page), ' MEU');
@@ -557,6 +580,19 @@ test.describe('08_data_safety — Cada edição fica no próprio arquivo', () =>
       expect(Object.keys(await allFiles(page))).not.toContain(path);
     });
   }
+
+  test('SAFE-09 fechar a aba durante a exclusão não recria o arquivo', async ({ page }) => {
+    await openVeu(page);
+    await chooseInTree(page, 'notas.md', /Excluir/);
+    await page.evaluate(() => (window as any).__VEU_E2E__.holdWrites());
+    await clickNow(page, page.locator('.modal-footer .btn-primary'));
+    await typeInTitle(page, primary(page), ' DURANTE');
+    await clickNow(page, page.locator('.tabbar .tab', { hasText: 'notas.md' }).getByTitle('Fechar aba'));
+    await page.evaluate(() => (window as any).__VEU_E2E__.releaseWrites());
+    await expect(page.locator('.tabbar .tab', { hasText: 'notas.md' })).toHaveCount(0);
+    await page.waitForTimeout(1_400);
+    expect(Object.keys(await allFiles(page))).not.toContain(NOTAS);
+  });
 
   test('SAFE-16 criar por modelo com nome existente mostra o erro e mantém o arquivo', async ({ page }) => {
     await openVeu(page);

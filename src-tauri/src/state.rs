@@ -1,3 +1,4 @@
+use crate::utils::process_group::ProcessGroup;
 use notify::RecommendedWatcher;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -17,6 +18,8 @@ pub struct TerminalSession {
     pub writer: Arc<Mutex<Box<dyn Write + Send>>>,
     pub master: Box<dyn portable_pty::MasterPty + Send>,
     pub child: Arc<Mutex<Box<dyn portable_pty::Child + Send + Sync>>>,
+    /// O shell e tudo o que ele iniciou. `None` quando o sistema não permite acompanhar.
+    pub processes: Option<ProcessGroup>,
 }
 
 #[derive(Default)]

@@ -1,4 +1,5 @@
 use crate::state::{AppState, TerminalSession};
+use crate::utils::process_group::ProcessGroup;
 use portable_pty::{native_pty_system, CommandBuilder, PtySize};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -99,6 +100,13 @@ fn build_shell_args(shell_path: &str) -> Vec<&'static str> {
     }
 }
 
+#[cfg(windows)]
+fn group_of(child: &dyn portable_pty::Child) -> Option<ProcessGroup> {
+    let handle = child.as_raw_handle()?;
+    // SAFETY: o handle pertence a `child`, que segue emprestado durante a chamada.
+    ProcessGroup::around(unsafe { std::os::windows::io::BorrowedHandle::borrow_raw(handle) })
+}
+
 #[tauri::command]
 pub fn spawn_terminal(
     app: AppHandle,
@@ -139,6 +147,10 @@ pub fn spawn_terminal(
 
     let child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
     drop(pair.slave);
+    #[cfg(windows)]
+    let processes = group_of(child.as_ref());
+    #[cfg(not(windows))]
+    let processes: Option<ProcessGroup> = None;
 
     let child_arc = Arc::new(Mutex::new(child));
     let child_for_thread = Arc::clone(&child_arc);
@@ -188,6 +200,7 @@ pub fn spawn_terminal(
             writer: writer_arc,
             master: pair.master,
             child: child_arc,
+            processes,
         },
     );
 
@@ -232,70 +245,16 @@ pub fn resize_terminal(
     Ok(())
 }
 
-/// Procura um processo iniciado por `pid`. `None` quando o sistema não informa.
-#[cfg(windows)]
-fn has_child_process(pid: u32) -> Option<bool> {
-    #[repr(C)]
-    struct ProcessEntry32W {
-        size: u32,
-        usage: u32,
-        process_id: u32,
-        default_heap_id: usize,
-        module_id: u32,
-        threads: u32,
-        parent_process_id: u32,
-        priority_base: i32,
-        flags: u32,
-        exe_file: [u16; 260],
-    }
-    #[link(name = "kernel32")]
-    extern "system" {
-        fn CreateToolhelp32Snapshot(flags: u32, process_id: u32) -> isize;
-        fn Process32FirstW(snapshot: isize, entry: *mut ProcessEntry32W) -> i32;
-        fn Process32NextW(snapshot: isize, entry: *mut ProcessEntry32W) -> i32;
-        fn CloseHandle(handle: isize) -> i32;
-    }
-    const TH32CS_SNAPPROCESS: u32 = 0x2;
-    const INVALID_HANDLE_VALUE: isize = -1;
-
-    // SAFETY: `ProcessEntry32W` tem o layout de PROCESSENTRY32W, `size` está preenchido antes da
-    // primeira leitura e o snapshot é fechado uma única vez.
-    unsafe {
-        let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-        if snapshot == INVALID_HANDLE_VALUE {
-            return None;
-        }
-        let mut entry: ProcessEntry32W = std::mem::zeroed();
-        entry.size = std::mem::size_of::<ProcessEntry32W>() as u32;
-        let listed = Process32FirstW(snapshot, &mut entry) != 0;
-        let mut found = false;
-        if listed {
-            loop {
-                found = entry.parent_process_id == pid;
-                if found || Process32NextW(snapshot, &mut entry) == 0 {
-                    break;
-                }
-            }
-        }
-        CloseHandle(snapshot);
-        listed.then_some(found)
-    }
-}
-
-#[cfg(not(windows))]
-fn has_child_process(_pid: u32) -> Option<bool> {
-    None
-}
-
 /// Informa se o shell iniciou processos que ainda existem. Na dúvida responde `true`, para a
 /// interface não encerrar a sessão.
 #[tauri::command(async)]
 pub fn terminal_has_children(state: State<'_, AppState>, term_id: String) -> bool {
-    let pid = state.terminals.lock().ok().and_then(|map| {
-        let child = map.get(&term_id)?.child.try_lock().ok()?;
-        child.process_id()
-    });
-    pid.and_then(has_child_process).unwrap_or(true)
+    let others = state
+        .terminals
+        .lock()
+        .ok()
+        .and_then(|map| map.get(&term_id)?.processes.as_ref()?.has_others());
+    others.unwrap_or(true)
 }
 
 #[tauri::command]
@@ -384,20 +343,36 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn term_03_finds_child_processes() {
-        use std::os::windows::process::CommandExt;
-        const DETACHED_PROCESS: u32 = 0x8;
-        let mut child = std::process::Command::new("ping.exe")
-            .args(["-n", "30", "127.0.0.1"])
-            .creation_flags(DETACHED_PROCESS)
-            .stdout(std::process::Stdio::null())
-            .spawn()
-            .unwrap();
-        let of_parent = has_child_process(std::process::id());
-        let of_child = has_child_process(child.id());
-        child.kill().unwrap();
-        child.wait().unwrap();
-        assert_eq!((of_parent, of_child), (Some(true), Some(false)));
-        println!("TERM-03 um processo filho é encontrado");
+        use std::time::{Duration, Instant};
+        let pty = native_pty_system().openpty(PtySize::default()).unwrap();
+        let mut cmd = CommandBuilder::new("cmd.exe");
+        cmd.arg("/d");
+        let mut shell = pty.slave.spawn_command(cmd).unwrap();
+        let group = group_of(shell.as_ref()).unwrap();
+        let mut output = pty.master.try_clone_reader().unwrap();
+        std::thread::spawn(move || std::io::copy(&mut output, &mut std::io::sink()));
+        let mut stdin = pty.master.take_writer().unwrap();
+        // O ConPTY pergunta a posição do cursor antes de seguir; no app quem responde é o xterm
+        stdin.write_all(b"\x1b[1;1R").unwrap();
+        let becomes = |expected: bool| {
+            let deadline = Instant::now() + Duration::from_secs(15);
+            while group.has_others() != Some(expected) {
+                assert!(Instant::now() < deadline, "esperava has_others = {expected}");
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        };
+        becomes(false);
+        // O `cmd /c` intermediário termina logo, e o ping segue por uns 5 s sem pai vivo
+        stdin.write_all(b"cmd /c start /b ping -n 6 127.0.0.1\r").unwrap();
+        stdin.flush().unwrap();
+        becomes(true);
+        std::thread::sleep(Duration::from_millis(2_000));
+        let orphan_seen = group.has_others();
+        becomes(false);
+        shell.kill().unwrap();
+        shell.wait().unwrap();
+        assert_eq!(orphan_seen, Some(true));
+        println!("TERM-03 TERM-04 um processo iniciado pelo shell é visto mesmo depois que o pai dele termina");
     }
 
     #[cfg(windows)]

@@ -86,7 +86,7 @@ Funções puras em `projectTabs.ts`: `remapTabPaths(tabs, oldPath, newPath)` (ar
 - `src/lib/utils/shellState.ts` (puro): `applyMarker(state, payload)`, `noteWrite(state, data)`, `isConfirmedIdle(state)`. Parado = recebeu `H` alguma vez, o último marcador `A` ou `C` é `A` com 0 jobs, e nenhuma gravação com `\r` ou `\n` depois dele. O estado nasce como não confirmado.
 - `terminalStore.writeTerminalIpc` chama `noteWrite`, então digitação, colagem, Aprovar e injeção passam pelo mesmo ponto. `Ctrl+C`, Abortar e Limpar não mudam esse estado.
 - `TerminalPanel` registra `term.parser.registerOscHandler(133, …)`; um `A` confirmado também zera `runningBySession`.
-- `terminal_has_children(term_id) -> bool`: enumera processos com `CreateToolhelp32Snapshot` (FFI direto, sem dependência nova) e procura filho do shell. Erro, ou fora do Windows, devolve `true`.
+- `terminal_has_children(term_id) -> bool`: o shell nasce em um Job Object sem limites (FFI direto, sem dependência nova, `process_group.rs`), e a resposta é se há processo vivo além dele, mesmo que o pai já tenha terminado. Erro, ou fora do Windows, devolve `true`.
 - `suspendIdleSessions`: todas as sessões, de todos os projetos, com `!runningBySession` e `isConfirmedIdle`; para cada uma, consulta os filhos e, antes de descartar, reconfere painel oculto, Lazy ligado e estado.
 - Sessão ocultada antes do primeiro `A` fica marcada; no primeiro `A`, se o painel segue oculto, é suspensa.
 - `cmd`, `bash` e PowerShell sem PSReadLine nunca são confirmados, logo nunca são encerrados.

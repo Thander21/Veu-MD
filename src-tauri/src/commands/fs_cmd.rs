@@ -358,7 +358,8 @@ pub fn move_entry(source_path: String, destination_folder: String) -> Result<Str
     }
 
     fs::rename(&source_canonical, &target_path).map_err(|e| format!("Erro ao mover item: {}", e))?;
-    Ok(strip_unc_path(&target_path))
+    // Na mesma escrita do pedido, que é a da árvore: por rede ou junção o caminho canônico é outro
+    Ok(dest_folder.join(file_name).to_string_lossy().to_string())
 }
 
 fn copy_dir_all(src: &Path, dst: &Path) -> std::io::Result<()> {
@@ -1280,6 +1281,24 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn safe_08_move_returns_the_path_as_the_caller_writes_it() {
+        println!("SAFE-08 SAFE-09 mover devolve o caminho na mesma escrita da pasta de destino");
+        let dir = TestDir::new("move_spelling");
+        fs::create_dir_all(dir.path("real/pasta")).unwrap();
+        fs::write(dir.path("real/a.md"), "a").unwrap();
+        let link = dir.path("atalho");
+        let made = std::process::Command::new("cmd")
+            .args(["/c", "mklink", "/J", &link, &dir.path("real")])
+            .output()
+            .unwrap();
+        assert!(made.status.success());
+        let moved = move_entry(format!("{link}\\a.md"), format!("{link}\\pasta")).unwrap();
+        assert_eq!(moved, format!("{link}\\pasta\\a.md"));
+        assert_eq!(fs::read_to_string(dir.path("real/pasta/a.md")).unwrap(), "a");
     }
 
     #[test]

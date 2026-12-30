@@ -17,6 +17,9 @@
 - O resultado da busca global não salta para a linha
 - O destaque da busca desloca em linhas com acento
 - O botão Copiar do terminal, sem seleção, lê só as 30 últimas linhas da tela: num painel alto com pouca saída, não copia nada
+- `Ctrl+S` grava a aba do painel primário mesmo com o foco no secundário (visto no código)
+- A reversão recusa arquivo marcado com `git add -N`, sem apagar nada (visto no código)
+- Trabalho em runspace criado à mão no PowerShell não é detectado ao ocultar o terminal (visto no código)
 
 ## Pronto quando
 

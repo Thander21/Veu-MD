@@ -1115,7 +1115,7 @@
   async function commitPendingEdits(getTargets: () => TabItem[] = () => tabs): Promise<boolean> {
     for (;;) {
       flushAllEditors();
-      const pending = getTargets().filter((t) => t.isDirty && t.path && !t.isImage);
+      const pending = getTargets().filter((t) => t.isDirty && t.path && !t.isImage && findTabById(t.id));
       if (pending.length === 0) return true;
       let allSaved = true;
       for (const dt of pending) {
@@ -1184,9 +1184,9 @@
     if (!targetTab || targetTab.isImage) return true;
     if (targetTab.conflict && !overwriteDisk) return resolveConflict(targetTab.id);
     const previous = tabWrites.get(targetTab.id);
-    const write = previous
-      ? previous.then(() => (findTabById(targetTab.id) ? writeTab(targetTab, overwriteDisk) : true))
-      : writeTab(targetTab, overwriteDisk);
+    // Uma aba que deixou de existir, por exclusão do arquivo ou descarte, não volta ao disco
+    const writeIfOpen = () => (findTabById(targetTab.id) ? writeTab(targetTab, overwriteDisk) : Promise.resolve(true));
+    const write = previous ? previous.then(writeIfOpen) : writeIfOpen();
     tabWrites.set(targetTab.id, write);
     const saved = await write;
     if (tabWrites.get(targetTab.id) === write) tabWrites.delete(targetTab.id);
