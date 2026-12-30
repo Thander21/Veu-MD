@@ -316,7 +316,7 @@
 - **Trade-off**: Adiciona `@xterm/addon-canvas` e `@xterm/addon-web-links` como dependências leves oficiais do xterm.
 - **Scope**: src/App.svelte, src/lib/components/TerminalPanel.svelte, package.json, scripts/test_architecture_resilience.mjs.
 - **Date**: 2026-11-13
-- **Status**: active
+- **Status**: active, superseded in part by AD-044 (inicialização de `terminalOpen`)
 
 ---
 
@@ -356,6 +356,26 @@
 - **Trade-off**: Shell ocioso perde cwd/histórico ao fechar o painel; sessão recriada parte do zero. Modo Zen (CSS-only) não suspende. Botão Lazy oferece opt-out com padrão ligado.
 - **Scope**: TerminalPanel.svelte, scripts/test_terminal_lazy_suspend.mjs, .specs/features/terminal-lazy-suspend/.
 - **Date**: 2026-12-13
+- **Status**: active, superseded in part by AD-045 (recorte por projeto e detecção de sessão parada)
+
+---
+
+### AD-044
+- **Decision**: O Veu inicia com o terminal fechado em todos os projetos; o módulo do terminal só é carregado na primeira abertura e, depois disso, nunca é desmontado. Substitui, de AD-039, apenas a inicialização de `terminalOpen` a partir do armazenamento.
+- **Reason**: O terminal reaberto no boot levava a memória de ~100 MB para 151–159 MB (medição de 2026-12-21).
+- **Trade-off**: Quem deixava o terminal aberto precisa abri-lo com um clique.
+- **Scope**: App.svelte, projectStore.ts, TerminalPanel.svelte.
+- **Date**: 2026-12-30
+- **Status**: active
+
+---
+
+### AD-045
+- **Decision**: Ao ocultar o terminal, o modo Lazy encerra as sessões confirmadas como paradas de todos os projetos abertos; sessão que não se consegue confirmar como parada é preservada. Substitui, de AD-043, o recorte "só o projeto ativo" e a detecção por regex de prompt.
+- **Reason**: Pedido do usuário de consumir memória só com o terminal aberto (resposta Q3, "aprovado", 2026-12-30), e a regex encerrava comandos em execução.
+- **Trade-off**: Sessão parada de outro projeto perde pasta atual e histórico; `cmd` e `bash` nunca são suspensos.
+- **Scope**: TerminalPanel.svelte, shellState.ts, pty_cmd.rs.
+- **Date**: 2026-12-30
 - **Status**: active
 
 ---

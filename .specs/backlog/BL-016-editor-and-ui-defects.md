@@ -1,0 +1,22 @@
+# Backlog Item: BL-016 — Defeitos de editor e interface
+
+**Assunto**: Editor / UI
+**Prioridade**: P2 (Média)
+**Status**: Proposto
+**Dependências**: Nenhuma
+**Origem**: Auditoria de 2026-12-21, fora do escopo de `data-safety-and-terminal-on-demand`.
+
+## Achados
+
+- O botão Citação lança `RangeError` (reproduzido fora do app)
+- O Modo Zen não esconde a barra de projetos nem a de status
+- Com a tela dividida, o checkbox altera o painel errado
+- Sublinhado e marca-texto não voltam ao reabrir (reproduzido fora do app)
+- Espaço não fecha o SlashMenu
+- Variáveis CSS inexistentes ignoram o tema
+- O resultado da busca global não salta para a linha
+- O destaque da busca desloca em linhas com acento
+
+## Pronto quando
+
+Cada item tem um teste que falha antes da correção e passa depois.
