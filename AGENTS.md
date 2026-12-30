@@ -39,8 +39,8 @@ O **Veu MD** é um editor de Markdown e texto puro focado em alta velocidade, le
 * **Persistência e Continuidade do Terminal Multi-Projeto:**
   * **NUNCA** destrua `<TerminalPanel>` com `{#key currentFolderPath}` ou `{#if visible}` ao recolher o painel; oculte estritamente via `.hidden` (`display: none`).
   * **Containers DOM Montados Continuamente (`allTabs`)**: A renderização de `.term-wrapper` **NUNCA** deve iterar apenas sobre o projeto ativo (`{#each allTabs as t (t.id)}`), alternando visibilidade via `.hidden`. Desmontar o DOM desconecta permanentemente o `xterm`.
-  * `kill_terminal` no Rust só deve ser disparado ao fechar explicitamente o projeto (`closeProject`), nunca em troca de foco ou minimização.
-  * **Modo Lazy do Terminal (Suspensão de Ociosas)**: ao ocultar o painel (`visible: true → false`), `suspendIdleSessions` descarta frontend xterm + PTY **apenas** das abas ociosas do projeto ativo via `disposeTabResources` (sessões com comando em execução e de outros projetos são preservadas); ao reabrir, `ensureSessionForActiveProject` recria a sessão. Botão `Lazy` na barra desliga a suspensão (opt-out persistido em `veu_terminal_lazy_suspend`, padrão ligado). Scrollback limitado a 500 linhas por aba.
+  * `kill_terminal` no Rust só deve ser disparado ao fechar a sessão ou o projeto (`closeProject`) e pelo Lazy ao ocultar o painel, nunca em troca de foco, de projeto ou minimização.
+  * **Modo Lazy do Terminal (Suspensão de Ociosas)**: ao ocultar o painel (`visible: true → false`), `suspendIdleSessions` descarta frontend xterm + PTY das sessões **confirmadas como paradas**, de todos os projetos abertos, via `disposeTabResources`. Parada = os marcadores `OSC 133` do PowerShell (`pty_cmd.rs`, `shellState.ts`) dizem que está no prompt, sem jobs, e `terminal_has_children` não acha processo filho; **na dúvida a sessão é mantida** (`cmd` e `bash` nunca são encerrados). **NUNCA** decida isso por regex na saída; ao reabrir, `ensureSessionForActiveProject` recria a sessão. Botão `Lazy` na barra desliga a suspensão (opt-out persistido em `veu_terminal_lazy_suspend`, padrão ligado). Scrollback limitado a 500 linhas por aba.
 
 * **Visibilidade do Cursor e Alinhamento em Autocomplete/Ghost Text:**
   * O input deve ter `position: relative; z-index: 2; caret-color: var(--veu-h1-color, #cba6f7)` e o overlay `z-index: 1`, com `line-height` estritamente idêntico (ex: `20px`).
@@ -97,6 +97,7 @@ O **Veu MD** é um editor de Markdown e texto puro focado em alta velocidade, le
   * Declarar `:global(.codemirror-mount-area .cm-scroller)` com `display: flex !important; flex-direction: row !important; align-items: flex-start !important;` para evitar empilhamento vertical no WebView2.
 
 * **Resiliência de Boot do Terminal Multi-Projeto:**
+  * O Veu inicia com o terminal **fechado** em todos os projetos; `App.svelte` só importa `TerminalPanel.svelte` na primeira abertura (`terminalRequested`) e, depois disso, nunca o desmonta. **NUNCA** crie shell nem carregue o xterm antes disso.
   * `<TerminalPanel>` deve orquestrar sessões via `ensureSessionForActiveProject` (em `onMount`, troca de `effectiveProjectId` e `visible`), sem depender apenas de estruturas mutáveis não-reativas como `Set`.
 
 * **Sincronização Tripla de Versão de Release:**

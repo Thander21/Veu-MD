@@ -22,6 +22,11 @@ export function noteShellMarker(termId: string, payload: string): boolean {
   return isShellIdle(termId);
 }
 
+/** O shell ainda não chegou ao primeiro prompt, ou nem foi iniciado. */
+export function isShellStarting(termId: string): boolean {
+  return !shells.get(termId)?.started;
+}
+
 export function isShellIdle(termId: string): boolean {
   const shell = shells.get(termId);
   return !!shell && isConfirmedIdle(shell);

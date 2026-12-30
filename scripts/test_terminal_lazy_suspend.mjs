@@ -50,9 +50,10 @@ export async function run() {
   assert.ok(src.includes('ensureSessionForActiveProject'), 'TerminalPanel deve manter ensureSessionForActiveProject para recriar sessão ao reabrir');
   console.log('✓ LAZY-06: sessão é recriada ao reabrir o painel');
 
-  // LAZY-07: suspensão limitada ao projeto ativo (outros projetos mantêm o DOM montado)
-  assert.ok(suspendSlice.includes('t.projectId') && suspendSlice.includes('effectiveProjectId'), 'suspendIdleSessions deve filtrar apenas abas do projeto ativo');
-  console.log('✓ LAZY-07: suspensão preserva sessões de outros projetos');
+  // LAZY-07: suspensão alcança todos os projetos (AD-045), sem recorte pelo projeto ativo
+  const suspendBody = suspendSlice.slice(0, suspendSlice.indexOf('\n  }'));
+  assert.ok(suspendBody.includes('allTabs.filter(isIdle)') && !suspendBody.includes('effectiveProjectId'), 'suspendIdleSessions deve considerar as abas de todos os projetos');
+  console.log('✓ LAZY-07: suspensão alcança as sessões de todos os projetos');
 
   // LAZY-08: opt-out persiste em localStorage e condiciona a suspensão no hide
   assert.ok(src.includes('veu_terminal_lazy_suspend'), 'TerminalPanel deve persistir o opt-out em veu_terminal_lazy_suspend');

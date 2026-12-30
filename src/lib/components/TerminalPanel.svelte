@@ -55,6 +55,7 @@
     forgetShell,
     noteShellMarker,
     isShellIdle,
+    isShellStarting,
   } from "../stores/terminalStore";
 
   export let projectId: string = "default";
@@ -494,6 +495,7 @@
       term.parser.registerOscHandler(133, (payload) => {
         if (noteShellMarker(id, payload)) {
           runningBySession = { ...runningBySession, [id]: false };
+          if (suspendWhenStarted.delete(id)) suspendIdleSessions();
         }
         return true;
       });
@@ -622,6 +624,7 @@
     tab.unlisten = undefined;
     killTerminalIpc(id).catch(() => {});
     forgetShell(id);
+    suspendWhenStarted.delete(id);
     delete terminalContainers[id];
     delete outputTailBySession[id];
     delete exitedBySession[id];
@@ -635,17 +638,19 @@
   // Tempo para um comando digitado adiantado, que o shell só lê depois do prompt, se revelar
   const IDLE_SETTLE_MS = 300;
 
-  // Modo lazy: ao ocultar o painel, suspende as sessões do projeto ativo
+  // Sessões ocultadas durante a criação: são suspensas se chegarem ao primeiro
+  // prompt com o painel ainda oculto.
+  const suspendWhenStarted = new Set<string>();
+
+  // Modo lazy: ao ocultar o painel, suspende as sessões de todos os projetos
   // (frontend + PTY) para devolver memória, mas só as que o shell confirma
   // estarem paradas e sem processos filhos; na dúvida, a sessão é mantida.
   // Ao reabrir, ensureSessionForActiveProject recria a sessão do projeto.
   async function suspendIdleSessions() {
-    const pId = effectiveProjectId;
+    allTabs.filter((t) => isShellStarting(t.id)).forEach((t) => suspendWhenStarted.add(t.id));
     const hasExited = (t: TermTab) => exitedBySession[t.id] !== undefined;
-    // Abas ainda sem termInstance estão com spawn em voo: ignoradas aqui e
-    // suspensas no próximo ciclo de ocultar, após a criação concluir.
     const isIdle = (t: TermTab) =>
-      t.projectId === pId && !runningBySession[t.id] && !!t.termInstance && (hasExited(t) || isShellIdle(t.id));
+      !runningBySession[t.id] && !!t.termInstance && (hasExited(t) || isShellIdle(t.id));
     const candidates = allTabs.filter(isIdle);
     if (candidates.length === 0) return;
     await new Promise((resolve) => scheduleTimer(() => resolve(undefined), IDLE_SETTLE_MS));
@@ -659,12 +664,12 @@
     });
     const suspendedIds = new Set(idleTabs.map((t) => t.id));
     allTabs = allTabs.filter((t) => !suspendedIds.has(t.id));
-    const activeId = projectActiveTermId[pId];
-    if (activeId && suspendedIds.has(activeId)) {
-      const remaining = allTabs.filter((t) => t.projectId === pId);
-      projectActiveTermId[pId] = remaining[0]?.id || "";
-      projectActiveTermId = { ...projectActiveTermId };
+    for (const [pId, activeId] of Object.entries(projectActiveTermId)) {
+      if (suspendedIds.has(activeId)) {
+        projectActiveTermId[pId] = allTabs.find((t) => t.projectId === pId)?.id || "";
+      }
     }
+    projectActiveTermId = { ...projectActiveTermId };
     updateStatusNotify();
   }
 
@@ -823,6 +828,7 @@
     const projectChanged = effectiveProjectId !== previousEffectiveProjectId;
     prevVisible = true;
     previousEffectiveProjectId = effectiveProjectId;
+    suspendWhenStarted.clear();
 
     if (visibilityChanged || projectChanged || currentTabs.length === 0) {
       ensureSessionForActiveProject();
@@ -834,8 +840,11 @@
     }
   } else if (!visible && prevVisible) {
     prevVisible = false;
+    // Ir para um projeto de terminal fechado não é ocultar: nada é encerrado
+    const switchedProject = effectiveProjectId !== previousEffectiveProjectId;
+    previousEffectiveProjectId = effectiveProjectId;
     if (lazySuspendEnabled) {
-      suspendIdleSessions();
+      if (!switchedProject) suspendIdleSessions();
     }
   }
 

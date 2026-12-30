@@ -55,6 +55,8 @@ try {
   foreign = applyMarker(foreign, 'A');
   assert.equal(isConfirmedIdle(foreign), false, 'marcador que não é desta sessão');
   assert.equal(idleAfter('H', 'A;0', '> texto'), true, 'texto ainda não enviado');
+  assert.equal(idleAfter('> claude\r', 'H', 'A;0'), false, 'linha enviada antes do primeiro prompt');
+  assert.equal(idleAfter('> claude\r', 'H', 'A;0', 'C', 'A;0'), true, 'a linha adiantada já rodou');
   console.log('✓ TERM-04 sem confirmação completa o shell não é tratado como parado');
 } finally {
   await vite.close();

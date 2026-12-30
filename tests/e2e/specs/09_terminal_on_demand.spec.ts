@@ -224,3 +224,109 @@ test.describe('09_terminal_on_demand — Ocultar o terminal nunca encerra trabal
     await hideAndExpectKept(page);
   });
 });
+
+test.describe('09_terminal_on_demand — Lazy em todos os projetos', () => {
+  /** Últimas linhas do terminal visível, pelo botão de copiar. */
+  async function visibleOutput(page: Page): Promise<string> {
+    await page.evaluate(() => {
+      Object.defineProperty(navigator.clipboard, 'writeText', {
+        configurable: true,
+        value: async (text: string) => ((window as any).__copied = text),
+      });
+    });
+    await page.locator('.terminal-root').getByTitle(/^Copiar/).click();
+    return page.evaluate(() => (window as any).__copied);
+  }
+
+  async function goTo(page: Page, project: string, file: string) {
+    await projectButton(page, project).click();
+    await expect(inTree(page, file)).toBeVisible();
+  }
+
+  test('TERM-05 running sessions of every project come back with their output', async ({ page }) => {
+    await openVeu(page, { twoProjects: true });
+    // Com um arquivo aberto o painel fica baixo, e o botão de copiar alcança todas as linhas
+    await inTree(page, 'notas.md').click();
+    const alpha = await openIdleTerminal(page);
+    await sendLine(page, 'servir');
+    await alpha.emit(`${running(alpha.id)}\r\nservindo alpha`);
+    await goTo(page, 'beta', 'readme.md');
+    const beta = await openIdleTerminal(page);
+    await sendLine(page, 'servir');
+    await beta.emit(`${running(beta.id)}\r\nservindo beta`);
+
+    await hideAndExpectKept(page);
+    await alpha.emit('\r\nmais uma linha');
+    await toggleButton(page).click();
+    await expect(terminalInput(page)).toBeVisible();
+    expect(await visibleOutput(page)).toContain('servindo beta');
+    await goTo(page, 'alpha', 'notas.md');
+    await expect(terminalInput(page)).toBeVisible();
+    expect(await visibleOutput(page)).toMatch(/servindo alpha\s+mais uma linha/);
+    expect(await spawns(page)).toHaveLength(2);
+  });
+
+  test('TERM-06 hiding ends the idle shells of every project and reopening starts a new one', async ({ page }) => {
+    await openVeu(page, { twoProjects: true });
+    const alpha = await openIdleTerminal(page);
+    await goTo(page, 'beta', 'readme.md');
+    const beta = await openIdleTerminal(page);
+    await toggleButton(page).click();
+    await expect.poll(async () => (await killed(page)).sort()).toEqual([alpha.id, beta.id].sort());
+
+    await toggleButton(page).click();
+    await expect(terminalInput(page)).toBeVisible();
+    await settle(page);
+    expect(await spawns(page)).toHaveLength(3);
+  });
+
+  test('TERM-06 only the Lazy mode and hiding end shells, not switching projects', async ({ page }) => {
+    await openVeu(page, { twoProjects: true });
+    await openIdleTerminal(page);
+    await goTo(page, 'beta', 'readme.md');
+    await expect(panel(page)).toBeHidden();
+    await settle(page);
+    expect(await killed(page)).toEqual([]);
+
+    await goTo(page, 'alpha', 'notas.md');
+    await panel(page).getByTitle(/^Lazy ligado/).click();
+    await hideAndExpectKept(page);
+  });
+
+  test('TERM-07 a session hidden while it is created ends at its first prompt', async ({ page }) => {
+    await openVeu(page);
+    await toggleButton(page).click();
+    await expect.poll(async () => (await spawns(page)).length).toBe(1);
+    const [{ termId }] = await spawns(page);
+    await hideAndExpectKept(page);
+    await emitMockTerminalOutput(page, termId, hooked(termId) + prompt(termId));
+    await expect.poll(() => killed(page)).toEqual([termId]);
+  });
+
+  test('TERM-07 the panel closed before the shell exists also ends it at the first prompt', async ({ page }) => {
+    await openVeu(page);
+    await openIdleTerminal(page);
+    await panel(page).getByTitle('Nova Sessão do Terminal').click();
+    await toggleButton(page).evaluate((el) => (el as HTMLElement).click());
+    await expect.poll(async () => (await spawns(page)).length).toBe(2);
+    const { termId } = (await spawns(page))[1];
+    await settle(page);
+    expect(await killed(page)).not.toContain(termId);
+    await emitMockTerminalOutput(page, termId, hooked(termId) + prompt(termId));
+    await expect.poll(() => killed(page)).toContain(termId);
+  });
+
+  test('TERM-07 a session reopened before its first prompt is kept', async ({ page }) => {
+    await openVeu(page);
+    await toggleButton(page).click();
+    await expect.poll(async () => (await spawns(page)).length).toBe(1);
+    const [{ termId }] = await spawns(page);
+    await toggleButton(page).click();
+    await expect(panel(page)).toBeHidden();
+    await toggleButton(page).click();
+    await expect(terminalInput(page)).toBeVisible();
+    await emitMockTerminalOutput(page, termId, hooked(termId) + prompt(termId));
+    await settle(page);
+    expect(await killed(page)).toEqual([]);
+  });
+});

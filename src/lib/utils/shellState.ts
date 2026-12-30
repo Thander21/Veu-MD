@@ -8,26 +8,31 @@ export interface ShellState {
   readonly id: string;
   readonly hooked: boolean;
   readonly atPrompt: boolean;
+  /** Já mostrou o primeiro prompt. */
+  readonly started: boolean;
+  /** Uma linha foi enviada antes do primeiro prompt e o shell ainda não a leu. */
+  readonly lineWaiting: boolean;
 }
 
 export function unconfirmedShell(id: string): ShellState {
-  return { id, hooked: false, atPrompt: false };
+  return { id, hooked: false, atPrompt: false, started: false, lineWaiting: false };
 }
 
 export function applyMarker(state: ShellState, payload: string): ShellState {
   const [kind, id, jobs] = payload.split(';');
   if (id !== state.id) return state;
   if (kind === 'H') return { ...state, hooked: true };
-  if (kind === 'A') return { ...state, atPrompt: jobs === '0' };
-  if (kind === 'C') return { ...state, atPrompt: false };
+  if (kind === 'A') return { ...state, started: true, atPrompt: jobs === '0' };
+  if (kind === 'C') return { ...state, atPrompt: false, lineWaiting: false };
   return state;
 }
 
 /** Uma linha enviada pode iniciar um comando antes de o shell avisar. */
 export function noteWrite(state: ShellState, data: string): ShellState {
-  return /[\r\n]/.test(data) ? { ...state, atPrompt: false } : state;
+  if (!/[\r\n]/.test(data)) return state;
+  return { ...state, atPrompt: false, lineWaiting: state.lineWaiting || !state.started };
 }
 
 export function isConfirmedIdle(state: ShellState): boolean {
-  return state.hooked && state.atPrompt;
+  return state.hooked && state.atPrompt && !state.lineWaiting;
 }

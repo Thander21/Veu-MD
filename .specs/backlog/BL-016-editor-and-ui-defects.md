@@ -16,6 +16,7 @@
 - Variáveis CSS inexistentes ignoram o tema
 - O resultado da busca global não salta para a linha
 - O destaque da busca desloca em linhas com acento
+- O botão Copiar do terminal, sem seleção, lê só as 30 últimas linhas da tela: num painel alto com pouca saída, não copia nada
 
 ## Pronto quando
 

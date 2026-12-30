@@ -38,7 +38,7 @@
 - [x] **S11** O Veu sabe quando o shell está parado - TERM-01, TERM-02, TERM-03, TERM-04
   Where: `pty_cmd.rs`, `shellState.ts`, `terminalStore.ts`, `TerminalPanel.svelte`, `scripts/live_terminal_safety.mjs`
   Gate also runs: `"$USERPROFILE/.cargo/bin/cargo.exe" test --manifest-path src-tauri/Cargo.toml`
-- [ ] **S12** Lazy em todos os projetos - TERM-05, TERM-06, TERM-07
+- [x] **S12** Lazy em todos os projetos - TERM-05, TERM-06, TERM-07
   Where: `TerminalPanel.svelte`, `AGENTS.md`; repoint `test_terminal_lazy_suspend.mjs:54`
 
 ## Handoff
