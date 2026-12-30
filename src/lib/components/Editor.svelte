@@ -15,9 +15,10 @@
   import type { HeadingItem } from '../types';
   import { hasMod } from '../utils/keyboard';
 
+  export let documentId: string;
   export let content: string = '';
   export let isMarkdown: boolean = true;
-  export let onChange: (newContent: string) => void;
+  export let onChange: (newContent: string, documentId: string) => void;
   export let onHeadingsChange: (headings: HeadingItem[]) => void;
   export let onStatsChange: (stats: { words: number; chars: number; tokens: number; readTime: string }) => void;
   export let onEditorReady: (view: EditorView) => void;
@@ -31,6 +32,8 @@
   let editorContainer: HTMLDivElement;
   let scrollAreaEl: HTMLDivElement;
   let editorView: EditorView | null = null;
+  // Capturado na montagem: ao desmontar, a prop já aponta para o próximo documento
+  let mountedDocumentId = documentId;
 
   // Estados dos menus flutuantes
   let floatingVisible = false;
@@ -110,7 +113,7 @@
     pendingDocChanged = false;
     const doc = editorView.state.doc;
     const newContent = isMarkdown ? veuMarkdownSerializer.serialize(doc) : serializePlainText(doc);
-    onChange(newContent);
+    onChange(newContent, mountedDocumentId);
   }
 
   function cancelPendingChange() {
@@ -174,7 +177,7 @@
     const newState = createEditorState(newContent, handleSelection, () => focusMode);
     editorView.updateState(newState);
     recalculateDocumentMetrics(editorView);
-    onChange(newContent);
+    onChange(newContent, mountedDocumentId);
   }
 
   function initEditor() {
@@ -183,6 +186,7 @@
       editorView.destroy();
     }
 
+    mountedDocumentId = documentId;
     const state = createEditorState(content, handleSelection, () => focusMode);
 
     editorView = new EditorView(editorContainer, {

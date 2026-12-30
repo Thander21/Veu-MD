@@ -3,16 +3,26 @@ import { createSampleProjects, SAMPLE_FILES, SAMPLE_TREES } from './sampleWorksp
 
 export interface MockIpcOptions {
   twoProjects?: boolean;
+  /** Arquivos extras de `/workspace/alpha` (caminho e conteúdo), também listados na árvore. */
+  files?: Record<string, string>;
+  /** Resposta do seletor de pasta ou arquivo. */
+  dialogResult?: string;
 }
 
 export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
   const projects = createSampleProjects(Boolean(options.twoProjects));
+  const initialFiles = { ...SAMPLE_FILES, ...options.files };
+  const alphaTree = [...SAMPLE_TREES['/workspace/alpha']];
+  for (const path of Object.keys(options.files ?? {})) {
+    const name = path.split('/').pop()!;
+    alphaTree.push({ name, path, is_dir: false, extension: name.split('.').pop()!, children: null });
+  }
 
   await page.route('https://fonts.googleapis.com/**', (route) => route.abort());
   await page.route('https://fonts.gstatic.com/**', (route) => route.abort());
 
   await page.addInitScript(
-    ({ initialProjects, initialTrees, initialFiles }) => {
+    ({ initialProjects, initialTrees, initialFiles, dialogResult }) => {
       localStorage.setItem('veu_open_projects', JSON.stringify(initialProjects));
       localStorage.setItem('veu_active_project_id', initialProjects[0].id);
       localStorage.setItem('veu_recent_projects', JSON.stringify([]));
@@ -23,6 +33,7 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
       const eventListeners: Record<string, number[]> = {};
       const writtenTerminalInputs: Array<{ termId: string; data: string }> = [];
       const spawnedTerminals: string[] = [];
+      const calls: Array<{ cmd: string; args: any }> = [];
       let nextCallbackId = 1;
 
       function dispatchEvent(eventName: string, payload: any) {
@@ -40,6 +51,8 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
         getWrittenInputs: () => [...writtenTerminalInputs],
         getSpawnedTerminals: () => [...spawnedTerminals],
         getFileContent: (filePath: string) => files[filePath],
+        getFiles: () => ({ ...files }),
+        getCalls: (cmd: string) => calls.filter((c) => c.cmd === cmd).map((c) => c.args),
       };
 
       (window as any).__TAURI_INTERNALS__ = {
@@ -60,6 +73,7 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
           callbacks.delete(id);
         },
         invoke: async (cmd: string, args: any = {}) => {
+          calls.push({ cmd, args });
           if (cmd === 'plugin:event|listen') {
             const eventName = args.event;
             const handlerId = args.handler;
@@ -83,6 +97,9 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
           if (cmd === 'write_text_file') {
             files[args.path] = args.content;
             return null;
+          }
+          if (cmd === 'plugin:dialog|open') {
+            return dialogResult;
           }
           if (cmd === 'file_exists') {
             return Object.prototype.hasOwnProperty.call(files, args.path);
@@ -112,7 +129,12 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
         },
       };
     },
-    { initialProjects: projects, initialTrees: SAMPLE_TREES, initialFiles: SAMPLE_FILES }
+    {
+      initialProjects: projects,
+      initialTrees: { ...SAMPLE_TREES, '/workspace/alpha': alphaTree },
+      initialFiles,
+      dialogResult: options.dialogResult ?? null,
+    }
   );
 }
 

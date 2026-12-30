@@ -88,8 +88,8 @@ console.log('✓ PERF-02 AC4: handleSelectTab strips YAML frontmatter via extrac
 // PERF-02 AC5: unified content change handler used for both panes
 assert.ok(
   appSvelte.includes('function updateTabContent(') &&
-    appSvelte.includes('updateTabContent(activeTab, newMarkdown)') &&
-    appSvelte.includes('updateTabContent(secondaryTab, newMarkdown)'),
+    appSvelte.split('updateTabContent(documentId, newMarkdown)').length === 3 &&
+    appSvelte.includes('onContentChange={handleSecondaryEditorContentChange}'),
   'App.svelte deve unificar handleEditorContentChange e handleSecondaryEditorContentChange em updateTabContent'
 );
 console.log('✓ PERF-02 AC5: unified content change handler used for both panes');

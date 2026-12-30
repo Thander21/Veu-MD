@@ -10,7 +10,7 @@
 
 ## Slices
 
-- [ ] **S1** Cada texto é gravado no arquivo em que foi digitado - SAFE-01, SAFE-02
+- [x] **S1** Cada texto é gravado no arquivo em que foi digitado - SAFE-01, SAFE-02
   Where: `Editor.svelte`, `CodeViewer.svelte`, `App.svelte`, `mockIpc.ts`, novo `08_data_safety.spec.ts`; repoint `test_performance_refactoring.mjs:91-92`, `test_escopo_fixes_e_essenciais.mjs:139`
 - [ ] **S2** Troca para `.txt`, dois painéis e imagem colada - SAFE-03, SAFE-04, SAFE-05
   Where: `Editor.svelte`, `App.svelte`

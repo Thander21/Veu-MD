@@ -5,13 +5,15 @@
   import { formatDocument } from '../utils/codeFormatter';
   import { getTheme } from '../theme/themeStore';
 
+  export let documentId: string;
   export let content: string = '';
   export let fileName: string = '';
   export let filePath: string = '';
-  export let onContentChange: ((newContent: string) => void) | undefined = undefined;
+  export let onContentChange: ((newContent: string, documentId: string) => void) | undefined = undefined;
 
   let containerEl: HTMLDivElement;
   let view: EditorView | null = null;
+  const mountedDocumentId = documentId;
   let copied = false;
   let copyTimeout: ReturnType<typeof setTimeout> | null = null;
   let isVisualFormatted = false;
@@ -231,7 +233,7 @@
               content = val;
               isVisualFormatted = false;
               if (onContentChange) {
-                onContentChange(val);
+                onContentChange(val, mountedDocumentId);
               }
             }
           }
@@ -294,7 +296,7 @@
     if (res.success && res.formattedText && res.formattedText !== content) {
       content = res.formattedText;
       if (onContentChange) {
-        onContentChange(content);
+        onContentChange(content, mountedDocumentId);
       }
       if (view) {
         view.dispatch({

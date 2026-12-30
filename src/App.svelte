@@ -286,9 +286,8 @@
     }
 
     if (saveCurrent && $activeProjectIdStore) {
-      if (activeTab?.isDirty) {
-        await saveCurrentFile();
-      }
+      await commitPendingEdits();
+      if (isSwitchingProject) return;
       snapshotCurrentProject();
       // Preserva em cache a árvore do projeto anterior
       if (fileTree && fileTree.length > 0 && $activeProjectIdStore) {
@@ -350,7 +349,8 @@
 
     const name = normPath.split(/[\\/]/).filter(Boolean).pop() || normPath;
 
-    // Snapshot do projeto atual antes de criar novo
+    // Grava e faz snapshot do projeto atual antes de criar novo
+    await commitPendingEdits();
     snapshotCurrentProject();
 
     const newProject: ProjectWorkspace = {
@@ -375,6 +375,10 @@
   async function closeProject(projectId: string) {
     const idx = $openProjectsStore.findIndex((p) => p.id === projectId);
     if (idx === -1) return;
+
+    const closingTabs = () =>
+      projectId === $activeProjectIdStore ? tabs : $openProjectsStore.find((p) => p.id === projectId)?.tabs || [];
+    await commitPendingEdits(closingTabs);
 
     // Encerra imediatamente as sessões PTY associadas a este projeto no backend Rust (Decision 2 / AC-ADV-003)
     if (terminalPanelRef) {
@@ -512,10 +516,11 @@
     });
 
     // Flush de auto-save pendente antes de fechar a janela nativa
-    const unlistenClose = await getCurrentWindow().onCloseRequested(async () => {
+    const unlistenClose = await getCurrentWindow().onCloseRequested(async (_event) => {
       try {
+        flushAllEditors();
         clearAllTabAutoSaves();
-        const dirtyTabs = tabs.filter((t) => t.isDirty && t.path && !t.isImage);
+        const dirtyTabs = allOpenTabs().filter((t) => t.isDirty && t.path && !t.isImage);
         for (const dt of dirtyTabs) {
           await saveTab(dt);
         }
@@ -751,9 +756,7 @@
         content = await fsService.readTextFile(filePath);
       }
 
-      if (activeTab && activeTab.isDirty && currentFolderPath) {
-        await saveTab(activeTab);
-      }
+      await commitPendingEdits();
 
       const isMarkdown = fileName.endsWith('.md') || fileName.endsWith('.markdown') || fileName.endsWith('.txt');
       const isCode = !isMarkdown && !isImg;
@@ -1079,17 +1082,56 @@
     }
   }
 
-  async function saveTab(targetTab: TabItem | null | undefined) {
-    if (!targetTab || targetTab.isImage) return;
+  /** Abas de todos os projetos abertos, uma vez cada, com as do projeto ativo primeiro. */
+  function allOpenTabs(): TabItem[] {
+    const byId = new Map<string, TabItem>();
+    for (const t of [...tabs, ...$openProjectsStore.flatMap((p) => p.tabs || [])]) {
+      if (!byId.has(t.id)) byId.set(t.id, t);
+    }
+    return [...byId.values()];
+  }
+
+  function findTabById(tabId: string): TabItem | null {
+    return allOpenTabs().find((t) => t.id === tabId) || null;
+  }
+
+  /** Grava as edições pendentes, inclusive as digitadas durante a gravação. Falso se alguma falhou. */
+  async function commitPendingEdits(getTargets: () => TabItem[] = () => tabs): Promise<boolean> {
+    for (;;) {
+      flushAllEditors();
+      const pending = getTargets().filter((t) => t.isDirty && t.path && !t.isImage);
+      if (pending.length === 0) return true;
+      let allSaved = true;
+      for (const t of pending) {
+        allSaved = (await saveTab(t)) && allSaved;
+      }
+      if (!allSaved) return false;
+    }
+  }
+
+  // Gravações de uma mesma aba correm uma por vez, para a mais nova ser sempre a última
+  const tabWrites = new Map<string, Promise<boolean>>();
+
+  async function saveTab(targetTab: TabItem | null | undefined): Promise<boolean> {
+    if (!targetTab || targetTab.isImage) return true;
+    const previous = tabWrites.get(targetTab.id);
+    const write = previous ? previous.then(() => writeTab(targetTab)) : writeTab(targetTab);
+    tabWrites.set(targetTab.id, write);
+    const saved = await write;
+    if (tabWrites.get(targetTab.id) === write) tabWrites.delete(targetTab.id);
+    return saved;
+  }
+
+  async function writeTab(targetTab: TabItem): Promise<boolean> {
     if (!currentFolderPath) {
       notifyUser('Selecione uma pasta para salvar arquivos.', 4000);
-      return;
+      return false;
     }
     if (!targetTab.path && currentFolderPath) {
       const sep = currentFolderPath.includes('/') ? '/' : '\\';
       targetTab.path = `${currentFolderPath}${sep}${targetTab.title}`;
     }
-    if (!targetTab.path) return;
+    if (!targetTab.path) return false;
 
     // Propaga digitação ainda debounced antes de ler o conteúdo
     flushAllEditors();
@@ -1112,9 +1154,11 @@
       if (currentFolderPath) {
         diffAuditStore.refreshStatus(currentFolderPath);
       }
+      return true;
     } catch (err) {
       console.error('Erro ao salvar aba:', err);
       notifyUser(`Erro ao salvar "${targetTab.title}": ${String(err)}`, 5000);
+      return false;
     }
   }
 
@@ -1122,7 +1166,8 @@
     await saveTab(activeTab);
   }
 
-  function updateTabContent(targetTab: TabItem | null, newMarkdown: string) {
+  function updateTabContent(documentId: string, newMarkdown: string) {
+    const targetTab = findTabById(documentId);
     if (!targetTab) return;
     if (targetTab.content !== newMarkdown) {
       targetTab.content = newMarkdown;
@@ -1137,7 +1182,7 @@
 
         const tabId = targetTab.id;
         scheduleTabAutoSave(tabId, () => {
-          const t = tabs.find((x) => x.id === tabId);
+          const t = findTabById(tabId);
           if (t && t.isDirty) {
             saveTab(t);
           }
@@ -1146,12 +1191,17 @@
     }
   }
 
-  function handleEditorContentChange(newMarkdown: string) {
-    updateTabContent(activeTab, newMarkdown);
+  function handleEditorContentChange(newMarkdown: string, documentId: string) {
+    updateTabContent(documentId, newMarkdown);
   }
 
-  function handleSecondaryEditorContentChange(newMarkdown: string) {
-    updateTabContent(secondaryTab, newMarkdown);
+  function handleSecondaryEditorContentChange(newMarkdown: string, documentId: string) {
+    updateTabContent(documentId, newMarkdown);
+  }
+
+  async function handleSelectSecondaryTab(tabId: string) {
+    await commitPendingEdits();
+    secondaryTabId = tabId;
   }
 
   function toggleSplitView() {
@@ -1203,10 +1253,11 @@
   async function closeTab(tabId: string) {
     const tabToClose = tabs.find((t) => t.id === tabId);
     if (tabToClose) {
+      flushAllEditors();
       clearTabAutoSave(tabId);
       // Flush imediato de alterações não salvas antes de fechar a aba
       if (tabToClose.isDirty && currentFolderPath) {
-        await saveTab(tabToClose);
+        await commitPendingEdits(() => [tabToClose]);
       }
     }
 
@@ -1561,6 +1612,7 @@
               {:else if activeTab.isCode || (!activeTab.isMarkdown && !activeTab.isImage)}
                 {#key activeTab.id}
                   <CodeViewer
+                    documentId={activeTab.id}
                     content={activeTab.content}
                     fileName={activeTab.title}
                     filePath={activeTab.path}
@@ -1574,6 +1626,7 @@
                 {#key activeTab.id}
                   <Editor
                     bind:this={editorRef}
+                    documentId={activeTab.id}
                     content={activeTab.content}
                     isMarkdown={activeTab.isMarkdown}
                     {typewriterMode}
@@ -1626,7 +1679,7 @@
                     class="secondary-tab-select"
                     value={secondaryTabId}
                     on:change={(e) => {
-                      secondaryTabId = (e.target as HTMLSelectElement).value;
+                      handleSelectSecondaryTab((e.target as HTMLSelectElement).value);
                     }}
                   >
                     {#each tabs as t (t.id)}
@@ -1670,6 +1723,7 @@
                 {:else if secondaryTab.isCode || (!secondaryTab.isMarkdown && !secondaryTab.isImage)}
                   {#key secondaryTab.id}
                     <CodeViewer
+                      documentId={secondaryTab.id}
                       content={secondaryTab.content}
                       fileName={secondaryTab.title}
                       filePath={secondaryTab.path}
@@ -1683,6 +1737,7 @@
                   {#key secondaryTab.id}
                     <Editor
                       bind:this={secondaryEditorRef}
+                      documentId={secondaryTab.id}
                       content={secondaryTab.content}
                       isMarkdown={secondaryTab.isMarkdown}
                       {typewriterMode}

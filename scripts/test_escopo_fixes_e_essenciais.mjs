@@ -136,7 +136,7 @@ assert.match(appSrc, /onInsertImage=\{handleInsertImageFromPicker\}/, 'App.svelt
 console.log('✓ PASSOU: FEAT-02 botão Inserir Imagem Local conectado a handleInsertImageFromPicker');
 
 // C17 & C18: FEAT-03 - flush de autoSaveTimeouts em onCloseRequested e erro visível em saveTab
-assert.match(appSrc, /onCloseRequested\(async\s*\(\)\s*=>\s*\{[\s\S]*?clearAllTabAutoSaves\(\)[\s\S]*?await\s+saveTab\(dt\)/, 'App.svelte deve limpar os auto-saves via o store e salvar dirtyTabs em onCloseRequested');
+assert.match(appSrc, /onCloseRequested\(async\s*\(\w+\)\s*=>\s*\{[\s\S]*?clearAllTabAutoSaves\(\)[\s\S]*?await\s+saveTab\(dt\)/, 'App.svelte deve limpar os auto-saves via o store e salvar dirtyTabs em onCloseRequested');
 console.log('✓ PASSOU: FEAT-03 flush de auto-saves via store em onCloseRequested');
 
 assert.match(appSrc, /async\s+function\s+saveTab[\s\S]*?catch\s*\(err\)\s*\{[\s\S]*?notifyUser\(`Erro ao salvar/, 'saveTab deve exibir aviso visível em statusNotification ao falhar');
