@@ -99,7 +99,7 @@ Funções puras em `projectTabs.ts`: `remapTabPaths(tabs, oldPath, newPath)` (ar
 
 ### Medição de memória (TERM-12)
 
-`scripts/measure_boot_memory.mjs`: perfil WebView2 isolado, grava o projeto com este repositório, 5 abas e terminal aberto, reinicia, espera 30 s, soma a memória privada (`WorkingSetPrivate`) da árvore de processos; 3 vezes, mediana.
+`scripts/measure_boot_memory.mjs`: perfil WebView2 isolado, grava o projeto com este repositório, 5 abas e terminal aberto, reinicia, espera 30 s, soma a memória privada (`WorkingSetPrivate`) da árvore de processos; 3 vezes, mediana. Cada medição mostra o papel e a memória de cada processo, o heap e os maiores scripts da página, e falha se houver um shell.
 
 ## Must never
 

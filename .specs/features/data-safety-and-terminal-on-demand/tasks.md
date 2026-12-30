@@ -33,7 +33,7 @@
   Where: `App.svelte`, `projectTabs.ts`
 - [x] **S9** Terminal só quando aberto - TERM-08, TERM-09, TERM-10, TERM-11
   Where: `projectStore.ts`, `App.svelte`, `TerminalPanel.svelte`, novo `09_terminal_on_demand.spec.ts`
-- [ ] **S10** Estado por projeto e teto de memória - TERM-12, TERM-13
+- [x] **S10** Estado por projeto e teto de memória - TERM-12, TERM-13
   Where: `scripts/measure_boot_memory.mjs`
 - [x] **S11** O Veu sabe quando o shell está parado - TERM-01, TERM-02, TERM-03, TERM-04
   Where: `pty_cmd.rs`, `shellState.ts`, `terminalStore.ts`, `TerminalPanel.svelte`, `scripts/live_terminal_safety.mjs`
@@ -43,6 +43,6 @@
 
 ## Handoff
 
-**Settled mid-build:** none
+**Settled mid-build:** TERM-12: teto de memória no início passa de 120 MB para 200 MB, e a medição mostra o que consome - user: "teto de 200 mas vamso sempre entendendo o que esta consumindo"
 **Dispatched:** none
 **Walked:** none

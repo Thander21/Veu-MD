@@ -10,7 +10,7 @@ A auditoria de 2026-12-21 reproduziu, no exe de release 1.0.1, caminhos em que o
 
 - [ ] Nenhuma edição, reversão, renomeação ou criação altera um arquivo que o usuário não escolheu
 - [ ] Nenhum comando em execução é encerrado ao ocultar o terminal
-- [ ] Boot com projeto que foi fechado com o terminal aberto: no máximo 120 MB (TERM-12)
+- [ ] Boot com projeto que foi fechado com o terminal aberto: no máximo 200 MB (TERM-12)
 - [ ] Nenhum shell e nenhum código do xterm antes da primeira abertura do terminal
 
 ## Out of Scope
@@ -70,6 +70,7 @@ Every ambiguity is resolved or recorded here - nothing is left silently unclear.
 - Q4 arquivo muda no disco com texto não salvo: "Perguntar (Recomendado)" - criteria SAFE-19, SAFE-20, SAFE-21
 - Q5 gravação falha ao fechar aba, projeto ou janela: "Confirmar descarte (Recomendado)" - criteria SAFE-06
 - Q6 trazer a correção do monitor de arquivos para esta entrega: "Incluir (Recomendado)" - criteria SAFE-07, SAFE-22
+- Q7 teto de memória no início, medido entre 122 e 131 MB contra os 120 MB aprovados: "teto de 200 mas vamso sempre entendendo o que esta consumindo" - criteria TERM-12
 
 ## User Stories
 
@@ -127,7 +128,7 @@ Every ambiguity is resolved or recorded here - nothing is left silently unclear.
 9. **TERM-09** WHILE o terminal ainda não foi aberto desde o início do Veu, o sistema SHALL manter zero shells e zero carregamentos do módulo do terminal
 10. **TERM-10** WHEN o usuário abre o terminal pela primeira vez, pelo botão ou pelo comando de uma pasta do Explorer, THEN o sistema SHALL criar uma única sessão, na pasta do projeto ou na pasta escolhida
 11. **TERM-11** IF o módulo do terminal não carrega THEN o sistema SHALL avisar o usuário e tentar de novo na próxima abertura
-12. **TERM-12** WHEN o exe de release inicia com este repositório, 5 abas e o terminal salvo como aberto THEN o sistema SHALL somar no máximo 120 MB de memória privada entre `veu-md.exe` e seus descendentes, na mediana de 3 medições feitas 30 s após o início
+12. **TERM-12** WHEN o exe de release inicia com este repositório, 5 abas e o terminal salvo como aberto THEN o sistema SHALL somar no máximo 200 MB de memória privada entre `veu-md.exe` e seus descendentes, na mediana de 3 medições feitas 30 s após o início
 13. **TERM-13** WHILE o Veu está aberto, WHEN o usuário volta a um projeto em que deixou o terminal aberto THEN o sistema SHALL mostrar o terminal aberto nesse projeto
 
 **Independent Test**: Fechar o Veu com o terminal aberto e reiniciar: nenhum shell existe, a memória respeita TERM-12 e o terminal abre no primeiro clique.

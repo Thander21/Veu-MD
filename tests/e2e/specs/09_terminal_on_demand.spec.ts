@@ -124,6 +124,20 @@ test.describe('09_terminal_on_demand — O terminal só existe depois de aberto'
     await settle(page);
     expect(await spawns(page)).toHaveLength(1);
   });
+
+  test('TERM-13 returning to a project left with the terminal open shows it open there only', async ({ page }) => {
+    await openVeu(page, { twoProjects: true });
+    await toggleButton(page).click();
+    await expect(terminalInput(page)).toBeVisible();
+
+    await projectButton(page, 'beta').click();
+    await expect(inTree(page, 'readme.md')).toBeVisible();
+    await expect(panel(page)).toBeHidden();
+
+    await projectButton(page, 'alpha').click();
+    await expect(inTree(page, 'notas.md')).toBeVisible();
+    await expect(terminalInput(page)).toBeVisible();
+  });
 });
 
 test.describe('09_terminal_on_demand — Ocultar o terminal nunca encerra trabalho', () => {

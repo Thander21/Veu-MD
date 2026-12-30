@@ -124,20 +124,24 @@ export async function startVeu(profile) {
 }
 
 /**
- * Processos do sistema: pid, pai, nome e memória privada em bytes.
- * @returns {Array<{ pid: number, parent: number, name: string, privateBytes: number }>}
+ * Processos do sistema: pid, pai, papel e memória privada em bytes. O papel é o nome do
+ * executável, ou a função do processo no WebView2 (`renderer`, `gpu-process`, `browser`…).
+ * @returns {Array<{ pid: number, parent: number, role: string, privateBytes: number }>}
  */
 function listProcesses() {
   const script =
-    'Get-CimInstance Win32_PerfRawData_PerfProc_Process | ' +
-    'ForEach-Object { "$($_.IDProcess)|$($_.CreatingProcessID)|$($_.WorkingSetPrivate)|$($_.Name)" }';
+    '$mem = @{}; Get-CimInstance Win32_PerfRawData_PerfProc_Process | ForEach-Object { $mem[[uint32]$_.IDProcess] = $_.WorkingSetPrivate }; ' +
+    'Get-CimInstance Win32_Process | ForEach-Object { ' +
+    '$role = $_.Name; if ($role -eq "msedgewebview2.exe") { $role = if ($_.CommandLine -match "--utility-sub-type=([\\w.]+)") { $Matches[1] } ' +
+    'elseif ($_.CommandLine -match "--type=([\\w-]+)") { $Matches[1] } else { "browser" } }; ' +
+    '"$($_.ProcessId)|$($_.ParentProcessId)|$([long]$mem[$_.ProcessId])|$role" }';
   const out = execFileSync('powershell.exe', ['-NoProfile', '-Command', script], { encoding: 'utf8' });
   return out
     .trim()
     .split(/\r?\n/)
     .map((line) => {
-      const [pid, parent, privateBytes, name] = line.split('|');
-      return { pid: Number(pid), parent: Number(parent), privateBytes: Number(privateBytes), name };
+      const [pid, parent, privateBytes, role] = line.split('|');
+      return { pid: Number(pid), parent: Number(parent), privateBytes: Number(privateBytes), role };
     });
 }
 
