@@ -45,6 +45,7 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
       const spawnedTerminals: string[] = [];
       const failures: Record<string, string | undefined> = {};
       const calls: Array<{ cmd: string; args: any }> = [];
+      let hasChildren = false;
       let nextCallbackId = 1;
       let writeGate: Promise<void> = Promise.resolve();
       let openWriteGate = () => {};
@@ -99,6 +100,10 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
         /** O comando passa a falhar com `message`, ou volta ao normal com `null`. */
         setFailure: (cmd: string, message: string | null) => {
           failures[cmd] = message ?? undefined;
+        },
+        /** Os shells passam a ter, ou não, um processo iniciado por eles. */
+        setHasChildren: (value: boolean) => {
+          hasChildren = value;
         },
         /** Segura toda mudança no disco, como um disco lento, até `releaseWrites`. */
         holdWrites: () => {
@@ -211,6 +216,9 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
           if (cmd === 'write_terminal') {
             writtenTerminalInputs.push({ termId: args.termId, data: args.data });
             return null;
+          }
+          if (cmd === 'terminal_has_children') {
+            return hasChildren;
           }
           if (cmd === 'resize_terminal' || cmd === 'kill_terminal') {
             return null;

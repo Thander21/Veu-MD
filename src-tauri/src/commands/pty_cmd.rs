@@ -60,13 +60,39 @@ fn build_pty_env_pairs() -> [(&'static str, &'static str); 6] {
     ]
 }
 
+/// Faz o PowerShell avisar em que estado está, com marcadores `OSC 133` que levam o id da sessão:
+/// `H` quando os ganchos existem, `A` com a contagem de jobs a cada prompt e `C` a cada comando.
+/// Preserva o `$?` que o prompt do usuário lê. Sem PSReadLine não há `H`, e a interface trata o
+/// shell como nunca confirmado.
+const POWERSHELL_SETUP: &str = "\
+[Console]::InputEncoding = [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$global:__veu = @{ Id = $env:VEU_TERM_ID; Prompt = $function:prompt; ReadLine = $function:PSConsoleHostReadLine }
+$env:VEU_TERM_ID = $null
+function global:prompt {
+$failed = !$?
+$jobs = @(Get-Job | Where-Object { 'Completed', 'Failed', 'Stopped' -notcontains $_.State }).Count
+$mark = [char]27 + ']133;A;' + $global:__veu.Id + ';' + $jobs + [char]7
+if ($failed) { Write-Error -Message 'x' -ErrorAction Ignore }
+$text = (& $global:__veu.Prompt) -join ''
+if (!$text) { $text = 'PS>' }
+$mark + $text
+}
+if ($global:__veu.ReadLine) {
+function global:PSConsoleHostReadLine {
+$line = & $global:__veu.ReadLine
+[Console]::Write([char]27 + ']133;C;' + $global:__veu.Id + [char]7)
+$line
+}
+[Console]::Write([char]27 + ']133;H;' + $global:__veu.Id + [char]7)
+}";
+
 fn build_shell_args(shell_path: &str) -> Vec<&'static str> {
     if cfg!(windows) && is_powershell_binary(shell_path) {
         vec![
             "-NoLogo",
             "-NoExit",
             "-Command",
-            "[Console]::InputEncoding = [Console]::OutputEncoding = [System.Text.Encoding]::UTF8",
+            POWERSHELL_SETUP,
         ]
     } else {
         Vec::new()
@@ -103,6 +129,7 @@ pub fn spawn_terminal(
     for (key, val) in build_pty_env_pairs() {
         cmd.env(key, val);
     }
+    cmd.env("VEU_TERM_ID", &term_id);
 
     if let Some(dir) = cwd {
         if Path::new(&dir).exists() {
@@ -205,6 +232,72 @@ pub fn resize_terminal(
     Ok(())
 }
 
+/// Procura um processo iniciado por `pid`. `None` quando o sistema não informa.
+#[cfg(windows)]
+fn has_child_process(pid: u32) -> Option<bool> {
+    #[repr(C)]
+    struct ProcessEntry32W {
+        size: u32,
+        usage: u32,
+        process_id: u32,
+        default_heap_id: usize,
+        module_id: u32,
+        threads: u32,
+        parent_process_id: u32,
+        priority_base: i32,
+        flags: u32,
+        exe_file: [u16; 260],
+    }
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn CreateToolhelp32Snapshot(flags: u32, process_id: u32) -> isize;
+        fn Process32FirstW(snapshot: isize, entry: *mut ProcessEntry32W) -> i32;
+        fn Process32NextW(snapshot: isize, entry: *mut ProcessEntry32W) -> i32;
+        fn CloseHandle(handle: isize) -> i32;
+    }
+    const TH32CS_SNAPPROCESS: u32 = 0x2;
+    const INVALID_HANDLE_VALUE: isize = -1;
+
+    // SAFETY: `ProcessEntry32W` tem o layout de PROCESSENTRY32W, `size` está preenchido antes da
+    // primeira leitura e o snapshot é fechado uma única vez.
+    unsafe {
+        let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snapshot == INVALID_HANDLE_VALUE {
+            return None;
+        }
+        let mut entry: ProcessEntry32W = std::mem::zeroed();
+        entry.size = std::mem::size_of::<ProcessEntry32W>() as u32;
+        let listed = Process32FirstW(snapshot, &mut entry) != 0;
+        let mut found = false;
+        if listed {
+            loop {
+                found = entry.parent_process_id == pid;
+                if found || Process32NextW(snapshot, &mut entry) == 0 {
+                    break;
+                }
+            }
+        }
+        CloseHandle(snapshot);
+        listed.then_some(found)
+    }
+}
+
+#[cfg(not(windows))]
+fn has_child_process(_pid: u32) -> Option<bool> {
+    None
+}
+
+/// Informa se o shell iniciou processos que ainda existem. Na dúvida responde `true`, para a
+/// interface não encerrar a sessão.
+#[tauri::command(async)]
+pub fn terminal_has_children(state: State<'_, AppState>, term_id: String) -> bool {
+    let pid = state.terminals.lock().ok().and_then(|map| {
+        let child = map.get(&term_id)?.child.try_lock().ok()?;
+        child.process_id()
+    });
+    pid.and_then(has_child_process).unwrap_or(true)
+}
+
 #[tauri::command]
 pub fn kill_terminal(state: State<'_, AppState>, term_id: String) -> Result<(), String> {
     let session = {
@@ -241,5 +334,77 @@ mod tests {
         assert!(ps_args.contains(&"-NoLogo"));
         assert!(ps_args.iter().any(|a| a.contains("UTF8")));
         assert!(build_shell_args("bash").is_empty());
+    }
+
+    /// Roda o script do Veu entre `before` e `after`, sem perfil, e devolve a saída com ESC e BEL legíveis.
+    #[cfg(windows)]
+    fn run_powershell_setup(before: &str, after: &str) -> String {
+        let script = format!("{before}\n{POWERSHELL_SETUP}\n{after}");
+        let out = std::process::Command::new("powershell.exe")
+            .args(["-NoProfile", "-NonInteractive", "-NoLogo", "-Command", &script])
+            .env("VEU_TERM_ID", "t1")
+            .output()
+            .unwrap();
+        assert!(out.stderr.is_empty(), "{}", String::from_utf8_lossy(&out.stderr));
+        String::from_utf8_lossy(&out.stdout)
+            .replace('\u{1b}', "<")
+            .replace('\u{7}', ">")
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn term_01_powershell_reports_prompt_and_command_and_keeps_last_status() {
+        let user_shell = "function prompt { \"[$?/$LASTEXITCODE]\" }\n\
+                          function PSConsoleHostReadLine { \"line:$?\" }";
+        let out = run_powershell_setup(user_shell, "cmd /c exit 3\nprompt\ncmd /c exit 4\nPSConsoleHostReadLine");
+        assert_eq!(
+            out.split_whitespace().collect::<Vec<_>>(),
+            [
+                "<]133;H;t1><]133;A;t1;0>[False/3]",
+                "<]133;C;t1>line:False"
+            ]
+        );
+        println!("TERM-01 o PowerShell avisa prompt e comando, e o prompt do usuário mantém $?");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn term_03_prompt_counts_background_jobs() {
+        let out = run_powershell_setup(
+            "function prompt { 'PS' }",
+            "$null = Start-Job { Start-Sleep 60 }\nprompt\nGet-Job | Remove-Job -Force\nprompt",
+        );
+        assert_eq!(
+            out.split_whitespace().collect::<Vec<_>>(),
+            ["<]133;A;t1;1>PS", "<]133;A;t1;0>PS"]
+        );
+        println!("TERM-03 o prompt informa os jobs em segundo plano");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn term_03_finds_child_processes() {
+        use std::os::windows::process::CommandExt;
+        const DETACHED_PROCESS: u32 = 0x8;
+        let mut child = std::process::Command::new("ping.exe")
+            .args(["-n", "30", "127.0.0.1"])
+            .creation_flags(DETACHED_PROCESS)
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let of_parent = has_child_process(std::process::id());
+        let of_child = has_child_process(child.id());
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert_eq!((of_parent, of_child), (Some(true), Some(false)));
+        println!("TERM-03 um processo filho é encontrado");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn term_04_without_readline_there_is_no_hook_marker() {
+        let out = run_powershell_setup("Remove-Item function:PSConsoleHostReadLine -EA Ignore", "'fim'");
+        assert_eq!(out.trim(), "fim");
+        println!("TERM-04 sem PSReadLine o shell não anuncia os ganchos");
     }
 }

@@ -35,7 +35,7 @@
   Where: `projectStore.ts`, `App.svelte`, `TerminalPanel.svelte`, novo `09_terminal_on_demand.spec.ts`
 - [ ] **S10** Estado por projeto e teto de memória - TERM-12, TERM-13
   Where: `scripts/measure_boot_memory.mjs`
-- [ ] **S11** O Veu sabe quando o shell está parado - TERM-01, TERM-02, TERM-03, TERM-04
+- [x] **S11** O Veu sabe quando o shell está parado - TERM-01, TERM-02, TERM-03, TERM-04
   Where: `pty_cmd.rs`, `shellState.ts`, `terminalStore.ts`, `TerminalPanel.svelte`, `scripts/live_terminal_safety.mjs`
   Gate also runs: `"$USERPROFILE/.cargo/bin/cargo.exe" test --manifest-path src-tauri/Cargo.toml`
 - [ ] **S12** Lazy em todos os projetos - TERM-05, TERM-06, TERM-07

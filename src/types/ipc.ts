@@ -115,6 +115,10 @@ export interface IpcCommandMap {
     args: { termId: string; cols: number; rows: number };
     return: void;
   };
+  terminal_has_children: {
+    args: { termId: string };
+    return: boolean;
+  };
   kill_terminal: {
     args: { termId: string };
     return: void;

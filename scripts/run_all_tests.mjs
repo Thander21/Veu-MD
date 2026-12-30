@@ -30,7 +30,8 @@ const testSuites = [
   { name: 'Performance Refactoring', script: 'scripts/test_performance_refactoring.mjs' },
   { name: 'Escopo Fixes, Limpeza e Essenciais Core', script: 'scripts/test_escopo_fixes_e_essenciais.mjs' },
   { name: 'Terminal Lazy Suspend & Memory', script: 'scripts/test_terminal_lazy_suspend.mjs' },
-  { name: 'Codebase Cleanup 1.0.1', script: 'scripts/test_cleanup_101.mjs' }
+  { name: 'Codebase Cleanup 1.0.1', script: 'scripts/test_cleanup_101.mjs' },
+  { name: 'Data Safety & Terminal On Demand', script: 'scripts/test_data_safety_terminal.mjs' }
 ];
 
 console.log('🚀 Executando Suíte Completa de Testes Automatizados (Modo Fail-Fast)\n');

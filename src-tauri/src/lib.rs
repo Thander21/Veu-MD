@@ -43,6 +43,7 @@ pub fn run() {
             spawn_terminal,
             write_terminal,
             resize_terminal,
+            terminal_has_children,
             kill_terminal,
             watch_file,
             unwatch_file

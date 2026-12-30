@@ -50,6 +50,11 @@
     writeTerminalIpc,
     resizeTerminalIpc,
     killTerminalIpc,
+    terminalHasChildrenIpc,
+    trackShell,
+    forgetShell,
+    noteShellMarker,
+    isShellIdle,
   } from "../stores/terminalStore";
 
   export let projectId: string = "default";
@@ -485,6 +490,14 @@
         }
       });
 
+      trackShell(id);
+      term.parser.registerOscHandler(133, (payload) => {
+        if (noteShellMarker(id, payload)) {
+          runningBySession = { ...runningBySession, [id]: false };
+        }
+        return true;
+      });
+
       // 1. Registra os listeners IPC ANTES de disparar spawn_terminal,
       // garantindo que nenhum byte do banner ou prompt inicial seja perdido!
       newTab.unlisten = await listen(`term-output-${id}`, (event: any) => {
@@ -608,6 +621,7 @@
     tab.unicode11Addon = undefined;
     tab.unlisten = undefined;
     killTerminalIpc(id).catch(() => {});
+    forgetShell(id);
     delete terminalContainers[id];
     delete outputTailBySession[id];
     delete exitedBySession[id];
@@ -618,17 +632,27 @@
     }
   }
 
-  // Modo lazy: ao ocultar o painel, suspende as sessões ociosas do projeto
-  // ativo (frontend + PTY) para devolver memória; sessões com comando em
-  // execução e sessões de outros projetos são mantidas. Ao reabrir,
-  // ensureSessionForActiveProject recria a sessão do projeto.
-  function suspendIdleSessions() {
+  // Tempo para um comando digitado adiantado, que o shell só lê depois do prompt, se revelar
+  const IDLE_SETTLE_MS = 300;
+
+  // Modo lazy: ao ocultar o painel, suspende as sessões do projeto ativo
+  // (frontend + PTY) para devolver memória, mas só as que o shell confirma
+  // estarem paradas e sem processos filhos; na dúvida, a sessão é mantida.
+  // Ao reabrir, ensureSessionForActiveProject recria a sessão do projeto.
+  async function suspendIdleSessions() {
     const pId = effectiveProjectId;
+    const hasExited = (t: TermTab) => exitedBySession[t.id] !== undefined;
     // Abas ainda sem termInstance estão com spawn em voo: ignoradas aqui e
     // suspensas no próximo ciclo de ocultar, após a criação concluir.
-    const idleTabs = allTabs.filter(
-      (t) => t.projectId === pId && !runningBySession[t.id] && t.termInstance
-    );
+    const isIdle = (t: TermTab) =>
+      t.projectId === pId && !runningBySession[t.id] && !!t.termInstance && (hasExited(t) || isShellIdle(t.id));
+    const candidates = allTabs.filter(isIdle);
+    if (candidates.length === 0) return;
+    await new Promise((resolve) => scheduleTimer(() => resolve(undefined), IDLE_SETTLE_MS));
+    const busy = await Promise.all(candidates.map((t) => !hasExited(t) && terminalHasChildrenIpc(t.id)));
+    // A espera deu tempo de reabrir o painel, desligar o Lazy, fechar a aba ou iniciar um comando
+    if (visible || !lazySuspendEnabled) return;
+    const idleTabs = candidates.filter((t, i) => !busy[i] && allTabs.includes(t) && isIdle(t));
     if (idleTabs.length === 0) return;
     idleTabs.forEach((t) => {
       disposeTabResources(t);
