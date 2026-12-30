@@ -1,10 +1,15 @@
 import type { Page } from '@playwright/test';
+import type { TabItem } from '../../../src/lib/types';
 import { createSampleProjects, SAMPLE_FILES, SAMPLE_TREES } from './sampleWorkspace';
 
 export interface MockIpcOptions {
   twoProjects?: boolean;
   /** Arquivos extras de `/workspace/alpha` (caminho e conteúdo), também listados na árvore. */
   files?: Record<string, string>;
+  /** Abas do projeto alpha salvas na sessão anterior, sem conteúdo, como o app as grava. */
+  savedTabs?: string[];
+  /** Arquivos que não são UTF-8 no disco. */
+  notUtf8?: string[];
   /** Arquivos alterados que o git lista na auditoria. */
   gitChanges?: Array<{ path: string; status: string }>;
   /** Resposta do seletor de pasta ou arquivo. */
@@ -19,12 +24,15 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
     const name = path.split('/').pop()!;
     alphaTree.push({ name, path, is_dir: false, extension: name.split('.').pop()!, children: null });
   }
+  projects[0].tabs = (options.savedTabs ?? []).map(
+    (path) => ({ id: path, path, title: path.split('/').pop()!, isMarkdown: path.endsWith('.md') }) as TabItem
+  );
 
   await page.route('https://fonts.googleapis.com/**', (route) => route.abort());
   await page.route('https://fonts.gstatic.com/**', (route) => route.abort());
 
   await page.addInitScript(
-    ({ initialProjects, initialTrees, initialFiles, dialogResult, gitChanges }) => {
+    ({ initialProjects, initialTrees, initialFiles, dialogResult, gitChanges, notUtf8 }) => {
       localStorage.setItem('veu_open_projects', JSON.stringify(initialProjects));
       localStorage.setItem('veu_active_project_id', initialProjects[0].id);
       localStorage.setItem('veu_recent_projects', JSON.stringify([]));
@@ -111,6 +119,7 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
             return trees[args.path] || [];
           }
           if (cmd === 'read_text_file') {
+            if (notUtf8.includes(args.path)) throw 'NOT_UTF8: o arquivo não está em UTF-8';
             return files[args.path] ?? '';
           }
           if (cmd === 'write_text_file') {
@@ -167,6 +176,7 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
       initialFiles,
       dialogResult: options.dialogResult ?? null,
       gitChanges: options.gitChanges ?? [],
+      notUtf8: options.notUtf8 ?? [],
     }
   );
 }

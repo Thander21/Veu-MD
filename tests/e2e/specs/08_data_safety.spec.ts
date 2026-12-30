@@ -219,6 +219,21 @@ test.describe('08_data_safety — Cada edição fica no próprio arquivo', () =>
     await expect(page.getByText("fatal: Unable to create '.git/index.lock'")).toBeVisible();
   });
 
+  test('SAFE-17 abrir arquivo que não é UTF-8 avisa citando o nome e não abre aba', async ({ page }) => {
+    await openVeu(page, { notUtf8: [OUTRA] });
+    await tree(page).getByRole('button', { name: 'outra.md' }).click();
+    await expect(page.locator('.modal-message')).toContainText('"outra.md"');
+    await expect(page.locator('.tabbar .tab')).toHaveText(['notas.md']);
+  });
+
+  test('SAFE-17 restaurar no boot avisa o que não é UTF-8 e reabre as outras abas', async ({ page }) => {
+    await setupTauriMock(page, { files: EXTRA_FILES, savedTabs: [NOTAS, OUTRA, TXT], notUtf8: [OUTRA] });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.modal-message')).toContainText('"outra.md"');
+    await expect(page.locator('.tabbar .tab')).toHaveText(['notas.md', 'lista.txt']);
+    await expect(primary(page)).toContainText('Notas Alpha');
+  });
+
   test('SAFE-16 criar por modelo com nome existente mostra o erro e mantém o arquivo', async ({ page }) => {
     await openVeu(page);
     const before = await allFiles(page);

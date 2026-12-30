@@ -1,4 +1,4 @@
-import { fsService } from '../services/fsService';
+import { fsService, isNotUtf8Error } from '../services/fsService';
 import { extractFrontmatter } from '../utils/frontmatter';
 import { IMAGE_EXTENSIONS } from '../fileIcon';
 import type { TabItem } from '../types';
@@ -6,11 +6,12 @@ import type { TabItem } from '../types';
 export async function restoreProjectTabs(
   savedTabs: TabItem[] | undefined | null,
   savedActiveId: string | null | undefined
-): Promise<{ tabs: TabItem[]; activeTabId: string | null }> {
+): Promise<{ tabs: TabItem[]; activeTabId: string | null; notUtf8: string[] }> {
   if (!savedTabs || savedTabs.length === 0) {
-    return { tabs: [], activeTabId: null };
+    return { tabs: [], activeTabId: null, notUtf8: [] };
   }
   const loadedTabs: TabItem[] = [];
+  const notUtf8: string[] = [];
   for (const item of savedTabs) {
     // Se a aba já existe na memória da sessão, preserva seu conteúdo e estado dirty
     if (item.content !== undefined && item.content !== null && item.content !== '') {
@@ -45,8 +46,9 @@ export async function restoreProjectTabs(
           isCode,
           frontmatter
         });
-      } catch {
-        // Arquivo movido ou inacessível, ignora
+      } catch (err) {
+        // Arquivo movido ou inacessível é ignorado; o que não é UTF-8 volta para o aviso
+        if (isNotUtf8Error(err)) notUtf8.push(item.title);
       }
     }
   }
@@ -54,5 +56,5 @@ export async function restoreProjectTabs(
     savedActiveId && loadedTabs.some((t) => t.id === savedActiveId)
       ? savedActiveId
       : (loadedTabs[0]?.id || null);
-  return { tabs: loadedTabs, activeTabId };
+  return { tabs: loadedTabs, activeTabId, notUtf8 };
 }

@@ -30,13 +30,14 @@
   import { createWelcomeTab } from './lib/app/welcomeDoc';
   import { updateWindowTitle } from './lib/app/windowTitle';
   import { restoreProjectTabs } from './lib/app/projectTabs';
+  import { warnNotUtf8 } from './lib/app/fileDialogs';
   import { IMAGE_EXTENSIONS } from './lib/fileIcon';
   import { extractFrontmatter, attachFrontmatter } from './lib/utils/frontmatter';
   import { estimateTokens, collectTextFilePaths, buildContextPayload } from './lib/utils/aiContext';
   import { serializeDocToHtml, copyFormattedHtml, setActiveDocumentDir, veuMarkdownParser } from './lib/editor/proseMirrorSetup';
   import { Slice } from 'prosemirror-model';
   import { initTheme, setTheme, getTheme, subscribeTheme } from './lib/theme/themeStore';
-  import { fsService } from './lib/services/fsService';
+  import { fsService, isNotUtf8Error } from './lib/services/fsService';
   import {
     loadProjectsFromStorage,
     saveProjectsToStorage as storeSaveProjects,
@@ -245,6 +246,8 @@
   let unsubscribeTheme: (() => void) | null = null;
   let unlistenWatcher: UnlistenFn | null = null;
   let isSwitchingProject: boolean = false;
+  // Até a sessão ser restaurada, `tabs` ainda está vazio e não pode substituir a lista salva
+  let sessionRestored = false;
   let storageSaveTimeout: any = null;
 
   /**
@@ -324,7 +327,9 @@
       const treeRefreshPromise = refreshFileTree(target.folderPath, target.id);
 
       // 4. Restaura as abas de arquivos do projeto
-      ({ tabs, activeTabId } = await restoreProjectTabs(target.tabs, target.activeTabId));
+      const restored = await restoreProjectTabs(target.tabs, target.activeTabId);
+      ({ tabs, activeTabId } = restored);
+      if (restored.notUtf8.length > 0) warnNotUtf8(restored.notUtf8);
 
       await treeRefreshPromise;
       saveProjectsToStorage();
@@ -444,6 +449,7 @@
     if (projectsLoaded && $activeProjectIdStore) {
       await switchToProject($activeProjectIdStore, false);
     }
+    sessionRestored = true;
 
     // 3. Fallback de migração para versão anterior
     if (!projectsLoaded) {
@@ -657,7 +663,7 @@
   // Sincroniza estado de abas e terminal no projeto ativo
   $: tabsStore.set(tabs);
   $: activeTabIdStore.set(activeTabId);
-  $: if ($activeProjectIdStore && !isSwitchingProject) {
+  $: if ($activeProjectIdStore && !isSwitchingProject && sessionRestored) {
     const p = $openProjectsStore.find((x) => x.id === $activeProjectIdStore);
     if (p) {
       p.terminalOrientation = terminalOrientation;
@@ -783,6 +789,7 @@
       activeTabId = newTab.id;
     } catch (err) {
       console.error('Erro ao abrir arquivo:', err);
+      if (isNotUtf8Error(err)) warnNotUtf8([fileName]);
     }
   }
 

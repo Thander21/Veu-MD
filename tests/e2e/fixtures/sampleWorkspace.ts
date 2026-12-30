@@ -39,17 +39,8 @@ export function createSampleProjects(twoProjects = false): ProjectWorkspace[] {
     terminalOrientation: 'horizontal',
     terminalOpen: false,
     terminalMaximized: false,
-    tabs: [
-      {
-        id: '/workspace/alpha/notas.md',
-        path: '/workspace/alpha/notas.md',
-        title: 'notas.md',
-        content: SAMPLE_FILES['/workspace/alpha/notas.md'],
-        isDirty: false,
-        isMarkdown: true,
-      },
-    ],
-    activeTabId: '/workspace/alpha/notas.md',
+    tabs: [],
+    activeTabId: null,
     lastOpenedAt: Date.now(),
   };
 

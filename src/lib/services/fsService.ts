@@ -1,5 +1,10 @@
 import { ipcInvoke, type FileNode, type SearchMatch } from '../../types/ipc';
 
+/** O backend recusou ler o arquivo porque ele não está em UTF-8. */
+export function isNotUtf8Error(err: unknown): boolean {
+  return String(err).startsWith('NOT_UTF8:');
+}
+
 export const fsService = {
   async searchInFiles(
     folderPath: string,

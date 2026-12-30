@@ -20,7 +20,7 @@
 - [x] **S4** Reverter não apaga nem esconde erro - SAFE-10, SAFE-11, SAFE-12, SAFE-13
   Where: `fs_cmd.rs`
   Gate also runs: `"$USERPROFILE/.cargo/bin/cargo.exe" test --manifest-path src-tauri/Cargo.toml`
-- [ ] **S5** Arquivo de codificação inválida não abre nem é sobrescrito - SAFE-17, SAFE-18
+- [x] **S5** Arquivo de codificação inválida não abre nem é sobrescrito - SAFE-17, SAFE-18
   Where: `fs_cmd.rs`, `App.svelte`, `projectTabs.ts`
   Gate also runs: `"$USERPROFILE/.cargo/bin/cargo.exe" test --manifest-path src-tauri/Cargo.toml`
 - [ ] **S6** Mudança externa chega ao editor - SAFE-07, SAFE-22

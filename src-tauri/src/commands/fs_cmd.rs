@@ -125,7 +125,8 @@ fn validate_no_parent_traversal(path: &str) -> Result<(), String> {
 pub fn read_text_file(path: String) -> Result<String, String> {
     validate_no_parent_traversal(&path)?;
     let bytes = fs::read(&path).map_err(|e| format!("Erro ao ler arquivo: {}", e))?;
-    Ok(String::from_utf8_lossy(&bytes).to_string())
+    // Ler com perda faria o próximo auto-save estragar o arquivo
+    String::from_utf8(bytes).map_err(|_| "NOT_UTF8: o arquivo não está em UTF-8".to_string())
 }
 
 #[tauri::command]
@@ -196,6 +197,14 @@ fn write_text_to_disk(path: &str, content: &str, create_new: bool) -> Result<(),
         return file
             .write_all(content.as_bytes())
             .map_err(|e| format!("Erro ao salvar arquivo: {}", e));
+    }
+    if let Ok(current) = fs::read(target) {
+        if std::str::from_utf8(&current).is_err() {
+            return Err(format!(
+                "\"{}\" não está em UTF-8 no disco e foi mantido como estava",
+                display_name(target)
+            ));
+        }
     }
     fs::write(target, content).map_err(|e| format!("Erro ao salvar arquivo: {}", e))
 }
@@ -1314,6 +1323,30 @@ mod tests {
 
         write_text_to_disk(&dir.path("nova.md"), "modelo", true).unwrap();
         assert_eq!(fs::read_to_string(dir.path("nova.md")).unwrap(), "modelo");
+    }
+
+    #[test]
+    fn safe_17_read_refuses_invalid_utf8() {
+        println!("SAFE-17 ler um arquivo que não é UTF-8 é um erro, não um texto com perda");
+        let dir = TestDir::new("safe17");
+        fs::write(dir.path("latin.md"), b"caf\xe9").unwrap();
+        fs::write(dir.path("utf8.md"), "café").unwrap();
+        let err = read_text_file(dir.path("latin.md")).unwrap_err();
+        assert!(err.starts_with("NOT_UTF8:"), "erro inesperado: {}", err);
+        assert_eq!(read_text_file(dir.path("utf8.md")).unwrap(), "café");
+    }
+
+    #[test]
+    fn safe_18_write_keeps_bytes_of_invalid_utf8_file() {
+        println!("SAFE-18 gravar sobre um arquivo que não é UTF-8 é recusado e mantém os bytes");
+        let dir = TestDir::new("safe18");
+        fs::write(dir.path("nota.md"), "café").unwrap();
+        write_text_to_disk(&dir.path("nota.md"), "café 2", false).unwrap();
+        // Outro programa regrava em Latin-1 com a aba já aberta
+        fs::write(dir.path("nota.md"), b"caf\xe9").unwrap();
+        let err = write_text_to_disk(&dir.path("nota.md"), "café 3", false).unwrap_err();
+        assert!(err.contains("\"nota.md\""), "o erro deve citar o nome: {}", err);
+        assert_eq!(fs::read(dir.path("nota.md")).unwrap(), b"caf\xe9");
     }
 
     /// Repositório com `r.md` ("v1") e `sub/s.md` ("s1") no último commit.
