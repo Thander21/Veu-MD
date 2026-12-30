@@ -12,6 +12,8 @@ export interface TabItem {
   frontmatter?: string | null;
   /** Texto bruto da última leitura ou gravação, para reconhecer mudança externa. Não é persistido. */
   diskContent?: string;
+  /** O disco mudou com edição pendente: nada é gravado até o usuário escolher uma versão. */
+  conflict?: boolean;
 }
 
 export interface HeadingItem {

@@ -31,14 +31,14 @@
   import { createWelcomeTab } from './lib/app/welcomeDoc';
   import { updateWindowTitle } from './lib/app/windowTitle';
   import { restoreProjectTabs } from './lib/app/projectTabs';
-  import { warnNotUtf8 } from './lib/app/fileDialogs';
+  import { warnNotUtf8, askConflict } from './lib/app/fileDialogs';
   import { IMAGE_EXTENSIONS } from './lib/fileIcon';
   import { extractFrontmatter, attachFrontmatter } from './lib/utils/frontmatter';
   import { estimateTokens, collectTextFilePaths, buildContextPayload } from './lib/utils/aiContext';
   import { serializeDocToHtml, copyFormattedHtml, setActiveDocumentDir, veuMarkdownParser } from './lib/editor/proseMirrorSetup';
   import { Slice } from 'prosemirror-model';
   import { initTheme, setTheme, getTheme, subscribeTheme } from './lib/theme/themeStore';
-  import { fsService, isNotUtf8Error } from './lib/services/fsService';
+  import { fsService, isNotUtf8Error, isChangedOnDiskError } from './lib/services/fsService';
   import {
     loadProjectsFromStorage,
     saveProjectsToStorage as storeSaveProjects,
@@ -64,6 +64,7 @@
     openConfirmModalStore,
     openAlertModalStore,
     confirmActiveModal,
+    alternateActiveModal,
     cancelActiveModal
   } from './lib/stores/modalStore';
   import type { FileNode, TabItem, HeadingItem, ProjectWorkspace, RecentProject } from './lib/types';
@@ -290,7 +291,7 @@
     }
 
     if (saveCurrent && $activeProjectIdStore) {
-      await commitPendingEdits();
+      await commitBeforeLeaving();
       if (isSwitchingProject) return;
       snapshotCurrentProject();
       // Preserva em cache a árvore do projeto anterior
@@ -356,7 +357,7 @@
     const name = normPath.split(/[\\/]/).filter(Boolean).pop() || normPath;
 
     // Grava e faz snapshot do projeto atual antes de criar novo
-    await commitPendingEdits();
+    await commitBeforeLeaving();
     snapshotCurrentProject();
 
     const newProject: ProjectWorkspace = {
@@ -757,7 +758,7 @@
       }
       const diskContent = isImg ? undefined : content;
 
-      await commitPendingEdits();
+      await commitBeforeLeaving();
 
       const isMarkdown = fileName.endsWith('.md') || fileName.endsWith('.markdown') || fileName.endsWith('.txt');
       const isCode = !isMarkdown && !isImg;
@@ -1112,20 +1113,29 @@
     }
   }
 
+  /** Sair de um documento não repete a pergunta de um conflito que o usuário adiou. */
+  function commitBeforeLeaving(): Promise<boolean> {
+    return commitPendingEdits(() => tabs.filter((t) => !t.conflict));
+  }
+
   // Gravações de uma mesma aba correm uma por vez, para a mais nova ser sempre a última
   const tabWrites = new Map<string, Promise<boolean>>();
 
-  async function saveTab(targetTab: TabItem | null | undefined): Promise<boolean> {
+  async function saveTab(targetTab: TabItem | null | undefined, overwriteDisk = false): Promise<boolean> {
     if (!targetTab || targetTab.isImage) return true;
+    if (targetTab.conflict && !overwriteDisk) return resolveConflict(targetTab.id);
     const previous = tabWrites.get(targetTab.id);
-    const write = previous ? previous.then(() => writeTab(targetTab)) : writeTab(targetTab);
+    const write = previous
+      ? previous.then(() => writeTab(targetTab, overwriteDisk))
+      : writeTab(targetTab, overwriteDisk);
     tabWrites.set(targetTab.id, write);
     const saved = await write;
     if (tabWrites.get(targetTab.id) === write) tabWrites.delete(targetTab.id);
+    if (!saved && targetTab.conflict) return resolveConflict(targetTab.id);
     return saved;
   }
 
-  async function writeTab(targetTab: TabItem): Promise<boolean> {
+  async function writeTab(targetTab: TabItem, overwriteDisk: boolean): Promise<boolean> {
     if (!currentFolderPath) {
       notifyUser('Selecione uma pasta para salvar arquivos.', 4000);
       return false;
@@ -1148,8 +1158,10 @@
       if (targetTab.isMarkdown && targetTab.frontmatter) {
         contentToSave = attachFrontmatter(savedContent, targetTab.frontmatter);
       }
-      await fsService.writeTextFile(targetTab.path, contentToSave);
+      const expected = overwriteDisk ? undefined : targetTab.diskContent;
+      await fsService.writeTextFile(targetTab.path, contentToSave, { expected });
       targetTab.diskContent = contentToSave;
+      targetTab.conflict = false;
       if (targetTab.content === savedContent) {
         targetTab.isDirty = false;
         tabs = [...tabs];
@@ -1160,6 +1172,10 @@
       }
       return true;
     } catch (err) {
+      if (isChangedOnDiskError(err)) {
+        targetTab.conflict = true;
+        return false;
+      }
       console.error('Erro ao salvar aba:', err);
       notifyUser(`Erro ao salvar "${targetTab.title}": ${String(err)}`, 5000);
       return false;
@@ -1185,19 +1201,22 @@
       if (!targetTab) return true;
       // Uma gravação nossa durante a leitura deixa o texto lido velho: lê de novo
       if (targetTab.path !== path || targetTab.diskContent !== knownContent || tabWrites.has(tabId)) continue;
-      if (diskContent === knownContent) return true;
-
-      if (targetTab.isDirty) {
-        if (diskContent !== targetTab.content) notifyUser(`Alteração externa detectada em "${targetTab.title}". Suas edições locais foram preservadas.`, 5000);
+      if (diskContent === knownContent) {
+        if (targetTab.conflict) {
+          // O disco voltou ao texto conhecido: não há mais o que decidir
+          targetTab.conflict = false;
+          await saveTab(targetTab);
+        }
         return true;
       }
-      const parsed = targetTab.isMarkdown
-        ? extractFrontmatter(diskContent)
-        : { frontmatter: null, body: diskContent };
-      targetTab.content = parsed.body;
-      targetTab.frontmatter = parsed.frontmatter;
-      targetTab.diskContent = diskContent;
-      tabs = [...tabs];
+
+      if (targetTab.isDirty) {
+        if (diskContent !== targetTab.content) targetTab.conflict = true;
+        // Sem conflito, o disco já tem este texto e a gravação só confirma isso
+        await saveTab(targetTab);
+        return true;
+      }
+      showDiskContent(targetTab, diskContent);
       notifyUser(`Arquivo "${targetTab.title}" sincronizado com alteração externa.`, 4000);
       return true;
     }
@@ -1226,6 +1245,49 @@
     await saveTab(activeTab);
   }
 
+  const conflictQuestions = new Map<string, Promise<boolean>>();
+
+  /** Pergunta qual versão fica. Falso enquanto o usuário não decide ou a escolha não se completa. */
+  function resolveConflict(tabId: string): Promise<boolean> {
+    let question = conflictQuestions.get(tabId);
+    if (!question) {
+      question = askAndApplyConflict(tabId).finally(() => conflictQuestions.delete(tabId));
+      conflictQuestions.set(tabId, question);
+    }
+    return question;
+  }
+
+  async function askAndApplyConflict(tabId: string): Promise<boolean> {
+    const choice = await askConflict(findTabById(tabId)?.title ?? '');
+    const targetTab = findTabById(tabId);
+    if (!targetTab) return true;
+    if (choice === 'mine') return saveTab(targetTab, true);
+    if (choice === 'disk') {
+      try {
+        const diskContent = await fsService.readTextFile(targetTab.path);
+        flushAllEditors();
+        clearTabAutoSave(tabId);
+        showDiskContent(targetTab, diskContent);
+        return true;
+      } catch (err) {
+        notifyUser(`Erro ao carregar "${targetTab.title}": ${String(err)}`, 5000);
+      }
+    }
+    return false;
+  }
+
+  function showDiskContent(targetTab: TabItem, diskContent: string) {
+    const parsed = targetTab.isMarkdown
+      ? extractFrontmatter(diskContent)
+      : { frontmatter: null, body: diskContent };
+    targetTab.content = parsed.body;
+    targetTab.frontmatter = parsed.frontmatter;
+    targetTab.diskContent = diskContent;
+    targetTab.isDirty = false;
+    targetTab.conflict = false;
+    tabs = [...tabs];
+  }
+
   function updateTabContent(documentId: string, newMarkdown: string) {
     const targetTab = findTabById(documentId);
     if (!targetTab) return;
@@ -1247,7 +1309,7 @@
         const tabId = targetTab.id;
         scheduleTabAutoSave(tabId, () => {
           const t = findTabById(tabId);
-          if (t && t.isDirty) {
+          if (t && t.isDirty && !t.conflict) {
             saveTab(t);
           }
         }, 1000);
@@ -1264,7 +1326,7 @@
   }
 
   async function handleSelectSecondaryTab(tabId: string) {
-    await commitPendingEdits();
+    await commitBeforeLeaving();
     secondaryTabId = tabId;
   }
 
@@ -1336,7 +1398,7 @@
     // Propaga digitação ainda debounced antes do dirty-check
     flushAllEditors();
     // Flush atômico da aba atual antes de alternar se houver alterações
-    if (activeTab && activeTab.isDirty && currentFolderPath) {
+    if (activeTab && activeTab.isDirty && !activeTab.conflict && currentFolderPath) {
       await saveTab(activeTab);
     }
     activeTabId = targetId;
@@ -1895,10 +1957,12 @@
     defaultValue={$modalStore.defaultValue}
     placeholder={$modalStore.placeholder}
     confirmText={$modalStore.confirmText}
+    alternateText={$modalStore.alternateText}
     cancelText={$modalStore.cancelText}
     danger={$modalStore.danger}
     iconType={$modalStore.iconType}
     onConfirm={handleModalConfirm}
+    onAlternate={alternateActiveModal}
     onCancel={handleModalCancel}
   />
 </div>

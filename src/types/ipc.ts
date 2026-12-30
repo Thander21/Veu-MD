@@ -38,7 +38,7 @@ export interface IpcCommandMap {
     return: string;
   };
   write_text_file: {
-    args: { path: string; content: string; createNew?: boolean };
+    args: { path: string; content: string; createNew?: boolean; expected?: string };
     return: void;
   };
   create_entry: {

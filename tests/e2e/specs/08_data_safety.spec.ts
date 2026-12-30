@@ -291,6 +291,78 @@ test.describe('08_data_safety — Cada edição fica no próprio arquivo', () =>
     await expectShownAndKept(page, primary(page), NOTAS, 'Notas Alpha');
   });
 
+  const keepMine = (page: Page) => page.getByRole('button', { name: 'Manter meu texto' });
+  const loadDisk = (page: Page) => page.getByRole('button', { name: 'Carregar do disco' });
+
+  /** Digita e, antes do auto-save, outro programa grava o mesmo arquivo. */
+  async function openConflict(page: Page, notify = true) {
+    await openVeu(page);
+    await typeInTitle(page, primary(page), ' MEU');
+    await changeOnDisk(page, NOTAS, NEW_NOTES, notify);
+    await expect(page.locator('.modal-message')).toContainText('"notas.md"');
+  }
+
+  for (const [how, notify] of [['avisada pelo watcher', true], ['percebida só ao gravar', false]] as const) {
+    test(`SAFE-19 mudança no disco ${how} com edição pendente pausa a gravação e pergunta`, async ({ page }) => {
+      await openConflict(page, notify);
+      await expect(keepMine(page)).toBeVisible();
+      await expect(loadDisk(page)).toBeVisible();
+      // Um Enter já a caminho do editor não pode escolher por engano
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(1_400);
+      await expect(keepMine(page)).toBeVisible();
+      expect(await fileContent(page, NOTAS)).toBe(NEW_NOTES);
+    });
+  }
+
+  test('SAFE-19 adiar a decisão mantém a gravação pausada e a pergunta volta no Ctrl+S', async ({ page }) => {
+    await openConflict(page);
+    await page.keyboard.press('Escape');
+    await expect(keepMine(page)).toBeHidden();
+    await typeInTitle(page, primary(page), ' MAIS');
+    await page.waitForTimeout(1_400);
+    expect(await fileContent(page, NOTAS)).toBe(NEW_NOTES);
+    await expect(primary(page).locator('h1')).toHaveText('Notas Alpha MEU MAIS');
+    await page.keyboard.press('Control+s');
+    await expect(keepMine(page)).toBeVisible();
+    expect(await fileContent(page, NOTAS)).toBe(NEW_NOTES);
+  });
+
+  test('SAFE-19 a pergunta adiada volta ao reativar a aba', async ({ page }) => {
+    await openVeu(page, { openFirst: [OUTRA] });
+    await typeInTitle(page, primary(page), ' MEU');
+    await changeOnDisk(page, NOTAS, NEW_NOTES, true);
+    await expect(keepMine(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.locator('.tabbar .tab', { hasText: 'outra.md' }).click();
+    await expect(primary(page)).toContainText('Texto da outra nota.');
+    await page.locator('.tabbar .tab', { hasText: 'notas.md' }).click();
+    await expect(keepMine(page)).toBeVisible();
+    expect(await fileContent(page, NOTAS)).toBe(NEW_NOTES);
+  });
+
+  test('SAFE-20 manter o texto do editor grava esse texto no arquivo', async ({ page }) => {
+    await openConflict(page);
+    await keepMine(page).click();
+    await expect.poll(() => fileContent(page, NOTAS)).toContain('# Notas Alpha MEU');
+    expect(await fileContent(page, NOTAS)).not.toContain('Trecho de outro programa.');
+    // A gravação volta ao normal
+    await typeInTitle(page, primary(page), ' MAIS');
+    await expect.poll(() => fileContent(page, NOTAS)).toContain('# Notas Alpha MEU MAIS');
+  });
+
+  test('SAFE-21 carregar o do disco mostra esse conteúdo sem gravar o arquivo', async ({ page }) => {
+    await openConflict(page);
+    const writes = await callsTo(page, 'write_text_file');
+    await loadDisk(page).click();
+    await expect(primary(page)).toContainText('Trecho de outro programa.');
+    await expect(primary(page).locator('h1')).toHaveText('Notas Alpha');
+    await page.waitForTimeout(1_400);
+    expect(await callsTo(page, 'write_text_file')).toBe(writes);
+    expect(await fileContent(page, NOTAS)).toBe(NEW_NOTES);
+    await expectShownAndKept(page, primary(page), NOTAS, 'Notas Alpha');
+  });
+
   test('SAFE-07 reverter um arquivo aberto mostra o conteúdo revertido no editor', async ({ page }) => {
     await openVeu(page, {
       gitChanges: [{ path: 'notas.md', status: 'modified' }],

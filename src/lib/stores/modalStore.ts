@@ -9,6 +9,7 @@ interface ModalQueueState {
   defaultValue: string;
   placeholder: string;
   confirmText: string;
+  alternateText: string;
   cancelText: string;
   danger: boolean;
   iconType: 'file' | 'folder' | 'edit' | 'warning' | 'info' | 'question';
@@ -22,6 +23,7 @@ const initialState: ModalQueueState = {
   defaultValue: '',
   placeholder: '',
   confirmText: 'Confirmar',
+  alternateText: '',
   cancelText: 'Cancelar',
   danger: false,
   iconType: 'question'
@@ -52,6 +54,7 @@ export function openPromptModalStore(options: {
       defaultValue: options.defaultValue || '',
       placeholder: options.placeholder || '',
       confirmText: options.confirmText || 'Confirmar',
+      alternateText: '',
       cancelText: options.cancelText || 'Cancelar',
       danger: false,
       iconType: options.iconType || 'edit'
@@ -78,6 +81,7 @@ export function openConfirmModalStore(options: {
       defaultValue: '',
       placeholder: '',
       confirmText: options.confirmText || 'Confirmar',
+      alternateText: '',
       cancelText: options.cancelText || 'Cancelar',
       danger: !!options.danger,
       iconType: options.iconType || (options.danger ? 'warning' : 'question')
@@ -102,11 +106,39 @@ export function openAlertModalStore(options: {
       defaultValue: '',
       placeholder: '',
       confirmText: options.confirmText || 'OK',
+      alternateText: '',
       cancelText: 'Cancelar',
       danger: options.iconType === 'warning',
       iconType: options.iconType || 'info'
     });
   });
+}
+
+/** Pergunta com duas saídas e a opção de adiar (`null`). */
+export function openChoiceModalStore(options: {
+  title: string;
+  message: string;
+  confirmText: string;
+  alternateText: string;
+  cancelText: string;
+}): Promise<'confirm' | 'alternate' | null> {
+  return new Promise((resolve) => {
+    activeType = 'choice';
+    activeResolve = resolve;
+    modalStore.set({
+      ...initialState,
+      ...options,
+      visible: true,
+      type: 'choice',
+      iconType: 'warning'
+    });
+  });
+}
+
+export function alternateActiveModal(): void {
+  modalStore.update((s) => ({ ...s, visible: false }));
+  activeResolve?.('alternate');
+  activeResolve = null;
 }
 
 export function confirmActiveModal(val?: string): void {
@@ -116,6 +148,8 @@ export function confirmActiveModal(val?: string): void {
       activeResolve(val !== undefined ? val : null);
     } else if (activeType === 'confirm') {
       activeResolve(true);
+    } else if (activeType === 'choice') {
+      activeResolve('confirm');
     } else {
       activeResolve(undefined);
     }
@@ -130,6 +164,8 @@ export function cancelActiveModal(): void {
       activeResolve(null);
     } else if (activeType === 'confirm') {
       activeResolve(false);
+    } else if (activeType === 'choice') {
+      activeResolve(null);
     } else {
       activeResolve(undefined);
     }

@@ -26,7 +26,7 @@
 - [x] **S6** Mudança externa chega ao editor - SAFE-07, SAFE-22
   Where: `Editor.svelte`, `App.svelte`, `watcher_cmd.rs`; repoint `test_performance_refactoring.mjs:78-86` e o teste Rust do watcher
   Gate also runs: `"$USERPROFILE/.cargo/bin/cargo.exe" test --manifest-path src-tauri/Cargo.toml`
-- [ ] **S7** Conflito com o disco é perguntado - SAFE-19, SAFE-20, SAFE-21
+- [x] **S7** Conflito com o disco é perguntado - SAFE-19, SAFE-20, SAFE-21
   Where: `fs_cmd.rs`, `App.svelte`, `modalStore.ts`, `VeuModal.svelte`
   Gate also runs: `"$USERPROFILE/.cargo/bin/cargo.exe" test --manifest-path src-tauri/Cargo.toml`
 - [ ] **S8** Falha ao salvar, renomear, mover e excluir com abas abertas - SAFE-06, SAFE-08, SAFE-09

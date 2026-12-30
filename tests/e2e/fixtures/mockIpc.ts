@@ -130,6 +130,10 @@ export async function setupTauriMock(page: Page, options: MockIpcOptions = {}) {
             if (args.createNew && args.path in files) {
               throw `Já existe um arquivo com o nome "${args.path.split('/').pop()}"`;
             }
+            const onDisk = files[args.path];
+            if (args.expected !== undefined && onDisk !== undefined && ![args.expected, args.content].includes(onDisk)) {
+              throw 'CHANGED_ON_DISK: o arquivo mudou no disco';
+            }
             files[args.path] = args.content;
             return null;
           }

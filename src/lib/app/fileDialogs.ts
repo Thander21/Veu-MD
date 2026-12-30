@@ -1,11 +1,48 @@
-import { openAlertModalStore } from '../stores/modalStore';
+import { get } from 'svelte/store';
+import { modalStore, openAlertModalStore, openChoiceModalStore } from '../stores/modalStore';
 
 const quoteNames = (names: string[]) => names.map((n) => `"${n}"`).join(', ');
 
-export function warnNotUtf8(names: string[]): Promise<void> {
-  return openAlertModalStore({
-    title: 'Codificação não suportada',
-    message: `Não abri ${quoteNames(names)}: o Veu só edita texto em UTF-8, e salvar em outra codificação estragaria o arquivo.`,
-    iconType: 'warning'
+let lastDialog: Promise<unknown> = Promise.resolve();
+
+/** O modal é único: um aviso que surge sozinho espera o que o usuário já está respondendo. */
+function whenModalIsFree<T>(openDialog: () => Promise<T>): Promise<T> {
+  const dialog = lastDialog.then(async () => {
+    if (get(modalStore).visible) {
+      await new Promise<void>((resolve) => {
+        const stop = modalStore.subscribe((s) => {
+          if (s.visible) return;
+          resolve();
+          queueMicrotask(() => stop());
+        });
+      });
+    }
+    return openDialog();
   });
+  lastDialog = dialog;
+  return dialog;
+}
+
+export function warnNotUtf8(names: string[]): Promise<void> {
+  return whenModalIsFree(() =>
+    openAlertModalStore({
+      title: 'Codificação não suportada',
+      message: `Não abri ${quoteNames(names)}: o Veu só edita texto em UTF-8, e salvar em outra codificação estragaria o arquivo.`,
+      iconType: 'warning'
+    })
+  );
+}
+
+/** O arquivo mudou no disco com edição pendente. `null` adia a decisão. */
+export async function askConflict(name: string): Promise<'mine' | 'disk' | null> {
+  const choice = await whenModalIsFree(() =>
+    openChoiceModalStore({
+      title: 'Arquivo alterado no disco',
+      message: `Outro programa mudou "${name}" e você tem edições não salvas nele. Qual versão manter?`,
+      confirmText: 'Manter meu texto',
+      alternateText: 'Carregar do disco',
+      cancelText: 'Decidir depois'
+    })
+  );
+  return choice === 'confirm' ? 'mine' : choice === 'alternate' ? 'disk' : null;
 }

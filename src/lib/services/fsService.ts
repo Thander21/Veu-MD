@@ -5,6 +5,11 @@ export function isNotUtf8Error(err: unknown): boolean {
   return String(err).startsWith('NOT_UTF8:');
 }
 
+/** O backend recusou gravar porque o arquivo não tem mais o texto que o app conhecia. */
+export function isChangedOnDiskError(err: unknown): boolean {
+  return String(err).startsWith('CHANGED_ON_DISK:');
+}
+
 export const fsService = {
   async searchInFiles(
     folderPath: string,
@@ -33,7 +38,11 @@ export const fsService = {
     return await ipcInvoke('read_file_base64', { path });
   },
 
-  async writeTextFile(path: string, content: string, options: { createNew?: boolean } = {}): Promise<void> {
+  async writeTextFile(
+    path: string,
+    content: string,
+    options: { createNew?: boolean; expected?: string } = {}
+  ): Promise<void> {
     await ipcInvoke('write_text_file', { path, content, ...options });
   },
 

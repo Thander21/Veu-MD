@@ -1,5 +1,5 @@
 <script context="module" lang="ts">
-  export type ModalType = 'prompt' | 'confirm' | 'alert';
+  export type ModalType = 'prompt' | 'confirm' | 'alert' | 'choice';
 </script>
 
 <script lang="ts">
@@ -22,6 +22,7 @@
   export let defaultValue: string = '';
   export let placeholder: string = '';
   export let confirmText: string = 'Confirmar';
+  export let alternateText: string = '';
   export let cancelText: string = 'Cancelar';
   export let danger: boolean = false;
   export let iconType: 'file' | 'folder' | 'edit' | 'warning' | 'info' | 'question' = 'question';
@@ -33,6 +34,7 @@
   export let onClose: () => void = () => {};
 
   export let onConfirm: (value?: string) => void = () => {};
+  export let onAlternate: () => void = () => {};
   export let onCancel: () => void = () => {};
 
   let inputValue: string = '';
@@ -72,7 +74,8 @@
         e.stopPropagation();
         onClose();
       } else handleCancel();
-    } else if (e.key === 'Enter' && mode === 'dialog') {
+    } else if (e.key === 'Enter' && mode === 'dialog' && type !== 'choice') {
+      // Em 'choice' o Enter só vale no botão focado: uma tecla em curso no editor não decide
       e.preventDefault();
       handleConfirm();
     }
@@ -177,6 +180,11 @@
             on:click={handleCancel}
           >
             {cancelText}
+          </button>
+        {/if}
+        {#if type === 'choice'}
+          <button type="button" class="modal-btn btn-secondary" on:click={onAlternate}>
+            {alternateText}
           </button>
         {/if}
         <button

@@ -157,8 +157,9 @@ pub fn write_text_file(
     path: String,
     content: String,
     create_new: Option<bool>,
+    expected: Option<String>,
 ) -> Result<(), String> {
-    write_text_to_disk(&path, &content, create_new.unwrap_or(false))
+    write_text_to_disk(&path, &content, create_new.unwrap_or(false), expected.as_deref())
 }
 
 fn display_name(path: &Path) -> String {
@@ -167,8 +168,14 @@ fn display_name(path: &Path) -> String {
         .unwrap_or_else(|| path.to_string_lossy().to_string())
 }
 
-/// Grava o texto. Com `create_new`, recusa um arquivo que já existe.
-fn write_text_to_disk(path: &str, content: &str, create_new: bool) -> Result<(), String> {
+/// Grava o texto. Com `create_new`, recusa um arquivo que já existe. Com `expected`, recusa um
+/// arquivo cujo conteúdo não é o esperado nem o que seria gravado.
+fn write_text_to_disk(
+    path: &str,
+    content: &str,
+    create_new: bool,
+    expected: Option<&str>,
+) -> Result<(), String> {
     validate_no_parent_traversal(path)?;
     let target = Path::new(path);
     if let Some(parent) = target.parent() {
@@ -193,11 +200,14 @@ fn write_text_to_disk(path: &str, content: &str, create_new: bool) -> Result<(),
             .map_err(|e| format!("Erro ao salvar arquivo: {}", e));
     }
     if let Ok(current) = fs::read(target) {
-        if std::str::from_utf8(&current).is_err() {
+        let Ok(current) = std::str::from_utf8(&current) else {
             return Err(format!(
                 "\"{}\" não está em UTF-8 no disco e foi mantido como estava",
                 display_name(target)
             ));
+        };
+        if expected.is_some_and(|e| current != e && current != content) {
+            return Err("CHANGED_ON_DISK: o arquivo mudou no disco".to_string());
         }
     }
     fs::write(target, content).map_err(|e| format!("Erro ao salvar arquivo: {}", e))
@@ -1311,11 +1321,11 @@ mod tests {
         let dir = TestDir::new("safe16");
         fs::write(dir.path("ata.md"), "original").unwrap();
 
-        let err = write_text_to_disk(&dir.path("ata.md"), "modelo", true).unwrap_err();
+        let err = write_text_to_disk(&dir.path("ata.md"), "modelo", true, None).unwrap_err();
         assert!(err.contains("\"ata.md\""), "o erro deve citar o nome: {}", err);
         assert_eq!(fs::read_to_string(dir.path("ata.md")).unwrap(), "original");
 
-        write_text_to_disk(&dir.path("nova.md"), "modelo", true).unwrap();
+        write_text_to_disk(&dir.path("nova.md"), "modelo", true, None).unwrap();
         assert_eq!(fs::read_to_string(dir.path("nova.md")).unwrap(), "modelo");
     }
 
@@ -1335,12 +1345,30 @@ mod tests {
         println!("SAFE-18 gravar sobre um arquivo que não é UTF-8 é recusado e mantém os bytes");
         let dir = TestDir::new("safe18");
         fs::write(dir.path("nota.md"), "café").unwrap();
-        write_text_to_disk(&dir.path("nota.md"), "café 2", false).unwrap();
+        write_text_to_disk(&dir.path("nota.md"), "café 2", false, None).unwrap();
         // Outro programa regrava em Latin-1 com a aba já aberta
         fs::write(dir.path("nota.md"), b"caf\xe9").unwrap();
-        let err = write_text_to_disk(&dir.path("nota.md"), "café 3", false).unwrap_err();
+        let err = write_text_to_disk(&dir.path("nota.md"), "café 3", false, None).unwrap_err();
         assert!(err.contains("\"nota.md\""), "o erro deve citar o nome: {}", err);
         assert_eq!(fs::read(dir.path("nota.md")).unwrap(), b"caf\xe9");
+    }
+
+    #[test]
+    fn safe_19_write_refuses_file_changed_on_disk() {
+        println!("SAFE-19 gravar com o texto esperado é recusado quando o disco mudou");
+        let dir = TestDir::new("safe19");
+        let path = dir.path("nota.md");
+        fs::write(&path, "outro programa").unwrap();
+        let err = write_text_to_disk(&path, "meu", false, Some("lido")).unwrap_err();
+        assert!(err.starts_with("CHANGED_ON_DISK:"), "erro inesperado: {}", err);
+        assert_eq!(fs::read_to_string(&path).unwrap(), "outro programa");
+
+        // Disco igual ao esperado, igual ao que será gravado, ou sem o arquivo: nada a perder
+        write_text_to_disk(&path, "meu", false, Some("outro programa")).unwrap();
+        write_text_to_disk(&path, "meu", false, Some("lido")).unwrap();
+        fs::remove_file(&path).unwrap();
+        write_text_to_disk(&path, "meu 2", false, Some("meu")).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "meu 2");
     }
 
     /// Repositório com `r.md` ("v1") e `sub/s.md` ("s1") no último commit.
