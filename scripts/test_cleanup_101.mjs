@@ -78,12 +78,13 @@ export async function run() {
   assert.ok(!exists('src/stores'), 'src/stores must not exist');
   console.log('✓ CLN-12: empty dirs removed');
 
-  // CLN-13: version 1.0.1 triple-synced
-  assert.strictEqual(pkg.version, '1.0.1', 'package.json must report 1.0.1');
-  assert.strictEqual(JSON.parse(read('src-tauri/tauri.conf.json')).version, '1.0.1', 'tauri.conf.json must report 1.0.1');
-  assert.ok(/^version = "1\.0\.1"$/m.test(read('src-tauri/Cargo.toml')), 'Cargo.toml must report 1.0.1');
-  assert.ok(/name = "veu-md"\nversion = "1\.0\.1"/.test(read('src-tauri/Cargo.lock')), 'Cargo.lock must report veu-md 1.0.1');
-  console.log('✓ CLN-13: version 1.0.1 triple-synced');
+  // CLN-13: the four manifests report the same release version
+  const { version } = pkg;
+  assert.match(version, /^\d+\.\d+\.\d+$/, 'package.json must report a release version');
+  assert.strictEqual(JSON.parse(read('src-tauri/tauri.conf.json')).version, version, `tauri.conf.json must report ${version}`);
+  assert.strictEqual(read('src-tauri/Cargo.toml').match(/^version = "([^"]+)"$/m)?.[1], version, `Cargo.toml must report ${version}`);
+  assert.strictEqual(read('src-tauri/Cargo.lock').match(/name = "veu-md"\nversion = "([^"]+)"/)?.[1], version, `Cargo.lock must report veu-md ${version}`);
+  console.log(`✓ CLN-13: version ${version} synced in the four manifests`);
 
   // CLN-05: dead handlers, props, threading and helpers gone
   const appSrc = read('src/App.svelte');
