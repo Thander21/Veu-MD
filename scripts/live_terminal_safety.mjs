@@ -11,6 +11,9 @@ import { createProfile, removeProfile, sleep, startVeu, waitFor } from './lib/li
 const CTRL_C = '\x03';
 const LINGERS = 'try { Start-Sleep 90 } finally { Start-Sleep 90 }';
 
+// Fora da pasta temporária, que ele prenderia até terminar: sem pai, não é encerrado junto com o Veu
+const ORPHAN = 'cmd /c "cd /d C:\\ & start /b ping -n 90 127.0.0.1"';
+
 /** @type {Array<{ name: string, id: string, keys: string[], survives: boolean }>} */
 const SITUATIONS = [
   { name: 'parado no prompt', id: 'TERM-06', keys: [], survives: false },
@@ -18,7 +21,7 @@ const SITUATIONS = [
   { name: 'comando interno com saída 45%', id: 'TERM-01', keys: [`Write-Host -NoNewline '45%'; Start-Sleep 90`], survives: true },
   { name: 'comando que continua depois de Ctrl+C', id: 'TERM-02', keys: [LINGERS, CTRL_C], survives: true },
   { name: 'programa aguardando entrada', id: 'TERM-03', keys: ['cmd'], survives: true },
-  { name: 'programa cujo processo pai já terminou', id: 'TERM-04', keys: ['cmd /c start /b ping -n 90 127.0.0.1'], survives: true },
+  { name: 'programa cujo processo pai já terminou', id: 'TERM-04', keys: [ORPHAN], survives: true },
   { name: 'job em segundo plano', id: 'TERM-03', keys: ['$null = Start-Job { Start-Sleep 90 }'], survives: true },
   { name: 'prompt trocado, sem os marcadores', id: 'TERM-04', keys: [`function prompt { 'PS C:\\> ' }`], survives: true }
 ];

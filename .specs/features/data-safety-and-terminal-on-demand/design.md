@@ -86,7 +86,7 @@ Funções puras em `projectTabs.ts`: `remapTabPaths(tabs, oldPath, newPath)` (ar
 - `src/lib/utils/shellState.ts` (puro): `applyMarker(state, payload)`, `noteWrite(state, data)`, `isConfirmedIdle(state)`. Parado = recebeu `H` alguma vez, o último marcador `A` ou `C` é `A` com 0 jobs, e nenhuma gravação com `\r` ou `\n` depois dele. O estado nasce como não confirmado.
 - `terminalStore.writeTerminalIpc` chama `noteWrite`, então digitação, colagem, Aprovar e injeção passam pelo mesmo ponto. `Ctrl+C`, Abortar e Limpar não mudam esse estado.
 - `TerminalPanel` registra `term.parser.registerOscHandler(133, …)`; um `A` confirmado também zera `runningBySession`.
-- `terminal_has_children(term_id) -> bool`: o shell nasce em um Job Object sem limites (FFI direto, sem dependência nova, `process_group.rs`), e a resposta é se há processo vivo além dele, mesmo que o pai já tenha terminado. Erro, ou fora do Windows, devolve `true`.
+- `terminal_has_children(term_id) -> bool`: a resposta é se há processo no console do shell além dele (`GetConsoleProcessList`, FFI direto, sem dependência nova, `console.rs`), mesmo que o pai já tenha terminado. Quem se liga ao console é uma cópia curta do exe, para um Ctrl+C no terminal não alcançar o Veu. Um Job Object não serve: o que o PowerShell da Microsoft Store inicia fica fora dele. Programa com janela própria não conta, porque encerrar o terminal não o afeta. Erro, ou fora do Windows, devolve `true`.
 - `suspendIdleSessions`: todas as sessões, de todos os projetos, com `!runningBySession` e `isConfirmedIdle`; para cada uma, consulta os filhos e, antes de descartar, reconfere painel oculto, Lazy ligado e estado.
 - Sessão ocultada antes do primeiro `A` fica marcada; no primeiro `A`, se o painel segue oculto, é suspensa.
 - `cmd`, `bash` e PowerShell sem PSReadLine nunca são confirmados, logo nunca são encerrados.
@@ -111,7 +111,7 @@ Funções puras em `projectTabs.ts`: `remapTabPaths(tabs, oldPath, newPath)` (ar
 | N4 | `create_new` no `write_text_file` |
 | N5 | `write_text_file` recusa sobrescrever arquivo não UTF-8 |
 | N6 | `Editor` reativo a `content`, `refreshTabFromDisk`, watcher dos dois painéis e `expected` na gravação |
-| N7 | Só encerra com `isConfirmedIdle` e sem processo filho |
+| N7 | Só encerra com `isConfirmedIdle` e sem outro processo no console |
 | N8 | Mesmo filtro aplicado a todos os projetos |
 
 ## Risks & Concerns
@@ -120,7 +120,7 @@ Funções puras em `projectTabs.ts`: `remapTabPaths(tabs, oldPath, newPath)` (ar
 | --- | --- | --- | --- |
 | Envolver `prompt` pode alterar `$?` visto por oh-my-posh ou starship | `pty_cmd.rs` | Segmento de status errado | A fatia testa com um `prompt` que lê `$?`; se mudar, preservar como o VS Code faz |
 | Tecla antes de a mudança externa chegar ao editor | `watcher_cmd.rs` | Texto digitado sobre a versão antiga | `expected` impede a gravação e o conflito é perguntado |
-| GUI aberta pelo terminal é processo filho | `terminal_has_children` | Sessão nunca é encerrada enquanto a GUI existe | Aceito (TERM-04) |
+| GUI aberta pelo terminal não usa o console do shell | `terminal_has_children` | A sessão parada é encerrada e a GUI continua aberta | Aceito: nenhum trabalho se perde |
 | Recriar o documento no `Editor` a cada mudança externa | `Editor.svelte` | Cursor pode saltar | Trocar só o intervalo que mudou (`findDiffStart`/`findDiffEnd`) |
 | `App.svelte` com ~2000 linhas | `App.svelte` | Regressão | Regras novas em funções puras com teste |
 

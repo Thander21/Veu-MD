@@ -1,5 +1,5 @@
 use crate::state::{AppState, TerminalSession};
-use crate::utils::process_group::ProcessGroup;
+use crate::utils::console;
 use portable_pty::{native_pty_system, CommandBuilder, PtySize};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -100,13 +100,6 @@ fn build_shell_args(shell_path: &str) -> Vec<&'static str> {
     }
 }
 
-#[cfg(windows)]
-fn group_of(child: &dyn portable_pty::Child) -> Option<ProcessGroup> {
-    let handle = child.as_raw_handle()?;
-    // SAFETY: o handle pertence a `child`, que segue emprestado durante a chamada.
-    ProcessGroup::around(unsafe { std::os::windows::io::BorrowedHandle::borrow_raw(handle) })
-}
-
 #[tauri::command]
 pub fn spawn_terminal(
     app: AppHandle,
@@ -147,10 +140,6 @@ pub fn spawn_terminal(
 
     let child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
     drop(pair.slave);
-    #[cfg(windows)]
-    let processes = group_of(child.as_ref());
-    #[cfg(not(windows))]
-    let processes: Option<ProcessGroup> = None;
 
     let child_arc = Arc::new(Mutex::new(child));
     let child_for_thread = Arc::clone(&child_arc);
@@ -200,7 +189,6 @@ pub fn spawn_terminal(
             writer: writer_arc,
             master: pair.master,
             child: child_arc,
-            processes,
         },
     );
 
@@ -245,16 +233,15 @@ pub fn resize_terminal(
     Ok(())
 }
 
-/// Informa se o shell iniciou processos que ainda existem. Na dúvida responde `true`, para a
-/// interface não encerrar a sessão.
+/// Informa se há programas no console do shell, que terminariam com a sessão. Na dúvida responde
+/// `true`, para a interface não encerrá-la.
 #[tauri::command(async)]
 pub fn terminal_has_children(state: State<'_, AppState>, term_id: String) -> bool {
-    let others = state
-        .terminals
-        .lock()
-        .ok()
-        .and_then(|map| map.get(&term_id)?.processes.as_ref()?.has_others());
-    others.unwrap_or(true)
+    let shell = state.terminals.lock().ok().and_then(|map| {
+        let child = map.get(&term_id)?.child.try_lock().ok()?;
+        child.process_id()
+    });
+    shell.and_then(console::has_others).unwrap_or(true)
 }
 
 #[tauri::command]
@@ -338,41 +325,6 @@ mod tests {
             ["<]133;A;t1;1>PS", "<]133;A;t1;0>PS"]
         );
         println!("TERM-03 o prompt informa os jobs em segundo plano");
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn term_03_finds_child_processes() {
-        use std::time::{Duration, Instant};
-        let pty = native_pty_system().openpty(PtySize::default()).unwrap();
-        let mut cmd = CommandBuilder::new("cmd.exe");
-        cmd.arg("/d");
-        let mut shell = pty.slave.spawn_command(cmd).unwrap();
-        let group = group_of(shell.as_ref()).unwrap();
-        let mut output = pty.master.try_clone_reader().unwrap();
-        std::thread::spawn(move || std::io::copy(&mut output, &mut std::io::sink()));
-        let mut stdin = pty.master.take_writer().unwrap();
-        // O ConPTY pergunta a posição do cursor antes de seguir; no app quem responde é o xterm
-        stdin.write_all(b"\x1b[1;1R").unwrap();
-        let becomes = |expected: bool| {
-            let deadline = Instant::now() + Duration::from_secs(15);
-            while group.has_others() != Some(expected) {
-                assert!(Instant::now() < deadline, "esperava has_others = {expected}");
-                std::thread::sleep(Duration::from_millis(50));
-            }
-        };
-        becomes(false);
-        // O `cmd /c` intermediário termina logo, e o ping segue por uns 5 s sem pai vivo
-        stdin.write_all(b"cmd /c start /b ping -n 6 127.0.0.1\r").unwrap();
-        stdin.flush().unwrap();
-        becomes(true);
-        std::thread::sleep(Duration::from_millis(2_000));
-        let orphan_seen = group.has_others();
-        becomes(false);
-        shell.kill().unwrap();
-        shell.wait().unwrap();
-        assert_eq!(orphan_seen, Some(true));
-        println!("TERM-03 TERM-04 um processo iniciado pelo shell é visto mesmo depois que o pai dele termina");
     }
 
     #[cfg(windows)]

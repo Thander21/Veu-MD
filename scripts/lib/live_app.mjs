@@ -11,7 +11,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const EXE = path.join(ROOT, 'src-tauri', 'target', 'release', 'veu-md.exe');
+// Com o Veu aberto pela pasta do repositório o build não substitui o exe: `CARGO_TARGET_DIR` usa outra
+const TARGET = process.env.CARGO_TARGET_DIR ?? path.join(ROOT, 'src-tauri', 'target');
+const EXE = path.join(TARGET, 'release', 'veu-md.exe');
 
 /** @param {number} ms */
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -48,7 +50,15 @@ export function createProfile() {
 
 /** @param {string} profile Pasta criada por `createProfile`. */
 export function removeProfile(profile) {
-  fs.rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  // O WebView2 solta os arquivos um pouco depois de o processo terminar
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return fs.rmSync(profile, { recursive: true, force: true });
+    } catch (err) {
+      if (attempt === 40) throw err;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250);
+    }
+  }
 }
 
 /** @param {string} profile */
@@ -95,6 +105,10 @@ export async function startVeu(profile) {
       pending.get(message.id)?.(message);
       pending.delete(message.id);
     };
+    socket.onclose = () => {
+      for (const reply of pending.values()) reply({ error: 'a janela do Veu foi fechada durante a prova' });
+      pending.clear();
+    };
     let lastId = 0;
 
     /**
@@ -103,6 +117,7 @@ export async function startVeu(profile) {
      * @returns {Promise<any>}
      */
     return async function evaluate(expression) {
+      if (socket.readyState !== WebSocket.OPEN) throw new Error('a janela do Veu foi fechada durante a prova');
       const id = ++lastId;
       const reply = await new Promise((resolve) => {
         pending.set(id, resolve);

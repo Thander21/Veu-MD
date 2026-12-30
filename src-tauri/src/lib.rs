@@ -9,6 +9,8 @@ use state::AppState;
 use tauri::Manager;
 
 pub fn run() {
+    utils::console::run_helper_if_requested();
+
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
